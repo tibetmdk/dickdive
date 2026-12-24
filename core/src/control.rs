@@ -35,7 +35,7 @@ pub async fn serve(listener: UnixListener, commander: Commander) -> Result<()> {
 async fn answer(mut stream: UnixStream, commander: Commander) -> Result<()> {
     let mut text = String::new();
     stream.read_to_string(&mut text).await?;
-    let answer = commander.execute(&text).await;
+    let answer = commander.execute(&text).await.to_string();
     stream.write_all(answer.as_bytes()).await?;
     Ok(())
 }

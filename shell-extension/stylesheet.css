@@ -1,34 +1,105 @@
 .dickdive-bubble {
-    padding: 14px 18px;
-    spacing: 10px;
-    border-radius: 22px;
-    background-color: rgba(24, 24, 30, 0.96);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-    color: #ffffff;
+    padding: 14px 16px;
+    spacing: 12px;
+    border-radius: 26px;
+    background-color: rgba(22, 21, 30, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+    color: #f4f3fa;
+}
+
+.dickdive-row {
+    spacing: 14px;
+}
+
+.dickdive-orb {
+    border-radius: 40px;
+    background-gradient-direction: vertical;
+    background-gradient-start: #a294ff;
+    background-gradient-end: #5a48f0;
+}
+
+.dickdive-orb-listening {
+    background-gradient-start: #ff9a8a;
+    background-gradient-end: #f0465a;
+}
+
+.dickdive-orb-question {
+    background-gradient-start: #ffd57a;
+    background-gradient-end: #f09a2a;
 }
 
 .dickdive-entry {
-    font-size: 12pt;
+    padding: 2px 0;
+    font-size: 13pt;
     color: #ffffff;
+    caret-color: #a294ff;
+    selection-background-color: #5a48f0;
     background-color: transparent;
     border: none;
     box-shadow: none;
 }
 
-.dickdive-answer {
-    font-size: 11pt;
+.dickdive-entry StLabel.hint-text {
+    color: rgba(244, 243, 250, 0.5);
+}
+
+.dickdive-text {
+    padding: 2px 0;
+    font-size: 11.5pt;
+}
+
+.dickdive-microphone {
+    padding: 7px;
+    border-radius: 16px;
+    color: rgba(244, 243, 250, 0.75);
+}
+
+.dickdive-microphone StIcon {
+    icon-size: 17px;
+}
+
+.dickdive-microphone:hover {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.dickdive-replies {
+    spacing: 8px;
+    padding-left: 36px;
+}
+
+.dickdive-reply {
+    padding: 6px 20px;
+    border-radius: 15px;
+    font-weight: bold;
+    color: #f4f3fa;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.dickdive-reply:hover {
+    background-color: rgba(255, 255, 255, 0.20);
+}
+
+.dickdive-reply-yes {
+    background-color: #5a48f0;
+}
+
+.dickdive-reply-yes:hover {
+    background-color: #6f5ff5;
 }
 
 .dickdive-frame {
-    border: 3px solid #6b5cff;
+    border: 3px solid #7a68ff;
     border-radius: 14px;
+    background-color: rgba(122, 104, 255, 0.10);
 }
 
 .dickdive-note {
-    padding: 6px 12px;
-    border-radius: 12px;
-    background-color: #6b5cff;
+    padding: 6px 14px;
+    border-radius: 14px;
+    background-color: #5a48f0;
     color: #ffffff;
     font-weight: bold;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }

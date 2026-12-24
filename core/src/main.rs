@@ -6,6 +6,7 @@ mod model;
 mod paths;
 mod settings;
 mod shell;
+mod voice;
 
 use clap::{Parser, Subcommand};
 

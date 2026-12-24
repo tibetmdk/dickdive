@@ -24,6 +24,8 @@ export async function startAssistant({ braveArgs, model, codex, fixtureFile = "f
   const work = mkdtempSync(join(tmpdir(), "dickdive-test-"));
   const config = join(work, "config");
   const env = { ...process.env, XDG_RUNTIME_DIR: work, XDG_CONFIG_HOME: config };
+  // The speech models are large, so the installed ones are used.
+  env.XDG_DATA_HOME = join(homedir(), ".local/share");
   const only = process.env.ONLY;
   if (model || only !== "codex") {
     const key = model ? "test-key" : readFileSync(join(homedir(), ".config/dickdive/gemini.key"));

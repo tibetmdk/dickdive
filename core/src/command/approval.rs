@@ -3,6 +3,7 @@
 use anyhow::{Context, Result};
 
 use super::act::pick;
+use super::reply::Reply;
 use super::risk;
 use super::run::Commander;
 use super::task::Task;
@@ -21,7 +22,7 @@ pub struct Pending {
 
 impl Commander {
     /// Carries out the approved action and goes on with its task.
-    pub(super) async fn approve(&self) -> Result<String> {
+    pub(super) async fn approve(&self) -> Result<Reply> {
         let pending = self.pending.lock().unwrap().take();
         let Pending {
             mut task,
@@ -29,18 +30,21 @@ impl Commander {
             action,
             last,
         } = pending.context("onay bekleyen bir işlem yok")?;
+        self.overlay.clear_highlight();
         let done = self.act(&action, snapshot.as_ref()).await?;
         task.advance(&action, done);
         if last {
             self.remember(&task, String::new());
-            return Ok(task.report());
+            return Ok(task.report().into());
         }
         let _ = self.browser.settle().await;
         self.pursue(task).await
     }
 
     pub(super) fn decline(&self) -> String {
-        self.pending.lock().unwrap().take();
+        if self.pending.lock().unwrap().take().is_some() {
+            self.overlay.clear_highlight();
+        }
         "Tamam, yapmıyorum.".to_owned()
     }
 
@@ -74,6 +78,6 @@ impl Commander {
                 question
             }
         };
-        Ok(question.map(|question| format!("{question} “evet” ya da “hayır” yaz.")))
+        Ok(question)
     }
 }

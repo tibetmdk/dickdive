@@ -5,10 +5,12 @@ use tokio::sync::mpsc;
 
 use super::act::pick;
 use super::approval::Pending;
+use super::reply::Reply;
 use super::run::Commander;
 use super::task::Task;
 use crate::browser::{Screenshot, Snapshot};
 use crate::model::{Action, Effort, Prompt, Situation, Step};
+use crate::shell::Bubble;
 
 /// How a round with the model ended.
 enum Outcome {
@@ -22,21 +24,21 @@ enum Outcome {
 }
 
 impl Commander {
-    pub(super) async fn converse(&self, request: &str) -> Result<String> {
+    pub(super) async fn converse(&self, request: &str) -> Result<Reply> {
         // An old question must not be answered by a later “evet”.
         self.decline();
         self.pursue(Task::new(request)).await
     }
 
-    pub(super) async fn pursue(&self, mut task: Task) -> Result<String> {
+    pub(super) async fn pursue(&self, mut task: Task) -> Result<Reply> {
         let _busy = self.overlay.busy();
         tokio::select! {
             answer = self.work(&mut task) => answer,
-            () = self.stop_requested() => Ok("Durdum.".to_owned()),
+            () = self.stop_requested() => Ok("Durdum.".to_owned().into()),
         }
     }
 
-    async fn work(&self, task: &mut Task) -> Result<String> {
+    async fn work(&self, task: &mut Task) -> Result<Reply> {
         loop {
             let effort = task.next_turn()?;
             tracing::info!(?effort, elapsed = ?task.elapsed(), "asking the model");
@@ -50,13 +52,13 @@ impl Commander {
                 }
                 Outcome::Achieved => {
                     self.remember(task, String::new());
-                    return Ok(task.report());
+                    return Ok(task.report().into());
                 }
                 Outcome::Said(answer) => {
                     self.remember(task, answer.clone());
-                    return Ok(answer);
+                    return Ok(answer.into());
                 }
-                Outcome::Asked(question) => return Ok(question),
+                Outcome::Asked(question) => return Ok(Reply::Question(question)),
             }
         }
     }
@@ -81,7 +83,7 @@ impl Commander {
         });
         let (sender, steps) = mpsc::channel(16);
         let ((), outcome) = tokio::try_join!(
-            self.listen(&prompt, effort, sender),
+            self.consult(&prompt, effort, sender),
             self.follow(task, steps, snapshot),
         )?;
         Ok(outcome)
@@ -98,7 +100,7 @@ impl Commander {
         }
     }
 
-    async fn listen(
+    async fn consult(
         &self,
         prompt: &Prompt,
         effort: Effort,
@@ -126,7 +128,7 @@ impl Commander {
             match step {
                 Step::Say(text) => {
                     said.push_str(&text);
-                    self.overlay.show_bubble(&said);
+                    self.overlay.show(Bubble::Answer(said.clone()));
                 }
                 Step::Act { action, last } => {
                     acted = true;
@@ -183,7 +185,7 @@ impl Commander {
         match self.act(&action, snapshot).await {
             Ok(done) => {
                 tracing::info!("{done}");
-                self.overlay.show_bubble(&done);
+                self.overlay.show(Bubble::Working(done.clone()));
                 task.advance(&action, done);
             }
             Err(error) => {

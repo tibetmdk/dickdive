@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 /**
  * `replies` maps a request to the parts the model streams back, or to an HTTP
  * status. A part may be a function of the element list, to look up a number.
+ * The request "*" stands for any other.
  * `turns` gives a different reply each time the model is asked again.
  */
 export async function startFakeModel(replies) {
@@ -19,7 +20,7 @@ export async function startFakeModel(replies) {
     const hasImage = parts.some((part) => part.inlineData?.data.length > 1000);
     seen.push({ model: request.url.match(/models\/([^:]+)/)[1], message, hasImage });
 
-    let reply = replies[message.split("İSTEK: ").at(-1)];
+    let reply = replies[message.split("İSTEK: ").at(-1)] ?? replies["*"];
     if (reply.turns) reply = reply.turns.shift();
     if (reply.slowFor && seen.at(-1).model.includes(reply.slowFor)) await sleep(4000);
     reply = reply.parts ?? reply;

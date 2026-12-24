@@ -36,7 +36,7 @@ for _ in $(seq 100); do
 done
 if ! ready; then
     echo "The extension did not start:"
-    tail -40 "$work/shell.log"
+    grep -A12 "Extension dickdive\|JS ERROR" "$work/shell.log" || tail -40 "$work/shell.log"
     exit 1
 fi
 

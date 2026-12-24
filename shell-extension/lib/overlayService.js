@@ -1,6 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import {insertText} from './dictation.js';
 import {findWindow} from './windows.js';
 
 const ASSISTANT = 'io.github.tibetmdk.Dickdive';
@@ -10,6 +11,12 @@ const INTERFACE = `
 <node>
   <interface name="io.github.tibetmdk.Dickdive.Overlay">
     <method name="ShowBubble">
+      <arg type="s" direction="in" name="kind"/>
+      <arg type="s" direction="in" name="text"/>
+      <arg type="d" direction="in" name="level"/>
+    </method>
+    <method name="HideBubble"/>
+    <method name="InsertText">
       <arg type="s" direction="in" name="text"/>
     </method>
     <method name="SetBusy">
@@ -26,6 +33,7 @@ const INTERFACE = `
       <arg type="d" direction="in" name="height"/>
       <arg type="s" direction="in" name="note"/>
     </method>
+    <method name="ClearHighlight"/>
     <method name="FindWindow">
       <arg type="s" direction="in" name="wm_class"/>
       <arg type="d" direction="out" name="x"/>
@@ -37,6 +45,9 @@ const INTERFACE = `
     <signal name="Stopped"/>
     <signal name="Submitted">
       <arg type="s" name="text"/>
+    </signal>
+    <signal name="Spoken">
+      <arg type="s" name="purpose"/>
     </signal>
   </interface>
 </node>`;
@@ -61,8 +72,16 @@ export class OverlayService {
             });
     }
 
-    ShowBubble(text) {
-        this._bubble.showAnswer(text);
+    ShowBubble(kind, text, level) {
+        this._bubble.show(kind, text, level);
+    }
+
+    HideBubble() {
+        this._bubble.dismiss();
+    }
+
+    InsertText(text) {
+        insertText(text);
     }
 
     SetBusy(busy) {
@@ -77,21 +96,19 @@ export class OverlayService {
         this._highlight.show({x, y, width, height}, note);
     }
 
+    ClearHighlight() {
+        this._highlight.hide();
+    }
+
     FindWindow(wmClass) {
         const {x, y, width, height} = findWindow(wmClass);
         return [x, y, width, height];
     }
 
-    emitOpened() {
-        this._object.emit_signal('Opened', null);
-    }
-
-    emitStopped() {
-        this._object.emit_signal('Stopped', null);
-    }
-
-    emitSubmitted(text) {
-        this._object.emit_signal('Submitted', new GLib.Variant('(s)', [text]));
+    /** Tells the assistant about something the person did. */
+    emit(signal, ...texts) {
+        const values = texts.length ? new GLib.Variant(`(${'s'.repeat(texts.length)})`, texts) : null;
+        this._object.emit_signal(signal, values);
     }
 
     destroy() {

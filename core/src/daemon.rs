@@ -6,7 +6,7 @@ use anyhow::Result;
 use tokio::sync::mpsc;
 
 use crate::browser::BrowserLink;
-use crate::command::Commander;
+use crate::command::{Commander, Purpose};
 use crate::model::Model;
 use crate::shell::{Input, Overlay};
 use crate::{control, paths};
@@ -54,13 +54,19 @@ pub async fn run() -> Result<()> {
 
 async fn handle_inputs(mut inputs: mpsc::Receiver<Input>, commander: Commander) -> Result<()> {
     while let Some(input) = inputs.recv().await {
+        let commander = commander.clone();
         match input {
             Input::Opened => commander.prepare(),
             Input::Stopped => commander.stop(),
+            Input::Speak => {
+                tokio::spawn(async move { commander.listen(Purpose::Request).await });
+            }
+            Input::Dictate => {
+                tokio::spawn(async move { commander.listen(Purpose::Dictation).await });
+            }
             Input::Submitted(request) => {
                 // A new request replaces the one being worked on.
                 commander.stop();
-                let commander = commander.clone();
                 tokio::spawn(async move { commander.execute(&request).await });
             }
         }

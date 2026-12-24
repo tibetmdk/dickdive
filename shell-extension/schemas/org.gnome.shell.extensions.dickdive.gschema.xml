@@ -5,5 +5,13 @@
       <default><![CDATA[['<Control><Alt>space']]]></default>
       <summary>Open or close the command bubble</summary>
     </key>
+    <key name="speak" type="as">
+      <default><![CDATA[['<Control><Alt>v']]]></default>
+      <summary>Speak a request, or finish speaking</summary>
+    </key>
+    <key name="dictate" type="as">
+      <default><![CDATA[['<Control><Alt>d']]]></default>
+      <summary>Speak, and have it typed into the current application</summary>
+    </key>
   </schema>
 </schemalist>

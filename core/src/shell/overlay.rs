@@ -5,6 +5,7 @@ use std::future::Future;
 use anyhow::Result;
 use tokio::sync::{mpsc, watch};
 
+use super::bubble::Bubble;
 use super::geometry::{center, to_screen};
 use super::input::{self, Input};
 use super::proxy::OverlayProxy;
@@ -12,14 +13,12 @@ use crate::browser::{Layout, Rect};
 
 /// Owned while the assistant runs, so the shell knows whether it is open.
 const BUS_NAME: &str = "io.github.tibetmdk.Dickdive";
-/// More than this does not fit on the screen.
-const MAX_BUBBLE_LETTERS: usize = 700;
 const BROWSER_CLASS: &str = "brave-browser";
 
 #[derive(Clone)]
 pub struct Overlay {
     proxy: OverlayProxy<'static>,
-    bubble: watch::Sender<String>,
+    bubble: watch::Sender<Bubble>,
     busy: watch::Sender<bool>,
 }
 
@@ -39,9 +38,10 @@ impl Overlay {
         let proxy = OverlayProxy::new(&connection).await?;
         let bubble = keep_current({
             let proxy = proxy.clone();
-            move |text: String| {
+            move |bubble: Bubble| {
                 let proxy = proxy.clone();
-                async move { proxy.show_bubble(&text).await }
+                let (kind, text, level) = bubble.into_parts();
+                async move { proxy.show_bubble(kind, &text, level).await }
             }
         });
         let busy = keep_current({
@@ -58,8 +58,19 @@ impl Overlay {
         })
     }
 
-    pub fn show_bubble(&self, text: &str) {
-        self.bubble.send_replace(shorten(text));
+    pub fn show(&self, bubble: Bubble) {
+        self.bubble.send_replace(bubble);
+    }
+
+    pub fn hide_bubble(&self) {
+        let proxy = self.proxy.clone();
+        in_background(async move { proxy.hide_bubble().await });
+    }
+
+    /// Types a text into the application in front.
+    pub fn insert_text(&self, text: &str) {
+        let (proxy, text) = (self.proxy.clone(), text.to_owned());
+        in_background(async move { proxy.insert_text(&text).await });
     }
 
     pub fn point_at(&self, layout: Layout, rect: Rect) {
@@ -79,6 +90,11 @@ impl Overlay {
                 .highlight(area.x, area.y, area.width, area.height, &note)
                 .await
         });
+    }
+
+    pub fn clear_highlight(&self) {
+        let proxy = self.proxy.clone();
+        in_background(async move { proxy.clear_highlight().await });
     }
 
     /// Marks the assistant as working until the returned value is dropped.
@@ -126,13 +142,6 @@ where
         }
     });
     sender
-}
-
-fn shorten(text: &str) -> String {
-    match text.char_indices().nth(MAX_BUBBLE_LETTERS) {
-        Some((end, _)) => format!("{}…", &text[..end]),
-        None => text.to_owned(),
-    }
 }
 
 /// The overlay is optional: without the shell extension commands still work.

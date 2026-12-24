@@ -9,16 +9,15 @@ import {Highlight} from './lib/highlight.js';
 import {OverlayService} from './lib/overlayService.js';
 import {StopKey} from './lib/stopKey.js';
 
-const SHORTCUT = 'toggle-bubble';
-
 export default class DickdiveExtension extends Extension {
     enable() {
         this._cursor = new Cursor();
         this._highlight = new Highlight();
-        this._stopKey = new StopKey(() => this._service.emitStopped());
+        this._stopKey = new StopKey(() => this._service.emit('Stopped'));
         this._bubble = new Bubble({
-            onOpen: () => this._service.emitOpened(),
-            onSubmit: text => this._service.emitSubmitted(text),
+            onOpen: () => this._service.emit('Opened'),
+            onSubmit: request => this._service.emit('Submitted', request),
+            onListen: () => this._service.emit('Spoken', 'request'),
             onDismiss: () => this._clearScreen(),
         });
         this._service = new OverlayService({
@@ -28,24 +27,33 @@ export default class DickdiveExtension extends Extension {
             stopKey: this._stopKey,
         });
 
-        Main.wm.addKeybinding(
-            SHORTCUT, this.getSettings(),
-            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, Shell.ActionMode.NORMAL,
-            () => this._onShortcut());
+        this._shortcuts = {
+            'toggle-bubble': () => this._bubble.toggle(),
+            'speak': () => this._service.emit('Spoken', 'request'),
+            'dictate': () => this._service.emit('Spoken', 'dictation'),
+        };
+        const settings = this.getSettings();
+        for (const [name, action] of Object.entries(this._shortcuts)) {
+            Main.wm.addKeybinding(
+                name, settings,
+                Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, Shell.ActionMode.NORMAL,
+                () => this._whenRunning(action));
+        }
     }
 
     disable() {
-        Main.wm.removeKeybinding(SHORTCUT);
+        for (const name of Object.keys(this._shortcuts))
+            Main.wm.removeKeybinding(name);
         for (const part of [this._service, this._stopKey, this._bubble, this._highlight, this._cursor])
             part.destroy();
         this._service = this._stopKey = this._bubble = this._highlight = this._cursor = null;
     }
 
-    _onShortcut() {
+    _whenRunning(action) {
         if (this._service.assistantRunning)
-            this._bubble.toggle();
+            action();
         else
-            this._bubble.showAnswer('dickdive kapalı. Uygulamalar menüsünden açabilirsin.');
+            this._bubble.show('answer', 'dickdive kapalı. Uygulamalar menüsünden açabilirsin.');
     }
 
     _clearScreen() {

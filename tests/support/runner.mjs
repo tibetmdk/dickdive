@@ -16,8 +16,8 @@ export async function runTests(tests, context) {
 }
 
 /** Polls until the check returns something truthy, and returns that. */
-export async function until(check, what) {
-  for (let attempt = 0; attempt < 40; attempt++) {
+export async function until(check, what, attempts = 40) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const value = await check();
     if (value) return value;
     await sleep(100);

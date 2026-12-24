@@ -10,12 +10,14 @@ use super::approval::Pending;
 use super::matching;
 use super::parse::{Command, parse};
 use super::reflex;
+use super::reply::Reply;
 use super::task::Memory;
 use crate::browser::{BrowserLink, Element, Snapshot};
 use crate::model::Model;
-use crate::shell::Overlay;
+use crate::shell::{Bubble, Overlay};
+use crate::voice::{Finish, Voice};
 
-const GREETING: &str = "Hazırım. Ctrl+Alt+Boşluk ile yazabilirsin.";
+const GREETING: &str = "Hazırım. Ctrl+Alt+Boşluk ile yaz, Ctrl+Alt+V ile konuş.";
 
 #[derive(Clone)]
 pub struct Commander {
@@ -25,6 +27,9 @@ pub struct Commander {
     model: Result<Model, Arc<anyhow::Error>>,
     pub(super) pending: Arc<Mutex<Option<Pending>>>,
     pub(super) memory: Arc<Mutex<Memory>>,
+    pub(super) voice: Voice,
+    /// Ends the sentence being spoken.
+    pub(super) speaking: Arc<Mutex<Option<Finish>>>,
     stop: Arc<Notify>,
     quit: Arc<Notify>,
 }
@@ -37,6 +42,8 @@ impl Commander {
             model: model.map_err(Arc::new),
             pending: Arc::default(),
             memory: Arc::default(),
+            voice: Voice::default(),
+            speaking: Arc::default(),
             stop: Arc::default(),
             quit: Arc::default(),
         }
@@ -48,46 +55,48 @@ impl Commander {
     }
 
     /// Runs a command and returns the answer, which is also shown in the bubble.
-    pub async fn execute(&self, text: &str) -> String {
+    pub async fn execute(&self, text: &str) -> Reply {
         let started = Instant::now();
         let result = match parse(text) {
-            _ if text.trim().is_empty() => Ok(GREETING.to_owned()),
+            _ if text.trim().is_empty() => Ok(GREETING.to_owned().into()),
             Some(command) => self.run(command).await,
             None => self.respond(text).await,
         };
-        let answer = result.unwrap_or_else(|error| format!("Olmadı: {error:#}"));
+        let reply = result.unwrap_or_else(|error| format!("Olmadı: {error:#}").into());
         tracing::info!(elapsed = ?started.elapsed(), "done");
-        self.overlay.show_bubble(&answer);
-        answer
+        self.overlay.show(reply.clone().into_bubble());
+        reply
     }
 
     /// Reacts at once where possible, and thinks about everything else.
-    async fn respond(&self, request: &str) -> Result<String> {
+    async fn respond(&self, request: &str) -> Result<Reply> {
         if let Some(reflex) = reflex::recognise(request) {
             match self.react(&reflex).await {
-                Ok(done) => return Ok(done),
+                Ok(done) => return Ok(done.into()),
                 Err(error) => tracing::info!("left to the model: {error:#}"),
             }
         }
+        self.overlay.show(Bubble::Working(request.to_owned()));
         self.converse(request).await
     }
 
-    async fn run(&self, command: Command) -> Result<String> {
-        match command {
-            Command::Click(name) => self.click(&name).await,
-            Command::Show(name) => self.show(&name).await,
-            Command::List => self.list().await,
-            Command::Approve => self.approve().await,
-            Command::Decline => Ok(self.decline()),
+    async fn run(&self, command: Command) -> Result<Reply> {
+        let answer = match command {
+            Command::Approve => return self.approve().await,
+            Command::Click(name) => self.click(&name).await?,
+            Command::Show(name) => self.show(&name).await?,
+            Command::List => self.list().await?,
+            Command::Decline => self.decline(),
             Command::Stop => {
                 self.stop();
-                Ok("Durdum.".to_owned())
+                "Durdum.".to_owned()
             }
             Command::Quit => {
                 self.quit.notify_one();
-                Ok("Kapandı".to_owned())
+                "Kapandı".to_owned()
             }
-        }
+        };
+        Ok(answer.into())
     }
 
     async fn click(&self, name: &str) -> Result<String> {
@@ -139,9 +148,9 @@ impl Commander {
     }
 
     async fn find(&self, name: &str) -> Result<(Snapshot, Element)> {
-        let snapshot = self.browser.snapshot(false).await?;
+        let snapshot = self.browser.snapshot(true).await?;
         let element = matching::find(&snapshot.elements, name)
-            .with_context(|| format!("ekranda “{name}” yok"))?
+            .with_context(|| format!("sayfada “{name}” yok"))?
             .clone();
         Ok((snapshot, element))
     }

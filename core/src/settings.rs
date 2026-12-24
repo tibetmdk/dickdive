@@ -66,6 +66,29 @@ pub fn empty_dir() -> Result<PathBuf> {
     Ok(dir)
 }
 
+/// The program that listens. It is installed next to this one.
+pub fn voice_program() -> Result<PathBuf> {
+    Ok(std::env::current_exe()?.with_file_name("dickdive-voice"))
+}
+
+/// Files the speech recogniser needs. `install.sh` downloads them.
+pub struct VoiceModels {
+    pub speech: PathBuf,
+    pub detector: PathBuf,
+}
+
+pub fn voice_models() -> Result<VoiceModels> {
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")))
+        .context("ev klasörü bulunamadı")?;
+    let folder = base.join("dickdive/models");
+    Ok(VoiceModels {
+        speech: folder.join("whisper.bin"),
+        detector: folder.join("voice-detector.bin"),
+    })
+}
+
 /// Lets tests talk to a stand-in instead of the real model.
 pub fn model_url() -> Option<String> {
     std::env::var("DICKDIVE_MODEL_URL").ok()
