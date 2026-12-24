@@ -1,0 +1,43 @@
+//! Commands simple enough to need no model.
+
+use super::matching::fold;
+
+#[derive(Debug, PartialEq)]
+pub enum Command {
+    Click(String),
+    Show(String),
+    List,
+}
+
+/// Reads commands such as "tıkla Giriş yap", "göster Sepet" and "listele".
+pub fn parse(text: &str) -> Option<Command> {
+    let (verb, target) = text.trim().split_once(' ').unwrap_or((text.trim(), ""));
+    let target = target.trim().to_owned();
+    match (fold(verb).as_str(), target.is_empty()) {
+        ("tikla", false) => Some(Command::Click(target)),
+        ("goster", false) => Some(Command::Show(target)),
+        ("listele", true) => Some(Command::List),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_commands_with_or_without_turkish_letters() {
+        assert_eq!(
+            parse("Tıkla Giriş yap"),
+            Some(Command::Click("Giriş yap".into()))
+        );
+        assert_eq!(parse("goster Sepet"), Some(Command::Show("Sepet".into())));
+        assert_eq!(parse(" listele "), Some(Command::List));
+    }
+
+    #[test]
+    fn rejects_unknown_or_incomplete_commands() {
+        assert_eq!(parse("tıkla"), None);
+        assert_eq!(parse("hava nasıl"), None);
+    }
+}
