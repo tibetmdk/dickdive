@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Result, bail, ensure};
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 
 use super::caution::{Surroundings, question};
 use super::consent::Consent;
@@ -49,14 +49,21 @@ impl Doer {
                 "burası şifre alanı, kişi kendisi yazmalı"
             );
         }
+        let asked_at = Instant::now();
         if let Some(question) = question(&deed, &place) {
             self.overlay.show(Bubble::Question(question));
             ensure!(self.consent.wait().await, "kişi buna izin vermedi, vazgeç");
         }
+        let person = asked_at.elapsed();
         self.overlay.show(Bubble::Working(describe(&deed)));
+        let started = Instant::now();
         let done = self.carry_out(deed.clone()).await?;
+        let work = started.elapsed();
         *self.previous.lock().unwrap() = Some(deed);
         settling.wait().await;
+        let screen = started.elapsed() - work;
+        // Tells what a slow step was waiting for.
+        tracing::info!(?person, ?work, ?screen, "did it");
         Ok(done)
     }
 
@@ -116,7 +123,7 @@ impl Doer {
             }
             Deed::Finish { .. } => bail!("yapılacak bir şey değil"),
         }
-        Ok("yapıldı, sonucu görüntüde kontrol et".to_owned())
+        Ok("yapıldı".to_owned())
     }
 
     /// Finds out where the deed will land, as far as that matters for it.

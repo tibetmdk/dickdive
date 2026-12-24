@@ -15,7 +15,7 @@ const PERSON_ANSWERS: Duration = Duration::from_secs(60);
 pub struct Consent(Arc<Mutex<Option<oneshot::Sender<bool>>>>);
 
 impl Consent {
-    fn is_awaited(&self) -> bool {
+    pub fn is_awaited(&self) -> bool {
         let waiting = self.0.lock().unwrap();
         waiting.as_ref().is_some_and(|answer| !answer.is_closed())
     }

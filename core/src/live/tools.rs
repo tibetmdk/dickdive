@@ -47,7 +47,7 @@ pub fn declarations() -> Value {
         ),
         tool(
             "press_keys",
-            "Tuşlara birlikte basar.",
+            "Tuşlara birlikte basar. Metin ve sayılar için type_text kullan.",
             json!({
                 "keys": text("Artı ile ayrılmış: enter, escape, ctrl+l, alt+tab, super"),
                 "effect": text("Bunun ne yapacağı, örneğin: aramayı başlatır, mesajı gönderir"),

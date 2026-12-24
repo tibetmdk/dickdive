@@ -7,6 +7,9 @@ use serde_json::{Value, json};
 
 use super::tools;
 
+/// About a dozen pictures. Each one more makes every step a little slower.
+const MOST_REMEMBERED: u32 = 16_000;
+
 const INSTRUCTIONS: &str = include_str!("instructions.txt");
 
 /// Something the model wants done.
@@ -30,12 +33,9 @@ pub enum Event {
     /// Words of the model.
     Said(String),
     TurnOver,
-    /// Allows going on with this conversation in a later connection.
-    Resumable(String),
 }
 
-/// `earlier` continues an earlier conversation.
-pub fn setup(model: &str, earlier: Option<&str>) -> Value {
+pub fn setup(model: &str) -> Value {
     json!({ "setup": {
         "model": format!("models/{model}"),
         "generationConfig": {
@@ -47,8 +47,10 @@ pub fn setup(model: &str, earlier: Option<&str>) -> Value {
         "tools": [{ "functionDeclarations": tools::declarations() }],
         "inputAudioTranscription": {},
         "outputAudioTranscription": {},
-        "contextWindowCompression": { "slidingWindow": {} },
-        "sessionResumption": earlier.map_or(json!({}), |handle| json!({ "handle": handle })),
+        "contextWindowCompression": {
+            "triggerTokens": MOST_REMEMBERED,
+            "slidingWindow": { "targetTokens": MOST_REMEMBERED / 2 },
+        },
     } })
 }
 
@@ -58,6 +60,13 @@ pub fn request(text: &str, jpeg: &[u8]) -> Value {
     json!({ "clientContent": {
         "turns": [{ "role": "user", "parts": [enclosed(jpeg), { "text": text }] }],
         "turnComplete": true,
+    } })
+}
+
+pub fn mention(text: &str) -> Value {
+    json!({ "clientContent": {
+        "turns": [{ "role": "user", "parts": [{ "text": text }] }],
+        "turnComplete": false,
     } })
 }
 
@@ -78,16 +87,16 @@ fn media(kind: &str, mime_type: &str, bytes: &[u8]) -> Value {
     json!({ "realtimeInput": { kind: { "mimeType": mime_type, "data": data } } })
 }
 
-/// How a call went, and what the screen looks like after it. The picture has to
-/// be part of the answer: measured apart from it, the model overlooked it.
-pub fn outcome(call: &Call, outcome: &Result<String, String>, jpeg: Option<&[u8]>) -> Value {
+/// How a call went. What the screen looks like after it follows as a request of
+/// its own: pictures inside this message reach the model too blurred to aim by.
+/// It is silent, or else the model would go on before it has seen the picture.
+pub fn outcome(call: &Call, outcome: &Result<String, String>) -> Value {
     let response = match outcome {
         Ok(done) => json!({ "done": done }),
         Err(reason) => json!({ "error": reason }),
     };
-    let pictures: Vec<Value> = jpeg.map(enclosed).into_iter().collect();
     json!({ "toolResponse": { "functionResponses": [
-        { "id": call.id, "name": call.name, "response": response, "parts": pictures }
+        { "id": call.id, "name": call.name, "response": response, "scheduling": "SILENT" }
     ] } })
 }
 
@@ -98,7 +107,6 @@ struct Message {
     server_content: Option<Content>,
     tool_call: Option<ToolCall>,
     tool_call_cancellation: Option<Cancellation>,
-    session_resumption_update: Option<Resumption>,
 }
 
 #[derive(Deserialize)]
@@ -127,14 +135,6 @@ struct Cancellation {
     ids: Vec<String>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Resumption {
-    new_handle: Option<String>,
-    #[serde(default)]
-    resumable: bool,
-}
-
 /// One message can hold several events. Those of no interest are left out.
 pub fn read(message: &[u8]) -> serde_json::Result<Vec<Event>> {
     let message: Message = serde_json::from_slice(message)?;
@@ -151,13 +151,6 @@ pub fn read(message: &[u8]) -> serde_json::Result<Vec<Event>> {
         message
             .tool_call_cancellation
             .map(|it| Event::Cancelled(it.ids)),
-    );
-    events.extend(
-        message
-            .session_resumption_update
-            .filter(|update| update.resumable)
-            .and_then(|update| update.new_handle)
-            .map(Event::Resumable),
     );
     if message
         .server_content

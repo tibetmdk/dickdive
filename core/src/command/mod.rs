@@ -13,13 +13,16 @@ mod listen;
 mod live;
 mod lookup;
 mod matching;
+mod notes;
 mod parse;
 mod phrase;
+mod queue;
 mod reflex;
 mod reply;
 mod risk;
 mod run;
 mod sites;
+mod talk;
 mod task;
 mod watch;
 

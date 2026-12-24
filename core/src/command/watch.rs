@@ -1,15 +1,16 @@
 //! Works on a request together with the model that watches the screen: it sees
 //! the picture, moves, and sees what came of it, over one open connection.
 
-use std::collections::VecDeque;
 use std::time::Duration;
 
-use anyhow::{Result, anyhow, bail};
-use futures_util::future::BoxFuture;
+use anyhow::{Result, anyhow};
 use serde_json::json;
 use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until};
 
 use super::doer::Doer;
+use super::notes::Notes;
+use super::queue::{Outcome, Queue};
+use super::talk::Talk;
 use crate::browser::BrowserLink;
 use crate::live::{Call, Deed, Event, Link};
 use crate::senses::{Microphone, Picture, Screen, loudness};
@@ -21,17 +22,13 @@ const BETWEEN_PICTURES: Duration = Duration::from_secs(1);
 const SILENCE: Duration = Duration::from_secs(20);
 /// A conversation ends when nothing was said or done for this long.
 const LULL: Duration = Duration::from_secs(15);
-/// An answer stays in the bubble at least this long.
-const READING: Duration = Duration::from_secs(5);
-/// More than any sensible request takes.
-const MAX_DEEDS: u32 = 40;
 
+/// Sent with the picture after each step.
+const NEXT: &str = "Ekranın şimdiki hâli bu. Sıradaki adımı at, istek tamamsa finish'i çağır.";
 /// Sent when the model ends its turn without finishing the request.
 const REMINDER: &str =
     "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at.";
 const MAX_REMINDERS: u32 = 3;
-
-type Outcome = Result<String, String>;
 
 /// How the person takes part.
 pub enum Wish<'a> {
@@ -44,37 +41,31 @@ pub struct Watch {
     screen: Screen,
     doer: Doer,
     microphone: Option<Microphone>,
-    waiting: VecDeque<Call>,
-    running: Option<BoxFuture<'static, (Call, Outcome)>>,
+    queue: Queue,
     shown: Picture,
-    /// What the person said, and what the model did, since the last answer.
-    heard: String,
-    said: String,
-    answered_at: Option<Instant>,
-    deeds: u32,
+    talk: Talk,
     reminders: u32,
     active_at: Instant,
-    /// Allows going on with this conversation later.
-    pub handle: Option<String>,
+    /// Since when the model has had everything it needs for its next step.
+    asked_at: Instant,
 }
 
 impl Watch {
-    pub fn new(link: Link, screen: Screen, doer: Doer) -> Self {
+    pub fn new(link: Link, screen: Screen, doer: Doer, notes: Notes) -> Self {
+        if let Some(notes) = notes.recent() {
+            link.mention(&notes);
+        }
         Self {
+            talk: Talk::new(notes, doer.consent.clone()),
             link,
             screen,
             doer,
             microphone: None,
-            waiting: VecDeque::new(),
-            running: None,
+            queue: Queue::default(),
             shown: Picture::default(),
-            heard: String::new(),
-            said: String::new(),
-            answered_at: None,
-            deeds: 0,
             reminders: 0,
             active_at: Instant::now(),
-            handle: None,
+            asked_at: Instant::now(),
         }
     }
 
@@ -82,8 +73,8 @@ impl Watch {
     pub async fn run(&mut self, wish: Wish<'_>) -> Result<Option<String>> {
         match wish {
             Wish::Typed(request) => {
-                self.shown = self.screen.latest();
-                self.link.ask(request, &self.shown);
+                self.talk.hear(request);
+                self.ask(request);
             }
             Wish::Spoken => {
                 self.show_screen();
@@ -106,7 +97,8 @@ impl Watch {
         let mut pictures = interval(BETWEEN_PICTURES);
         pictures.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
-            self.start_next();
+            self.queue
+                .start_next(&self.doer, &self.screen, self.asked_at);
             let patience = self.patience();
             tokio::select! {
                 event = self.link.next() => {
@@ -114,13 +106,14 @@ impl Watch {
                         return Ok(Some(answer));
                     }
                 }
-                (call, outcome) = finished(&mut self.running) => {
+                (call, outcome) = self.queue.finished() => {
                     self.follow_window().await;
                     self.report(&call, &outcome);
                 }
                 _ = pictures.tick() => self.show_screen(),
                 sound = listen(&mut self.microphone) => self.hear(&sound?),
-                () = sleep_until(patience), if self.running.is_none() => {
+                () = until(self.talk.reply_ends()) => self.talk.take_reply(),
+                () = sleep_until(patience), if !self.queue.is_running() => {
                     return match self.microphone {
                         Some(_) => Ok(None),
                         None => Err(anyhow!("yapay zekâ sustu, bir daha dener misin?")),
@@ -128,31 +121,6 @@ impl Watch {
                 }
             }
         }
-    }
-
-    /// Starts the next thing to do. One is done after the other.
-    fn start_next(&mut self) {
-        if self.running.is_some() {
-            return;
-        }
-        let Some(call) = self.waiting.pop_front() else {
-            return;
-        };
-        self.deeds += 1;
-        tracing::info!(name = call.name, "doing");
-        let doer = self.doer.clone();
-        let settling = self.screen.settling();
-        let is_too_much = self.deeds > MAX_DEEDS;
-        self.running = Some(Box::pin(async move {
-            let outcome = async {
-                if is_too_much {
-                    bail!("bu istek için çok fazla adım atıldı, finish ile bitir");
-                }
-                doer.perform(Deed::read(&call)?, settling).await
-            };
-            let outcome = outcome.await.map_err(|error| format!("{error:#}"));
-            (call, outcome)
-        }));
     }
 
     /// Looks at another screen when the work has moved there.
@@ -169,19 +137,21 @@ impl Watch {
         }
     }
 
-    /// Tells the model how it went, after showing what it looks like now.
+    /// Tells the model how it went, and shows what it looks like now.
     fn report(&mut self, call: &Call, outcome: &Outcome) {
-        self.running = None;
         self.active_at = Instant::now();
-        self.shown = self.screen.latest();
-        self.link.answer(call, outcome, Some(&self.shown));
+        self.link.answer(call, outcome);
         if let Err(reason) = outcome {
             tracing::warn!("deed failed: {reason}");
             // They were planned for a step that did not happen.
             let skipped = Err("önceki adım olmadığı için yapılmadı".to_owned());
-            for call in self.waiting.drain(..) {
-                self.link.answer(&call, &skipped, None);
+            for call in self.queue.clear() {
+                self.link.answer(&call, &skipped);
             }
+        }
+        if !self.queue.is_busy() {
+            // Repeated, because the model forgets the beginning of long tasks.
+            self.ask(&format!("İstek: {}\n{NEXT}", self.talk.request.trim()));
         }
     }
 
@@ -190,12 +160,14 @@ impl Watch {
         self.active_at = Instant::now();
         match event {
             Event::Call(call) if call.name == "finish" => return self.finish(&call),
-            Event::Call(call) => self.waiting.push_back(call),
-            Event::Cancelled(ids) => self.waiting.retain(|call| !ids.contains(&call.id)),
-            Event::Heard(words) => self.understand(&words),
-            Event::Said(words) => self.said.push_str(&words),
-            Event::Resumable(handle) => self.handle = Some(handle),
-            Event::TurnOver if self.is_busy() => {}
+            Event::Call(call) => self.queue.add(call),
+            Event::Cancelled(ids) => self.queue.cancel(&ids),
+            Event::Heard(words) => {
+                self.talk.hear(&words);
+                self.asked_at = Instant::now();
+            }
+            Event::Said(words) => self.talk.say(&words),
+            Event::TurnOver if self.queue.is_busy() => {}
             Event::TurnOver => return Ok(self.settle_turn()),
             Event::Ready => {}
         }
@@ -206,16 +178,17 @@ impl Watch {
         let Deed::Finish { answer } = Deed::read(call)? else {
             return Ok(None);
         };
-        self.link.answer(call, &Ok("gösterildi".to_owned()), None);
-        self.said.clear();
+        self.link.answer(call, &Ok("gösterildi".to_owned()));
+        self.talk.take_said();
         Ok(self.answer(clean(&answer)))
     }
 
     /// The model stopped without an answer. What it says aloud is often half a
     /// sentence, or about something else, so it is asked for a proper one first.
     fn settle_turn(&mut self) -> Option<String> {
-        let said = std::mem::take(&mut self.said).trim().to_owned();
-        if self.microphone.is_some() {
+        let said = self.talk.take_said();
+        // Nothing may have been asked for yet.
+        if self.microphone.is_some() && !(said.is_empty() && self.queue.has_begun()) {
             return (!said.is_empty()).then(|| self.answer(said)).flatten();
         }
         self.reminders += 1;
@@ -225,43 +198,37 @@ impl Watch {
                 false => said,
             });
         }
-        self.shown = self.screen.latest();
-        self.link.ask(REMINDER, &self.shown);
+        self.ask(REMINDER);
         None
+    }
+
+    fn ask(&mut self, text: &str) {
+        self.shown = self.screen.latest();
+        self.link.ask(text, &self.shown);
+        self.asked_at = Instant::now();
     }
 
     /// Ends a typed request. A conversation goes on.
     fn answer(&mut self, answer: String) -> Option<String> {
-        self.deeds = 0;
+        self.queue.start_over();
+        self.reminders = 0;
+        self.talk.answer(&answer);
         if self.microphone.is_none() {
             return Some(answer);
         }
         // The person may want to hear what they asked for.
         tell(&self.doer.browser, "media.unhush");
         self.overlay().show(Bubble::Answer(answer));
-        self.answered_at = Some(Instant::now());
-        self.heard.clear();
         None
-    }
-
-    fn understand(&mut self, words: &str) {
-        if self.answered_at.take().is_some() {
-            self.heard.clear();
-        }
-        self.heard.push_str(words);
-        if self.doer.consent.settle(&self.heard) {
-            self.heard.clear();
-        }
     }
 
     fn hear(&mut self, sound: &[u8]) {
         self.link.play(sound);
-        let is_reading = self.answered_at.is_some_and(|at| at.elapsed() < READING);
-        if self.is_busy() || is_reading {
+        if self.queue.is_busy() || self.talk.is_reading() {
             return;
         }
         self.overlay().show(Bubble::Listening {
-            words: self.heard.trim().to_owned(),
+            words: self.talk.request.trim().to_owned(),
             level: loudness(sound),
         });
     }
@@ -272,10 +239,6 @@ impl Watch {
             self.link.show(&latest);
             self.shown = latest;
         }
-    }
-
-    fn is_busy(&self) -> bool {
-        self.running.is_some() || !self.waiting.is_empty()
     }
 
     fn patience(&self) -> Instant {
@@ -291,13 +254,6 @@ impl Watch {
     }
 }
 
-impl Drop for Watch {
-    fn drop(&mut self) {
-        // An open question is not to be answered any more.
-        self.doer.consent.give(false);
-    }
-}
-
 /// Now and then marks meant for the model itself slip into an answer, and what
 /// follows them makes no sense.
 fn clean(answer: &str) -> String {
@@ -309,10 +265,10 @@ fn clean(answer: &str) -> String {
         .to_owned()
 }
 
-/// Waits forever when nothing is being done.
-async fn finished(running: &mut Option<BoxFuture<'static, (Call, Outcome)>>) -> (Call, Outcome) {
-    match running {
-        Some(running) => running.await,
+/// Waits forever when there is no such moment.
+async fn until(moment: Option<Instant>) {
+    match moment {
+        Some(moment) => sleep_until(moment).await,
         None => std::future::pending().await,
     }
 }

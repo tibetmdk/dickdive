@@ -33,13 +33,16 @@ pub struct Link {
 
 impl Link {
     /// Connects and waits until the model is ready. Nothing is shown to it yet.
-    pub async fn open(earlier: Option<&str>) -> Result<Self> {
-        timeout(OPENING, Self::connect(earlier))
+    ///
+    /// Every request gets a connection of its own: continuing an earlier one made
+    /// each step take three times as long.
+    pub async fn open() -> Result<Self> {
+        timeout(OPENING, Self::connect())
             .await
             .context("canlı bağlantı kurulamadı")?
     }
 
-    async fn connect(earlier: Option<&str>) -> Result<Self> {
+    async fn connect() -> Result<Self> {
         let address = settings::live_url()
             .unwrap_or_else(|| "wss://generativelanguage.googleapis.com".to_owned());
         let mut request = format!("{address}/ws/{SERVICE}").into_client_request()?;
@@ -57,7 +60,7 @@ impl Link {
             incoming,
             events: Default::default(),
         };
-        link.send(wire::setup(MODEL, earlier));
+        link.send(wire::setup(MODEL));
         while !matches!(link.next().await?, Event::Ready) {}
         Ok(link)
     }
@@ -78,6 +81,11 @@ impl Link {
         }
     }
 
+    /// Tells something the next request may be about. The model does not react.
+    pub fn mention(&self, text: &str) {
+        self.send(wire::mention(text));
+    }
+
     pub fn ask(&self, text: &str, jpeg: &[u8]) {
         self.send(wire::request(text, jpeg));
     }
@@ -90,8 +98,8 @@ impl Link {
         self.send(wire::sound(samples));
     }
 
-    pub fn answer(&self, call: &Call, outcome: &Result<String, String>, jpeg: Option<&[u8]>) {
-        self.send(wire::outcome(call, outcome, jpeg));
+    pub fn answer(&self, call: &Call, outcome: &Result<String, String>) {
+        self.send(wire::outcome(call, outcome));
     }
 
     /// A lost connection shows when reading, so it is not reported here.
