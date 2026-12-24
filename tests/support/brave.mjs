@@ -17,8 +17,24 @@ export async function startBrave({ profile, env, args = [] }) {
     { env, stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] },
   );
   const send = commandPipe(child.stdio[3], child.stdio[4]);
+
+  /** Connects to the first target of a type, such as the page. */
+  async function attach(type) {
+    const { targetInfos } = await send("Target.getTargets");
+    const { targetId } = targetInfos.find((target) => target.type === type);
+    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+    return {
+      navigate: (url) => send("Page.navigate", { url }, sessionId),
+      async evaluate(expression) {
+        const options = { expression, awaitPromise: true, returnByValue: true };
+        return (await send("Runtime.evaluate", options, sessionId)).result.value;
+      },
+    };
+  }
+
   return {
     send,
+    attach,
     async close() {
       await Promise.all([once(child, "exit"), send("Browser.close").catch(() => {})]);
     },

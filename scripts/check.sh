@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every check. Lint and tests run side by side at low priority.
+# Runs every check at low priority, side by side where they are independent.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -15,16 +15,32 @@ core() {
     nice -n 19 cargo test -q -j 2 && nice -n 19 cargo build -q -j 2
 }
 
-browser() {
-    timeout 60 nice -n 19 dbus-run-session --config-file=tests/dbus.conf -- node tests/browser/run.mjs
+isolated() {
+    timeout 60 nice -n 19 dbus-run-session --config-file=tests/support/dbus.conf -- "$@"
 }
 
-lint >"$logs/lint" 2>&1 & lint_job=$!
-{ core && browser; } >"$logs/tests" 2>&1 & tests_job=$!
+browser() {
+    isolated node tests/browser.mjs
+}
+
+shell() {
+    isolated tests/support/shell-session.sh node tests/shell.mjs
+}
 
 status=0
-wait "$lint_job" || status=1
-wait "$tests_job" || status=1
-cat "$logs/lint" "$logs/tests"
+
+# Runs the given checks at the same time, then prints their output in order.
+together() {
+    local check jobs=()
+    for check in "$@"; do
+        "$check" >"$logs/$check" 2>&1 & jobs+=($!)
+    done
+    for job in "${jobs[@]}"; do wait "$job" || status=1; done
+    for check in "$@"; do echo "== $check"; cat "$logs/$check"; done
+}
+
+together lint core
+[ "$status" = 0 ] && together browser shell
+
 [ "$status" = 0 ] && echo "All checks passed" || echo "Checks failed"
 exit "$status"

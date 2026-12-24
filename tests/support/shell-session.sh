@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Runs a command inside a throwaway headless GNOME Shell with the extension on.
+# Nothing here can reach the real desktop: settings, sockets and both D-Bus
+# buses are private. Start it through dbus-run-session (see scripts/check.sh).
+set -euo pipefail
+
+root=$(realpath "$(dirname "$0")/../..")
+uuid=dickdive@tibetmdk.github.io
+work=$(mktemp -d /tmp/dickdive-shell-XXXXXX)
+
+export XDG_RUNTIME_DIR=$work/run XDG_CONFIG_HOME=$work/config
+export XDG_DATA_HOME=$work/data XDG_CACHE_HOME=$work/cache
+export DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS
+export GSETTINGS_BACKEND=keyfile WAYLAND_DISPLAY=$work/run/dickdive-test
+unset DISPLAY XDG_SESSION_ID
+
+mkdir -p -m 700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME/gnome-shell/extensions"
+cp -r "$root/shell-extension" "$XDG_DATA_HOME/gnome-shell/extensions/$uuid"
+glib-compile-schemas "$XDG_DATA_HOME/gnome-shell/extensions/$uuid/schemas"
+gsettings set org.gnome.shell enabled-extensions "['$uuid']"
+gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
+
+gnome-shell --headless --unsafe-mode --no-x11 --virtual-monitor 1280x720 \
+    --wayland-display dickdive-test >"$work/shell.log" 2>&1 &
+shell=$!
+trap 'kill "$shell" 2>/dev/null; wait "$shell" 2>/dev/null; rm -rf "$work"' EXIT
+
+ready() {
+    gdbus introspect --session --dest org.gnome.Shell \
+        --object-path /io/github/tibetmdk/Dickdive/Overlay 2>/dev/null | grep -q ShowBubble
+}
+for _ in $(seq 100); do
+    ready && break
+    kill -0 "$shell" 2>/dev/null || break
+    sleep 0.1
+done
+if ! ready; then
+    echo "The extension did not start:"
+    tail -40 "$work/shell.log"
+    exit 1
+fi
+
+status=0
+"$@" || status=$?
+grep -A12 "Extension dickdive\|JS ERROR" "$work/shell.log" || true
+exit "$status"
