@@ -27,8 +27,6 @@ Bilinen eksikler:
 
 Gerçek modelle ölçüm (24 Aralık 2026): 24 istekten 24'ü doğru, ortanca 0,56 sn,
 en yavaşı 2,3 sn. Test sayfası küçük bir Vikipedi benzeri.
-Ücretsiz sınır model başına dakikada 15 istek.
-
 ## 3. Çok adımlı işler (deneniyor)
 
 - [x] Yazma, kaydırma, site açma, geri gitme
@@ -50,7 +48,22 @@ Bilinen eksikler:
 - Asistanın geçtiği sayfaları Brave'in kendi geri düğmesi atlayabilir.
 - `tests/shell.mjs` çizim testleri bir kez nedeni bulunamadan takıldı.
 
+## 4. Kaçırılan düğmeler ve göz (deneniyor)
+
+- [x] Yalnızca fareyle görünen düğmeler (video durdurma, ses, tam ekran)
+- [x] Yazısız simge düğmeleri
+- [x] Gerektiğinde ekran görüntüsüne bakma ve gördüğüne tıklama
+- [x] Sonuçsuz işlemi tekrarlamama
+- [x] Ana model yavaşsa yedeğe de sorma
+- [ ] Gerçek oturumda deneme
+
+Gerçek modelle: "şarkıyı durdur", "devam ettir", "sesini kapat" ve dört görme
+sorusu doğru çıktı. Toplu son ölçüm günlük sınır dolduğu için yapılamadı.
+
+Ücretsiz sınır model başına dakikada 15, günde 500 istek (ana modelde ölçüldü).
+
 ## Sonraki aşamalar
 
-4. Ses
-5. Öğrenilen akışlar
+5. Ses
+6. Öğrenilen akışlar
+7. Daha sık bakma ve Brave dışındaki uygulamalar (daha güçlü model gerekir)

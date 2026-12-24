@@ -28,7 +28,8 @@ balon, imleç,                   kararlar ve                           sayfayı 
 
 ## Kararlar
 
-- **Önce yapı, sonra piksel.** Öğeler sayfadan okunur; ekran görüntüsü son çaredir.
+- **Önce yapı, sonra piksel.** Öğeler sayfadan okunur. Ekran görüntüsü yalnızca
+  model isterse alınır, çünkü fazladan bir tur ister.
 - **Basit komutlar modele gitmez.** Kalan her şey modele sorulur; adımlar cevabın
   bitmesi beklenmeden, geldikçe uygulanır.
 - **Bitmeyen işler tur tur yürür.** Her işlemde model geriye ne kaldığını söyler;

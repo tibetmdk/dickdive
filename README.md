@@ -23,7 +23,8 @@ açmak. Kaldırmak için `./scripts/uninstall.sh`.
 ve `~/.config/dickdive/gemini.key` dosyasına koy. Ücretsiz katman yeterli.
 
 Sayfanın adresi, başlığı, yazıları, öğe adları ve son dört isteğin Google'a
-gönderilir. Alanlara yazdıkların ve adresin `?` sonrası gönderilmez. Ücretsiz katmanda Google bu
+gönderilir. Resimle ilgili isteklerde sayfanın ekran görüntüsü de gider; şifre
+veya kart alanı olan sayfalarda gitmez. Görüntü dışında, alanlara yazdıkların ve adresin `?` sonrası gönderilmez. Ücretsiz katmanda Google bu
 verileri ürünlerini geliştirmek için kullanabilir; özel sayfalarda kullanma.
 
 ## Kullanım
@@ -36,7 +37,9 @@ simgesine sağ tıklayıp **Kapat**'ı seç ya da balona `çık` yaz.
 Ne istediğini normal cümleyle yaz:
 
 - `youtube'u aç, lofi ara, ilk videoyu başlat`
+- `şarkıyı durdur`
 - `arama kutusu nerede`
+- `bu resimde ne yazıyor`
 - `bu sayfa ne hakkında`, ardından `peki ankara'nınki kaç`
 
 Çalışırken `Esc` durdurur. Silme, gönderme, ödeme, mesaj yollama ve tanımadığı
