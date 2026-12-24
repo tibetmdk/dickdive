@@ -31,7 +31,11 @@ balon, imleç,                   kararlar ve                           sayfayı 
 - **Önce yapı, sonra piksel.** Öğeler sayfadan okunur; ekran görüntüsü son çaredir.
 - **Basit komutlar modele gitmez.** Kalan her şey modele sorulur; adımlar cevabın
   bitmesi beklenmeden, geldikçe uygulanır.
-- **Riskli tıklamayı program durdurur.** Onay kuralı modele bırakılmaz, çünkü
+- **Bitmeyen işler tur tur yürür.** Her işlemde model geriye ne kaldığını söyler;
+  bir şey kaldıysa sayfa durulunca yeniden okunur. Kalmadıysa ikinci kez sorulmaz.
+- **Zorlanınca düşünür.** Bir adım başarısız olunca ya da iş uzayınca model daha
+  uzun düşünür, basit istekler hızlı kalır.
+- **Riskli işlemi program durdurur.** Onay kuralı modele bırakılmaz, çünkü
   model sayfadaki bir yazıya kanabilir.
 - **Numaralar sayfaya bağlıdır.** Sayfa değiştiyse eski bir numarayla tıklanmaz.
 - **Animasyon işi bekletmez.** Tıklama hemen yapılır, imleç arkadan yetişir.

@@ -23,7 +23,7 @@ const BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
 const MODELS: [&str; 2] = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-const SILENCE_TIMEOUT: Duration = Duration::from_secs(10);
+const SILENCE_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
 pub struct Gemini {
@@ -83,13 +83,14 @@ impl Gemini {
                 "{}/models/{model}:streamGenerateContent?alt=sse",
                 self.base_url
             );
-            let response = self
-                .http
-                .post(url)
-                .json(&body)
-                .send()
-                .await
-                .context("modele ulaşılamadı")?;
+            let response = match self.http.post(url).json(&body).send().await {
+                Ok(response) => response,
+                Err(error) => {
+                    tracing::warn!(model, %error, "the model did not answer");
+                    failure = anyhow!("modele ulaşılamadı, internetini kontrol et");
+                    continue;
+                }
+            };
             let status = response.status();
             if status.is_success() {
                 return Ok(response);

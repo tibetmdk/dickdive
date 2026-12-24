@@ -12,8 +12,8 @@ const requests = [
   ["vikipedide istanbul maddesini aç", /tr\.wikipedia\.org\/wiki\/%C4%B0stanbul/],
   ["bunun ingilizcesine geç", /en\.wikipedia\.org\/wiki\/Istanbul/],
   ["geri dön", /tr\.wikipedia\.org\/wiki\/%C4%B0stanbul/],
-  ["nüfusu kaç kişi", null, /15[.,]\d/],
-  ["peki ankara'nınki kaç", null, /[56]([.,]\d+)* ?(milyon|\.)?/],
+  ["nüfusu kaç kişi", null, /15[.,]\d{3}[.,]\d{3}|15[.,]\d+ milyon/],
+  ["peki ankara'nınki kaç", null, /5[.,]\d{3}[.,]\d{3}|5[.,]\d+ milyon|[56] milyon/],
   ["burada ankara'yı ara ve maddesini aç", /tr\.wikipedia\.org\/wiki\/Ankara/],
 ];
 

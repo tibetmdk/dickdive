@@ -53,6 +53,9 @@ pub struct Element {
     /// Whether pressing Enter in this field only searches.
     #[serde(default)]
     pub search: bool,
+    /// Whether clicking it only unfolds a menu to choose from.
+    #[serde(default)]
+    pub opens: bool,
     #[serde(default)]
     pub offscreen: bool,
 }

@@ -59,7 +59,13 @@ impl Task {
         if *action != Action::Wait {
             self.done.push(result.clone());
         }
-        self.log.push(result);
+        // Told plainly, or the model may open and close the same menu forever.
+        let note = if self.log.contains(&result) {
+            format!("{result} (yine aynı işlem; işe yaramıyorsa başka bir yol dene)")
+        } else {
+            result
+        };
+        self.log.push(note);
     }
 
     /// Notes a failed step, so the model can try another way.

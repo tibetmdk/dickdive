@@ -25,10 +25,17 @@
     }
   }
 
+  /** Whether clicking only unfolds a menu or a list to choose from. */
+  function opensSomething(element) {
+    const isDisguisedCheckbox = element.type === "checkbox" && element.getAttribute("role") === "button";
+    return isDisguisedCheckbox || element.matches("[aria-haspopup]:not([aria-haspopup=false]), [aria-expanded], summary");
+  }
+
   function describe(element, rect) {
     const item = { ref: refOf(element), role: roleOf(element), name: nameOf(element), rect };
     if (element.disabled) item.disabled = true;
     if (isSearchField(element)) item.search = true;
+    if (opensSomething(element)) item.opens = true;
     return item;
   }
 

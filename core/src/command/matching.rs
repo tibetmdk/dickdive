@@ -66,6 +66,7 @@ mod tests {
             rect,
             disabled: false,
             search: false,
+            opens: false,
             offscreen: false,
         }
     }

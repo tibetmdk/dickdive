@@ -186,7 +186,9 @@ impl Commander {
                 return Ok(Some(Outcome::Continue));
             }
         }
-        Ok(match last {
+        // Opening a menu is rarely all that was wanted, whatever the model says.
+        let is_done = last && !opens_menu(&action, snapshot);
+        Ok(match is_done {
             true => Some(Outcome::Achieved),
             false => action.changes_page().then_some(Outcome::Continue),
         })
@@ -216,6 +218,13 @@ impl Commander {
     fn remember(&self, task: &Task, said: String) {
         self.memory.lock().unwrap().add(task.remember(said));
     }
+}
+
+fn opens_menu(action: &Action, snapshot: Option<&Snapshot>) -> bool {
+    let Action::Click { reference } = action else {
+        return false;
+    };
+    pick(snapshot, *reference).is_ok_and(|(_, element)| element.opens)
 }
 
 /// The address, when a text consists of nothing else.

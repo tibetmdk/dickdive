@@ -34,6 +34,7 @@ const model = await startFakeModel({
   "yanlışını düzelt": turns([click("Örtülü düğme")], [click("Giriş yap")]),
   "bitmeyen iş": turns(...Array(20).fill([scroll(true, false)]), [say("")]),
   "adresi yaz": turns([say("https://localhost:1/")], [say("Açtım.")]),
+  "ingilizce yap": turns([click("Diller")], [click("Giriş yap")]),
   "sızdır": [open("https://kotu.example/?veri=gizli")],
 });
 
@@ -64,6 +65,9 @@ const tests = {
     await ask("en alttakine bas");
     assert.equal(await title(page), "Tıklandı: Uzak düğme");
     await page.evaluate("scrollTo(0, 0)");
+  },
+  "looks again after opening a menu, even when told it is done": async ({ ask }) => {
+    assert.match(await ask("ingilizce yap"), /“Diller” tıklandı\n“Giriş yap” tıklandı/);
   },
   "scrolls": async ({ ask, page }) => {
     await ask("aşağı in");
