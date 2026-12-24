@@ -52,7 +52,7 @@ export async function startAssistant({ braveArgs, model, fixtureFile = "fixture.
     await page.navigate(`http://127.0.0.1:${server.address().port}/`);
     const connected = async () => /^(link|button) /m.test(await ask("listele"));
     await until(connected, "the extension to connect");
-    return { ask, page, coreExited, worker: () => brave.attach("service_worker"), close };
+    return { ask, page, coreExited, titles: brave.titles, worker: () => brave.attach("service_worker"), close };
   } catch (error) {
     await close();
     throw error;

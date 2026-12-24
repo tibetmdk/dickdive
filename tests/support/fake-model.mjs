@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 /**
  * `replies` maps a request to the parts the model streams back, or to an HTTP
  * status. A part may be a function of the element list, to look up a number.
+ * `turns` gives a different reply each time the model is asked again.
  */
 export async function startFakeModel(replies) {
   const seen = [];
@@ -16,7 +17,8 @@ export async function startFakeModel(replies) {
     const message = contents[0].parts[0].text;
     seen.push({ model: request.url.match(/models\/([^:]+)/)[1], message });
 
-    const reply = replies[message.split("İSTEK: ")[1]];
+    let reply = replies[message.split("İSTEK: ").at(-1)];
+    if (reply.turns) reply = reply.turns.shift();
     if (typeof reply === "number") return response.writeHead(reply).end("{}");
     for (const part of reply) {
       const content = { parts: [typeof part === "function" ? part(message) : part] };
@@ -29,12 +31,18 @@ export async function startFakeModel(replies) {
   return { url: `http://127.0.0.1:${server.address().port}`, seen, close: () => server.close() };
 }
 
-const refOf = (message, name) => Number(message.match(new RegExp(`^(\\d+) \\S+ ${name}$`, "m"))[1]);
+const refOf = (message, name) => Number(message.match(new RegExp(`^(\\d+) \\S+ ${name}( \\(ekran dışı\\))?$`, "m"))?.[1] ?? 0);
 
+const call = (name, args) => ({ functionCall: { name, args } });
+const onElement = (name, element, args) => (message) =>
+  call(name, { ref: refOf(message, element), ...args });
+
+export const turns = (...replies) => ({ turns: replies });
 export const say = (text) => ({ text });
-export const click = (name) => (message) => ({
-  functionCall: { name: "click", args: { ref: refOf(message, name) } },
-});
-export const highlight = (name, note) => (message) => ({
-  functionCall: { name: "highlight", args: { ref: refOf(message, name), note } },
-});
+export const click = (element, done = true) => onElement("click", element, { done });
+export const highlight = (element, note) => onElement("highlight", element, { note, done: true });
+export const type = (element, text, { submit = false, done = true } = {}) =>
+  onElement("type", element, { text, submit, done });
+export const open = (url, done = true) => call("open", { url, done });
+export const scroll = (down, done = true) => call("scroll", { down, done });
+export const back = () => call("back", { done: true });

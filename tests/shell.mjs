@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { startAssistant } from "./support/assistant.mjs";
-import { say, startFakeModel } from "./support/fake-model.mjs";
+import { say, scroll, startFakeModel, turns } from "./support/fake-model.mjs";
 import { runTests, until } from "./support/runner.mjs";
 import { evaluate, movePointer, press, screenshot } from "./support/shell.mjs";
 
@@ -68,6 +68,16 @@ const tests = {
     await ask("anlat");
     await until(async () => (await evaluate("ext._bubble._answer.text")) === words.join(""), "the answer");
   },
+  "Escape stops the assistant, and only then is taken": async ({ ask, page }) => {
+    const taken = () => evaluate("ext._stopKey._action !== 0");
+    assert.equal(await taken(), false);
+    const running = ask("bitmeyen iş");
+    await until(taken, "the assistant to start working");
+    await press("Escape");
+    assert.equal(await running, "Durdum.");
+    await until(async () => !(await taken()), "Escape to be given back");
+    await page.evaluate("scrollTo(0, 0)");
+  },
   "drawings land on the element": assertHighlightsLogin,
   "drawings land on the element when zoomed": async (assistant) => {
     const worker = await assistant.worker();
@@ -106,7 +116,10 @@ const tests = {
 };
 
 const words = ["Bu ", "sayfa ", "bir ", "deneme."];
-const model = await startFakeModel({ "anlat": words.map(say) });
+const model = await startFakeModel({
+  "anlat": words.map(say),
+  "bitmeyen iş": turns(...Array(20).fill([scroll(true, false)])),
+});
 const assistant = await startAssistant({
   braveArgs: ["--ozone-platform=wayland"],
   model: model.url,

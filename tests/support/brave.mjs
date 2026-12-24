@@ -35,6 +35,7 @@ export async function startBrave({ profile, env, args = [] }) {
   return {
     send,
     attach,
+    titles: async () => (await send("Target.getTargets")).targetInfos.map((target) => target.title),
     async close() {
       await Promise.all([once(child, "exit"), send("Browser.close").catch(() => {})]);
     },

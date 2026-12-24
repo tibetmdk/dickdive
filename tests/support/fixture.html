@@ -15,12 +15,21 @@
     <button id="hidden" style="visibility: hidden">Gizli düğme</button>
     <div id="cover"><button>Örtülü düğme</button><span></span></div>
     <label>E-posta <input id="mail" value="a@b.c" /></label>
+    <form id="search"><input name="q" placeholder="Sitede ara" /></form>
+    <form id="chat"><input name="message" placeholder="Mesaj yaz" /></form>
+    <div id="note" contenteditable="true" aria-label="Not defteri" role="textbox">eski not</div>
     <label>Şifre <input id="password" type="password" value="cok-gizli" /></label>
     <div id="shadow"></div>
     <button>Gönder</button>
     <button id="far">Uzak düğme</button>
   </main>
   <script>
+    const query = new URLSearchParams(location.search).get("q");
+    if (query) document.title = `Sonuçlar: ${query}`;
+    document.querySelector("#chat").addEventListener("submit", (event) => {
+      event.preventDefault();
+      document.title = `Gönderildi: ${event.target.message.value}`;
+    });
     const root = document.querySelector("#shadow").attachShadow({ mode: "open" });
     root.innerHTML = "<button>Gölge düğme</button>";
     document.addEventListener("click", (event) => {

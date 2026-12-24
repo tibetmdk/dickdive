@@ -23,7 +23,7 @@ const tests = {
     assert.equal(await title(page), "Tıklandı: Giriş yap");
   },
   "shows where something is": async ({ ask }) => {
-    assert.equal(await ask("nereye yazacağım"), "Adresini buraya yaz (“E-posta”)");
+    assert.match(await ask("nereye yazacağım"), /^Adresini buraya yaz \(“E-posta”\) \(\d+ ms\)$/);
   },
   "joins a streamed answer": async ({ ask }) => {
     assert.equal(await ask("bu ne sayfası"), "Bu bir deneme sayfası.");
@@ -35,7 +35,7 @@ const tests = {
   },
   "asks before a risky click and stops there": async ({ ask, page }) => {
     await page.evaluate("document.title = 'Temiz'");
-    assert.match(await ask("mesajı yolla"), /“evet” yaz/);
+    assert.match(await ask("mesajı yolla"), /“Gönder” tıklansın mı\? “evet”/);
     assert.equal(await title(page), "Temiz");
     assert.match(await ask("hayır"), /yapmıyorum/);
     assert.match(await ask("evet"), /onay bekleyen/);
