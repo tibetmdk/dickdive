@@ -1,4 +1,7 @@
-import { activeTab, callTab } from "./page.js";
+import { activeTab, callPage, callTab } from "./page.js";
+
+const RESULTS_LIMIT_MS = 8000;
+const RESULTS_CHECK_MS = 100;
 
 // Where something was last paused, so that it can go on from another tab.
 let latestTab = null;
@@ -15,6 +18,17 @@ export async function controlMedia({ command }) {
     return;
   }
   throw new Error("çalan bir şey bulamadım");
+}
+
+/** Opens the first video once the results of a search have loaded. */
+export async function playFirst({ results }) {
+  const deadline = Date.now() + RESULTS_LIMIT_MS;
+  while (Date.now() < deadline) {
+    const { found } = await callPage("openFirstVideo", { results }).catch(() => ({ found: false }));
+    if (found) return;
+    await new Promise((resolve) => setTimeout(resolve, RESULTS_CHECK_MS));
+  }
+  throw new Error("sonuçlar yüklenmedi");
 }
 
 async function candidates() {

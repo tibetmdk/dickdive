@@ -1,5 +1,7 @@
 //! Sites people open and search by name.
 
+pub const YOUTUBE: &str = "YouTube";
+
 pub struct Site {
     /// Ways to say it, folded.
     names: &'static [&'static str],
@@ -26,7 +28,7 @@ const fn site(
 const SITES: [Site; 20] = [
     site(
         &["youtube", "yutub"],
-        "YouTube",
+        YOUTUBE,
         "https://www.youtube.com/",
         Some("https://www.youtube.com/results?search_query="),
     ),
@@ -125,6 +127,8 @@ const SITES: [Site; 20] = [
 pub const TOWARDS: [&str; 14] = [
     "", "i", "u", "yi", "yu", "e", "a", "ye", "ya", "si", "su", "ni", "nu", "ne",
 ];
+/// Endings of "YouTube'dan çal".
+pub const FROM: [&str; 4] = ["dan", "den", "tan", "ten"];
 /// Endings of "YouTube'da ara".
 pub const INSIDE: [&str; 6] = ["da", "de", "ta", "te", "nda", "nde"];
 

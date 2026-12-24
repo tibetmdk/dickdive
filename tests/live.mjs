@@ -16,6 +16,7 @@ const journeys = {
     { ask: "youtube'u aç, lofi ara, ilk videoyu başlat", address: /youtube\.com\/watch/, pause: 5000 },
     { ask: "şarkıyı durdur", state: video("video.paused") },
     { ask: "devam ettir", state: video("!video.paused") },
+    { ask: "Barış Manço çal", address: /youtube\.com\/watch/, pause: 3000 },
     { ask: "sesini kapat", state: video("video.muted || video.volume === 0") },
   ],
   sight: [

@@ -1,4 +1,4 @@
-import { controlMedia } from "./media.js";
+import { controlMedia, playFirst } from "./media.js";
 import { goBack, openAddress, settle } from "./navigation.js";
 import { callPage } from "./page.js";
 import { takeScreenshot } from "./screenshot.js";
@@ -23,6 +23,7 @@ const handlers = {
   "tabs.forward": goForward,
   "tabs.switch": switchTab,
   "media.control": controlMedia,
+  "media.playFirst": playFirst,
 };
 
 export async function handleRequest(method, params) {

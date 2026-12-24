@@ -9,8 +9,11 @@ use super::reply::Reply;
 use super::run::Commander;
 use super::task::Task;
 use crate::browser::{Screenshot, Snapshot};
-use crate::model::{Action, Effort, Prompt, Situation, Step};
+use crate::model::{Action, Effort, Prompt, Situation, Step, is_blank};
 use crate::shell::Bubble;
+
+/// How often an empty page is waited for.
+const MAX_WAITS: u32 = 4;
 
 /// How a round with the model ended.
 enum Outcome {
@@ -43,7 +46,7 @@ impl Commander {
             let effort = task.next_turn()?;
             tracing::info!(?effort, elapsed = ?task.elapsed(), "asking the model");
             // Questions can still be answered when there is no readable page.
-            let snapshot = self.browser.snapshot(true).await.ok();
+            let snapshot = self.read_page(task).await;
             match self.take_turn(task, effort, snapshot.as_ref()).await? {
                 // Nothing on the page has changed, so there is nothing to wait for.
                 Outcome::Continue if task.wants_look() => {}
@@ -61,6 +64,23 @@ impl Commander {
                 Outcome::Asked(question) => return Ok(Reply::Question(question)),
             }
         }
+    }
+
+    /// Reads the page, after giving one that is still empty time to load: asking
+    /// the model about nothing takes longer than waiting.
+    async fn read_page(&self, task: &Task) -> Option<Snapshot> {
+        let mut snapshot = self.browser.snapshot(true).await.ok();
+        if task.log.is_empty() {
+            return snapshot;
+        }
+        for _ in 0..MAX_WAITS {
+            if !snapshot.as_ref().is_some_and(is_blank) {
+                break;
+            }
+            let _ = self.browser.settle().await;
+            snapshot = self.browser.snapshot(true).await.ok();
+        }
+        snapshot
     }
 
     async fn take_turn(

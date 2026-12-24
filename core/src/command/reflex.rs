@@ -4,23 +4,25 @@
 use anyhow::Result;
 use serde_json::{Value, json};
 
-use super::phrase::plain;
+use super::lookup;
+use super::phrase::Phrase;
 use super::run::Commander;
-use super::sites::{INSIDE, TOWARDS, leading_site};
+use super::sites::{TOWARDS, leading_site};
 
-/// Something the browser extension does on its own.
+/// Things the browser extension does on its own, one after another.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reflex {
-    method: &'static str,
-    params: Value,
-    done: String,
+    steps: Vec<(&'static str, Value)>,
+    pub done: String,
 }
 
 impl Reflex {
-    fn new(method: &'static str, params: Value, done: impl Into<String>) -> Self {
+    pub fn new(
+        steps: impl IntoIterator<Item = (&'static str, Value)>,
+        done: impl Into<String>,
+    ) -> Self {
         Self {
-            method,
-            params,
+            steps: steps.into_iter().collect(),
             done: done.into(),
         }
     }
@@ -28,15 +30,16 @@ impl Reflex {
 
 /// Recognises a request by its whole wording.
 pub fn recognise(request: &str) -> Option<Reflex> {
-    let text = plain(request);
+    let phrase = Phrase::new(request);
+    let text = phrase.words().join(" ");
     fixed(&text)
         .or_else(|| open(&text))
-        .or_else(|| search(&text, request))
+        .or_else(|| lookup::recognise(&phrase))
 }
 
 fn fixed(text: &str) -> Option<Reflex> {
     let media =
-        |command: &str, done| Reflex::new("media.control", json!({ "command": command }), done);
+        |command: &str, done| Reflex::new([("media.control", json!({ "command": command }))], done);
     Some(match text {
         "sarkiyi durdur" | "muzigi durdur" | "videoyu durdur" | "sarkiyi duraklat"
         | "muzigi duraklat" | "videoyu duraklat" | "durdur" | "duraklat" | "muzigi kapat"
@@ -54,31 +57,35 @@ fn fixed(text: &str) -> Option<Reflex> {
         "sesi kapat" | "sesini kapat" | "sessize al" | "sustur" => media("mute", "Ses kapatıldı"),
         "sesi ac" | "sesini ac" => media("unmute", "Ses açıldı"),
         "geri" | "geri don" | "geri git" | "onceki sayfa" | "onceki sayfaya don" => {
-            Reflex::new("page.back", json!({}), "Önceki sayfaya dönüldü")
+            Reflex::new([("page.back", json!({}))], "Önceki sayfaya dönüldü")
         }
-        "ileri" | "ileri git" => Reflex::new("tabs.forward", json!({}), "İleri gidildi"),
-        "yenile" | "sayfayi yenile" => Reflex::new("tabs.reload", json!({}), "Sayfa yenilendi"),
-        "asagi" | "asagi in" | "asagi kaydir" | "sayfayi asagi kaydir" => {
-            Reflex::new("page.scroll", json!({ "down": true }), "Aşağı kaydırıldı")
-        }
-        "yukari" | "yukari cik" | "yukari kaydir" | "sayfayi yukari kaydir" => {
-            Reflex::new("page.scroll", json!({ "down": false }), "Yukarı kaydırıldı")
-        }
+        "ileri" | "ileri git" => Reflex::new([("tabs.forward", json!({}))], "İleri gidildi"),
+        "yenile" | "sayfayi yenile" => Reflex::new([("tabs.reload", json!({}))], "Sayfa yenilendi"),
+        "asagi" | "asagi in" | "asagi kaydir" | "sayfayi asagi kaydir" => Reflex::new(
+            [("page.scroll", json!({ "down": true }))],
+            "Aşağı kaydırıldı",
+        ),
+        "yukari" | "yukari cik" | "yukari kaydir" | "sayfayi yukari kaydir" => Reflex::new(
+            [("page.scroll", json!({ "down": false }))],
+            "Yukarı kaydırıldı",
+        ),
         "en alta in" | "en asagi in" | "sayfanin sonuna in" => {
-            Reflex::new("page.edge", json!({ "down": true }), "Sayfanın sonu")
+            Reflex::new([("page.edge", json!({ "down": true }))], "Sayfanın sonu")
         }
         "en uste cik" | "en yukari cik" | "basa don" | "sayfanin basina don" => {
-            Reflex::new("page.edge", json!({ "down": false }), "Sayfanın başı")
+            Reflex::new([("page.edge", json!({ "down": false }))], "Sayfanın başı")
         }
-        "yeni sekme" | "yeni sekme ac" => Reflex::new("tabs.new", json!({}), "Yeni sekme açıldı"),
+        "yeni sekme" | "yeni sekme ac" => {
+            Reflex::new([("tabs.new", json!({}))], "Yeni sekme açıldı")
+        }
         "sekmeyi kapat" | "bu sekmeyi kapat" => {
-            Reflex::new("tabs.close", json!({}), "Sekme kapatıldı")
+            Reflex::new([("tabs.close", json!({}))], "Sekme kapatıldı")
         }
         "sonraki sekme" | "sonraki sekmeye gec" => {
-            Reflex::new("tabs.switch", json!({ "step": 1 }), "Sonraki sekme")
+            Reflex::new([("tabs.switch", json!({ "step": 1 }))], "Sonraki sekme")
         }
         "onceki sekme" | "onceki sekmeye gec" => {
-            Reflex::new("tabs.switch", json!({ "step": -1 }), "Önceki sekme")
+            Reflex::new([("tabs.switch", json!({ "step": -1 }))], "Önceki sekme")
         }
         _ => return None,
     })
@@ -93,44 +100,17 @@ fn open(text: &str) -> Option<Reflex> {
     );
     opens.then(|| {
         Reflex::new(
-            "tabs.open",
-            json!({ "url": site.address }),
+            [("tabs.open", json!({ "url": site.address }))],
             format!("{} açıldı", site.title),
         )
     })
 }
 
-/// "YouTube'da lofi ara"
-fn search(text: &str, request: &str) -> Option<Reflex> {
-    let (site, rest) = leading_site(text, &INSIDE)?;
-    rest.strip_suffix(" ara")
-        .or_else(|| rest.strip_suffix(" arat"))?;
-    // Searched for as written, not folded. More than one wish is not a search.
-    let words: Vec<&str> = request.split_whitespace().collect();
-    let site_words = words.len() - rest.split(' ').count();
-    let wanted = words.get(site_words..words.len() - 1)?.join(" ");
-    let is_single = !request.contains(',') && !words.contains(&"ve");
-    let address = format!("{}{}", site.search?, encode(&wanted));
-    let done = format!("{}: “{wanted}”", site.title);
-    (is_single && !wanted.is_empty())
-        .then(|| Reflex::new("tabs.open", json!({ "url": address }), done))
-}
-
-/// Percent-encodes everything but letters and digits.
-fn encode(text: &str) -> String {
-    text.bytes()
-        .map(|byte| match byte {
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' => char::from(byte).to_string(),
-            _ => format!("%{byte:02X}"),
-        })
-        .collect()
-}
-
 impl Commander {
     pub(super) async fn react(&self, reflex: &Reflex) -> Result<String> {
-        self.browser
-            .perform(reflex.method, reflex.params.clone())
-            .await?;
+        for (method, params) in &reflex.steps {
+            self.browser.perform(method, params.clone()).await?;
+        }
         Ok(reflex.done.clone())
     }
 }
@@ -139,8 +119,8 @@ impl Commander {
 mod tests {
     use super::*;
 
-    fn address(request: &str) -> Option<String> {
-        Some(recognise(request)?.params["url"].as_str()?.to_owned())
+    fn method(request: &str) -> Option<&'static str> {
+        Some(recognise(request)?.steps[0].0)
     }
 
     #[test]
@@ -152,28 +132,17 @@ mod tests {
         ] {
             assert_eq!(recognise(request).unwrap().done, "Durduruldu", "{request}");
         }
-        assert_eq!(recognise("geri dön").unwrap().method, "page.back");
-        assert_eq!(recognise("Sayfayı yenile").unwrap().method, "tabs.reload");
-    }
-
-    #[test]
-    fn opens_and_searches_known_sites() {
-        assert_eq!(address("youtube'u aç").unwrap(), "https://www.youtube.com/");
-        assert_eq!(address("Gmail'e git").unwrap(), "https://mail.google.com/");
-        assert_eq!(
-            address("YouTube'da Barış Manço ara").unwrap(),
-            "https://www.youtube.com/results?search_query=Bar%C4%B1%C5%9F%20Man%C3%A7o"
-        );
+        assert_eq!(method("geri dön"), Some("page.back"));
+        assert_eq!(method("Sayfayı yenile"), Some("tabs.reload"));
+        assert_eq!(recognise("Gmail'e git").unwrap().done, "Gmail açıldı");
+        assert_eq!(recognise("youtube'u aç").unwrap().done, "YouTube açıldı");
     }
 
     #[test]
     fn leaves_everything_else_to_the_model() {
         for request in [
-            "youtube'u aç, lofi ara, ilk videoyu başlat",
-            "youtube'da lofi ara ve ilkini aç",
             "geri dönüşüm nedir",
             "bu sayfa ne hakkında",
-            "youtube'da ne izlesem",
             "istanbul'da hava nasıl",
         ] {
             assert_eq!(recognise(request), None, "{request}");

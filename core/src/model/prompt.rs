@@ -102,6 +102,11 @@ fn describe(message: &mut String, snapshot: &Snapshot) {
     let _ = writeln!(message, "METİN: {}", snapshot.text);
 }
 
+/// Whether the page has yet to show anything worth asking the model about.
+pub fn is_blank(snapshot: &Snapshot) -> bool {
+    listed(snapshot).next().is_none()
+}
+
 /// The elements the model gets to see, and may therefore choose from.
 pub fn listed(snapshot: &Snapshot) -> impl Iterator<Item = &Element> {
     let usable = |element: &&Element| !element.name.is_empty() && !element.disabled;

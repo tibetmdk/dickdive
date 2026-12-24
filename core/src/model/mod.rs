@@ -11,7 +11,7 @@ mod tools;
 
 use crate::browser::Place;
 
-pub use prompt::{Exchange, Prompt, Situation, listed};
+pub use prompt::{Exchange, Prompt, Situation, is_blank, listed};
 pub use router::Model;
 
 /// How long the model may think before it answers.

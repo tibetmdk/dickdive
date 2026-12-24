@@ -3,9 +3,10 @@
   globalThis.dickdive.isListening = true;
 
   const { snapshot, reveal, click, type, scroll, scrollToEdge, back } = globalThis.dickdive;
-  const { inspect, clickAt, media, settle } = globalThis.dickdive;
+  const { inspect, clickAt, media, openFirstVideo, settle } = globalThis.dickdive;
   const actions = {
-    snapshot, reveal, click, type, scroll, scrollToEdge, back, inspect, clickAt, media, settle,
+    snapshot, reveal, click, type, scroll, scrollToEdge, back, inspect, clickAt, media,
+    openFirstVideo, settle,
   };
 
   async function run(action, params) {

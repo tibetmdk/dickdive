@@ -4,6 +4,7 @@ mod act;
 mod approval;
 mod converse;
 mod listen;
+mod lookup;
 mod matching;
 mod parse;
 mod phrase;
