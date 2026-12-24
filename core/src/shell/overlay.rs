@@ -8,7 +8,7 @@ use tokio::sync::mpsc;
 
 use super::geometry::{center, to_screen};
 use super::proxy::OverlayProxy;
-use crate::browser::{Page, Rect};
+use crate::browser::{Layout, Rect};
 
 const BROWSER_CLASS: &str = "brave-browser";
 
@@ -30,18 +30,18 @@ impl Overlay {
         in_background(async move { proxy.show_bubble(&text).await });
     }
 
-    pub fn point_at(&self, page: Page, rect: Rect) {
+    pub fn point_at(&self, layout: Layout, rect: Rect) {
         let overlay = self.clone();
         in_background(async move {
-            let (x, y) = center(overlay.locate(page, rect).await?);
+            let (x, y) = center(overlay.locate(layout, rect).await?);
             overlay.proxy.move_cursor(x, y).await
         });
     }
 
-    pub fn highlight(&self, page: Page, rect: Rect, note: &str) {
+    pub fn highlight(&self, layout: Layout, rect: Rect, note: &str) {
         let (overlay, note) = (self.clone(), note.to_owned());
         in_background(async move {
-            let area = overlay.locate(page, rect).await?;
+            let area = overlay.locate(layout, rect).await?;
             overlay
                 .proxy
                 .highlight(area.x, area.y, area.width, area.height, &note)
@@ -58,10 +58,10 @@ impl Overlay {
         Ok(())
     }
 
-    async fn locate(&self, page: Page, rect: Rect) -> zbus::Result<Rect> {
+    async fn locate(&self, layout: Layout, rect: Rect) -> zbus::Result<Rect> {
         let (x, y, width, height) = self.proxy.find_window(BROWSER_CLASS).await?;
         Ok(to_screen(
-            page,
+            layout,
             Rect {
                 x,
                 y,

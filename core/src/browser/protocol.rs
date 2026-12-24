@@ -38,28 +38,16 @@ pub struct Element {
     pub disabled: bool,
 }
 
+/// Size and scale of the page area.
 #[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Viewport {
-    pub inner_height: f64,
-    pub outer_height: f64,
-}
-
-#[derive(Debug, Clone, Copy, Deserialize)]
-pub struct Tab {
+pub struct Layout {
     pub zoom: f64,
-}
-
-/// What is needed to turn page coordinates into window coordinates.
-#[derive(Debug, Clone, Copy, Deserialize)]
-pub struct Page {
-    pub viewport: Viewport,
-    pub tab: Tab,
+    /// Visible height of the page in screen pixels.
+    pub height: f64,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Snapshot {
-    #[serde(flatten)]
-    pub page: Page,
+    pub layout: Layout,
     pub elements: Vec<Element>,
 }

@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 
 use super::matching;
 use super::parse::{Command, parse};
-use crate::browser::{BrowserLink, Element, Page};
+use crate::browser::{BrowserLink, Element, Layout};
 use crate::shell::Overlay;
 
 const HELP: &str = "Şimdilik şunları anlıyorum: tıkla <ad>, göster <ad>, listele";
@@ -47,11 +47,11 @@ impl Commander {
 
     async fn click(&self, name: &str) -> Result<String> {
         let started = Instant::now();
-        let (page, element) = self.find(name).await?;
+        let (layout, element) = self.find(name).await?;
         let found = started.elapsed();
 
         // The cursor is only for show, so the click does not wait for it.
-        self.overlay.point_at(page, element.rect);
+        self.overlay.point_at(layout, element.rect);
         self.browser.click(element.reference).await?;
 
         let total = started.elapsed();
@@ -65,8 +65,8 @@ impl Commander {
     }
 
     async fn show(&self, name: &str) -> Result<String> {
-        let (page, element) = self.find(name).await?;
-        self.overlay.highlight(page, element.rect, &element.name);
+        let (layout, element) = self.find(name).await?;
+        self.overlay.highlight(layout, element.rect, &element.name);
         Ok(format!("“{}” burada", element.name))
     }
 
@@ -84,10 +84,10 @@ impl Commander {
         Ok(lines.collect::<Vec<_>>().join("\n"))
     }
 
-    async fn find(&self, name: &str) -> Result<(Page, Element)> {
+    async fn find(&self, name: &str) -> Result<(Layout, Element)> {
         let snapshot = self.browser.snapshot().await?;
         let element = matching::find(&snapshot.elements, name)
             .with_context(|| format!("ekranda “{name}” yok"))?;
-        Ok((snapshot.page, element.clone()))
+        Ok((snapshot.layout, element.clone()))
     }
 }

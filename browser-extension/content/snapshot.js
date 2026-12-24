@@ -32,10 +32,6 @@
     return item;
   }
 
-  function viewport() {
-    return { innerHeight, outerHeight };
-  }
-
   /** Lists what can be operated in the visible part of the page. */
   function snapshot() {
     const items = [];
@@ -43,7 +39,7 @@
       const rect = rectOf(element);
       if (isInViewport(rect) && isRendered(element)) items.push(describe(element, rect));
     }
-    return { url: location.href, title: document.title, viewport: viewport(), elements: items };
+    return { url: location.href, title: document.title, elements: items };
   }
 
   Object.assign(globalThis.dickdive, { snapshot });
