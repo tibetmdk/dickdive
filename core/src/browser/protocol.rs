@@ -94,6 +94,24 @@ pub struct Inspected {
     pub name: Option<String>,
 }
 
+/// What the keyboard goes to in the browser.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Focus {
+    /// Not when it is the address bar, for example.
+    pub on_page: bool,
+    #[serde(default)]
+    pub search: bool,
+    #[serde(default)]
+    pub password: bool,
+    pub layout: Layout,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Named {
+    pub name: Option<String>,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Screenshot {
     /// Encoded as base64.

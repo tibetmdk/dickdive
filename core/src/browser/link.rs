@@ -13,7 +13,8 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
 use super::protocol::{
-    Inspected, Page, Place, Rect, Request, Response, Revealed, Screenshot, Snapshot, Stale,
+    Focus, Inspected, Named, Page, Place, Rect, Request, Response, Revealed, Screenshot, Snapshot,
+    Stale,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -68,6 +69,18 @@ impl BrowserLink {
     pub async fn inspect(&self, page: &Page, Place { x, y }: Place) -> Result<Inspected> {
         self.request("place.inspect", json!({ "page": page.id, "x": x, "y": y }))
             .await
+    }
+
+    pub async fn focus(&self) -> Result<Focus> {
+        self.request("page.focus", json!({})).await
+    }
+
+    /// The name of what is at a place on the page in front.
+    pub async fn name_at(&self, Place { x, y }: Place) -> Result<Option<String>> {
+        let named: Named = self
+            .request("place.name", json!({ "x": x, "y": y }))
+            .await?;
+        Ok(named.name)
     }
 
     pub async fn click_at(&self, page: &Page, Place { x, y }: Place) -> Result<()> {

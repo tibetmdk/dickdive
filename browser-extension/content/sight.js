@@ -16,6 +16,12 @@
     return { rect, name: element ? describe(element).name : null };
   }
 
+  /** The name of what is at a place, for a click made with the real mouse. */
+  function nameAt(place) {
+    const element = deepElementFromPoint(toPoint(place))?.closest(INTERACTIVE);
+    return { name: element ? describe(element).name : null };
+  }
+
   function clickAt({ page, ...place }) {
     assertPage(page);
     const point = toPoint(place);
@@ -25,5 +31,5 @@
     return {};
   }
 
-  Object.assign(globalThis.dickdive, { inspect, clickAt });
+  Object.assign(globalThis.dickdive, { inspect, nameAt, clickAt });
 })();

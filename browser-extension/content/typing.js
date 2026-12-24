@@ -50,5 +50,14 @@
     return {};
   }
 
-  Object.assign(globalThis.dickdive, { type, isSearchField });
+  /** What the keyboard goes to. Nothing on the page has it in the address bar. */
+  function focused() {
+    let element = document.activeElement;
+    while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+    if (!document.hasFocus() || !element) return { onPage: false };
+    const isPassword = element.type === "password";
+    return { onPage: true, search: isSearchField(element), password: isPassword };
+  }
+
+  Object.assign(globalThis.dickdive, { type, focused, isSearchField });
 })();
