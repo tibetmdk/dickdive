@@ -1,6 +1,7 @@
 // How well and how fast the real model understands everyday Turkish requests.
 // Uses the network and the person's own key, so check.sh does not run it:
 //   dbus-run-session --config-file=tests/support/dbus.conf -- node tests/accuracy.mjs
+// Takes about 25 of the 500 free requests a day.
 import { startAssistant } from "./support/assistant.mjs";
 
 const clicked = (name) => new RegExp(`^“${name}” tıklandı`);

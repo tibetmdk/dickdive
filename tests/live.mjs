@@ -2,6 +2,7 @@
 // the network and a key, and sites change, so check.sh does not run it. Set
 // FIRST_VISIT=1 to also meet YouTube's cookie dialog:
 //   dbus-run-session --config-file=tests/support/dbus.conf -- node tests/live.mjs [video] [sight] [reading]
+// Takes about 40 of the 500 free requests a day.
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { startAssistant } from "./support/assistant.mjs";
@@ -12,7 +13,7 @@ const video = (state) => `(() => { const video = document.querySelector("video")
 // are patterns to match, `state` is an expression that has to hold on the page.
 const journeys = {
   video: [
-    { ask: "youtube'u aç, lofi ara, ilk videoyu başlat", address: /youtube\.com\/watch/ },
+    { ask: "youtube'u aç, lofi ara, ilk videoyu başlat", address: /youtube\.com\/watch/, pause: 5000 },
     { ask: "şarkıyı durdur", state: video("video.paused") },
     { ask: "devam ettir", state: video("!video.paused") },
     { ask: "sesini kapat", state: video("video.muted || video.volume === 0") },
@@ -75,6 +76,8 @@ try {
     const seconds = ((performance.now() - started) / 1000).toFixed(1);
     const ok = await holds(step, said);
     right += ok;
+    // A person watches for a moment before asking for the next thing.
+    await sleep(step.pause ?? 1000);
     console.log(`${ok ? "ok  " : "MISS"} ${seconds} s  ${step.ask}\n       ${said.replaceAll("\n", "\n       ")}`);
   }
 } finally {

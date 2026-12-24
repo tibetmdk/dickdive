@@ -21,7 +21,10 @@ export async function startFakeModel(replies) {
 
     let reply = replies[message.split("İSTEK: ").at(-1)];
     if (reply.turns) reply = reply.turns.shift();
+    if (reply.slowFor && seen.at(-1).model.includes(reply.slowFor)) await sleep(4000);
+    reply = reply.parts ?? reply;
     if (typeof reply === "number") return response.writeHead(reply).end("{}");
+    if (reply.quota) return response.writeHead(429).end(JSON.stringify({ quotaId: reply.quota }));
     for (const part of reply) {
       const content = { parts: [typeof part === "function" ? part(message) : part] };
       response.write(`data: ${JSON.stringify({ candidates: [{ content }] })}\r\n\r\n`);
@@ -41,6 +44,8 @@ const onElement = (name, element, args) => (message) =>
   call(name, { ref: refOf(message, element), ...args });
 
 export const turns = (...replies) => ({ turns: replies });
+/** Answers late when the named model is asked, and at once for any other. */
+export const slowly = (slowFor, ...parts) => ({ slowFor, parts });
 export const say = (text) => ({ text });
 export const click = (element, done = true) => onElement("click", element, { remaining: left(done) });
 export const highlight = (element, note) => onElement("highlight", element, { note, remaining: "" });

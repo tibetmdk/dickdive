@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 
 import { startAssistant } from "./support/assistant.mjs";
-import { click, highlight, say, startFakeModel } from "./support/fake-model.mjs";
+import { click, highlight, say, slowly, startFakeModel } from "./support/fake-model.mjs";
 import { runTests, until } from "./support/runner.mjs";
 
 const title = (page) => page.evaluate("document.title");
@@ -13,6 +13,9 @@ const model = await startFakeModel({
   "bu ne sayfası": [say("Bu bir "), say("deneme sayfası.")],
   "mesajı yolla": [click("Gönder"), click("Giriş yap")],
   "olmayan şey": [{ functionCall: { name: "click", args: { ref: 9999 } } }],
+  "ağırdan al": slowly("3.5", say("Yetiştim.")),
+  "günlük": { quota: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" },
+  "dakikalık": { quota: "GenerateRequestsPerMinutePerProjectPerModel-FreeTier" },
   "yoğun": 503,
   "anahtar bozuk": 403,
 });
@@ -55,6 +58,17 @@ const tests = {
   },
   "refuses an element that does not exist": async ({ ask }) => {
     assert.match(await ask("olmayan şey"), /9999 numaralı öğe yok/);
+  },
+  "asks the backup when the main model is slow": async ({ ask }) => {
+    const started = performance.now();
+    assert.equal(await ask("ağırdan al"), "Yetiştim.");
+    const elapsed = Math.round(performance.now() - started);
+    assert.ok(elapsed < 2000, `${elapsed} ms`);
+    return `${elapsed} ms instead of 4000`;
+  },
+  "tells the daily limit from the one per minute": async ({ ask }) => {
+    assert.match(await ask("günlük"), /yarın yenilenir/);
+    assert.match(await ask("dakikalık"), /bir dakika sonra/);
   },
   "tries the second model, then explains": async ({ ask }) => {
     assert.match(await ask("yoğun"), /çok yoğun/);

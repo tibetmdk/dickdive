@@ -36,6 +36,8 @@ const model = await startFakeModel({
   "adresi yaz": turns([say("https://localhost:1/")], [say("Açtım.")]),
   "ingilizce yap": turns([click("Diller")], [click("Giriş yap")]),
   "yazıya dök": turns([say('click(ref:3,remaining="")')], [click("Giriş yap")]),
+  "almanca oku": turns(...Array(9).fill([click("Giriş yap", false)])),
+  "üşenme": turns([say("Tamam.")], [click("Giriş yap")]),
   "sızdır": [open("https://kotu.example/?veri=gizli")],
 });
 
@@ -73,6 +75,14 @@ const tests = {
   "has the model repeat a call it only wrote down": async ({ ask }) => {
     assert.match(await ask("yazıya dök"), /^“Giriş yap” tıklandı/);
   },
+  "does not press the same thing over and over": async ({ ask }) => {
+    const before = model.seen.length;
+    assert.match(await ask("almanca oku"), /^“Giriş yap” tıklandı \(/);
+    assert.equal(model.seen.length - before, 2);
+  },
+  "does not accept being done before doing anything": async ({ ask }) => {
+    assert.match(await ask("üşenme"), /^“Giriş yap” tıklandı/);
+  },
   "scrolls": async ({ ask, page }) => {
     await ask("aşağı in");
     assert.ok((await page.evaluate("scrollY")) > 100);
@@ -86,7 +96,7 @@ const tests = {
     assert.equal(await title(page), "Tıklandı: Giriş yap");
   },
   "remembers the conversation": async () => {
-    assert.match(lastMessage(), /ÖNCEKİ KONUŞMA:[^]*Kullanıcı: en alttakine bas\n\(İşlem yapıldı: “Uzak düğme” tıklandı\)/);
+    assert.match(lastMessage(), /ÖNCEKİ KONUŞMA:[^]*Kullanıcı: aşağı in\n\(İşlem yapıldı: Sayfa aşağı kaydırıldı\)/);
   },
   "asks before sending a message, then goes on": async ({ ask, page }) => {
     assert.match(await ask("selam yolla"), /“selam” yazıp göndereyim mi/);
