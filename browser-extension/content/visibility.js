@@ -1,0 +1,27 @@
+(() => {
+  function rectOf(element) {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x, y, width, height };
+  }
+
+  function isInViewport({ x, y, width, height }) {
+    return (
+      width > 1 && height > 1 && x < innerWidth && y < innerHeight && x + width > 0 && y + height > 0
+    );
+  }
+
+  function isRendered(element) {
+    return element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  }
+
+  /** The middle of the part of the element that is on screen. */
+  function visibleCenter({ x, y, width, height }) {
+    const left = Math.max(x, 0);
+    const top = Math.max(y, 0);
+    const right = Math.min(x + width, innerWidth);
+    const bottom = Math.min(y + height, innerHeight);
+    return { x: (left + right) / 2, y: (top + bottom) / 2 };
+  }
+
+  Object.assign(globalThis.dickdive, { rectOf, isInViewport, isRendered, visibleCenter });
+})();

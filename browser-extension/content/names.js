@@ -1,0 +1,57 @@
+// Content scripts cannot be ES modules, so they share this namespace. It lives
+// in the extension's isolated world and is invisible to the page.
+globalThis.dickdive ??= {};
+
+(() => {
+  const MAX_NAME_LENGTH = 120;
+  const BUTTON_INPUTS = new Set(["button", "submit", "reset"]);
+  const ROLE_BY_TAG = {
+    A: "link",
+    BUTTON: "button",
+    SELECT: "combobox",
+    SUMMARY: "button",
+    TEXTAREA: "textbox",
+  };
+
+  function clean(text) {
+    return (text ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_NAME_LENGTH);
+  }
+
+  function labelledBy(element) {
+    const ids = element.getAttribute("aria-labelledby")?.split(/\s+/) ?? [];
+    return ids.map((id) => element.getRootNode().getElementById?.(id)?.textContent).join(" ");
+  }
+
+  function imageText(element) {
+    return element.querySelector("img[alt]")?.alt || element.querySelector("svg title")?.textContent;
+  }
+
+  /** The text a person would use to refer to the element. */
+  function nameOf(element) {
+    const isButtonInput = element.tagName === "INPUT" && BUTTON_INPUTS.has(element.type);
+    const isField = "labels" in element && element.tagName !== "BUTTON";
+    const candidates = [
+      labelledBy(element),
+      element.getAttribute("aria-label"),
+      isButtonInput && element.value,
+      isField && element.labels?.[0]?.innerText,
+      element.getAttribute("placeholder"),
+      !isField && element.innerText,
+      imageText(element),
+      element.title,
+      element.name,
+    ];
+    return candidates.map((text) => clean(text || "")).find(Boolean) ?? "";
+  }
+
+  function roleOf(element) {
+    const explicit = element.getAttribute("role");
+    if (explicit) return explicit;
+    if (element.tagName !== "INPUT") return ROLE_BY_TAG[element.tagName] ?? "generic";
+    if (BUTTON_INPUTS.has(element.type)) return "button";
+    if (element.type === "checkbox" || element.type === "radio") return element.type;
+    return "textbox";
+  }
+
+  Object.assign(globalThis.dickdive, { nameOf, roleOf });
+})();

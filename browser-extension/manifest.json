@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "dickdive",
+  "version": "0.1.0",
+  "description": "Lets the local dickdive assistant read and operate web pages.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkR+pH6OH10Os9otaXcf3R8VD/nmBEPeIs3GQd3KLLF2wLskhDTtYx6JVPOZ9r5LLule8tY4gI4YOzB06ebq1IzSTdDJOV1GzpGm4ftlJfwwThLX8oGJN20vG4EnU9IvLGs1tIOGo2RnLN2SmWPDlBW+pCO21UKwpwTyJT2P9tfBecsx/FpIWuDr/+zUi1HMGrFnsxspUiUY3s0M7ldyKdRdmRa+zEIAUgrzdbn0dHvEbOI3lLwq7J3a4QPIReXzCn0yT+7d7ymQvXrL4sQhFOz+o0gKsmgL+pWw/nJqyznvEl2kTyCtkkO5GkMVvtWlidbL7E8XzKmRcbB/jFBPU/QIDAQAB",
+  "minimum_chrome_version": "120",
+  "permissions": ["nativeMessaging", "scripting", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background/main.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "run_at": "document_start",
+      "js": [
+        "content/names.js",
+        "content/visibility.js",
+        "content/registry.js",
+        "content/snapshot.js",
+        "content/actions.js",
+        "content/main.js"
+      ]
+    }
+  ]
+}
