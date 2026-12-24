@@ -3,10 +3,10 @@
 use std::future::Future;
 
 use anyhow::Result;
-use futures_util::StreamExt;
 use tokio::sync::{mpsc, watch};
 
 use super::geometry::{center, to_screen};
+use super::input::{self, Input};
 use super::proxy::OverlayProxy;
 use crate::browser::{Layout, Rect};
 
@@ -20,6 +20,16 @@ const BROWSER_CLASS: &str = "brave-browser";
 pub struct Overlay {
     proxy: OverlayProxy<'static>,
     bubble: watch::Sender<String>,
+    busy: watch::Sender<bool>,
+}
+
+/// Proof that the assistant is working.
+pub struct Busy(watch::Sender<bool>);
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        self.0.send_replace(false);
+    }
 }
 
 impl Overlay {
@@ -27,9 +37,25 @@ impl Overlay {
         let connection = zbus::Connection::session().await?;
         connection.request_name(BUS_NAME).await?;
         let proxy = OverlayProxy::new(&connection).await?;
-        let (bubble, texts) = watch::channel(String::new());
-        tokio::spawn(keep_bubble_current(proxy.clone(), texts));
-        Ok(Self { proxy, bubble })
+        let bubble = keep_current({
+            let proxy = proxy.clone();
+            move |text: String| {
+                let proxy = proxy.clone();
+                async move { proxy.show_bubble(&text).await }
+            }
+        });
+        let busy = keep_current({
+            let proxy = proxy.clone();
+            move |busy| {
+                let proxy = proxy.clone();
+                async move { proxy.set_busy(busy).await }
+            }
+        });
+        Ok(Self {
+            proxy,
+            bubble,
+            busy,
+        })
     }
 
     pub fn show_bubble(&self, text: &str) {
@@ -55,13 +81,15 @@ impl Overlay {
         });
     }
 
-    /// Passes on every command typed into the bubble.
-    pub async fn forward_submissions(&self, commands: mpsc::Sender<String>) -> Result<()> {
-        let mut submissions = self.proxy.receive_submitted().await?;
-        while let Some(submission) = submissions.next().await {
-            commands.send(submission.args()?.text.to_owned()).await?;
-        }
-        Ok(())
+    /// Marks the assistant as working until the returned value is dropped.
+    pub fn busy(&self) -> Busy {
+        self.busy.send_replace(true);
+        Busy(self.busy.clone())
+    }
+
+    /// Passes on what the person does in the shell.
+    pub async fn forward_inputs(&self, inputs: mpsc::Sender<Input>) -> Result<()> {
+        input::forward(&self.proxy, inputs).await
     }
 
     async fn locate(&self, layout: Layout, rect: Rect) -> zbus::Result<Rect> {
@@ -79,15 +107,25 @@ impl Overlay {
     }
 }
 
-/// Shows the newest text. A streamed answer changes faster than the screen, so
-/// texts that are already out of date are skipped, and the order is kept.
-async fn keep_bubble_current(proxy: OverlayProxy<'static>, mut texts: watch::Receiver<String>) {
-    while texts.changed().await.is_ok() {
-        let text = texts.borrow_and_update().clone();
-        if let Err(error) = proxy.show_bubble(&text).await {
-            tracing::debug!(%error, "overlay unavailable");
+/// Returns a sender whose newest value is always the one on screen. A streamed
+/// answer changes faster than the screen, so values that are already out of
+/// date are skipped, and the order is kept.
+fn keep_current<T, F, Shown>(show: F) -> watch::Sender<T>
+where
+    T: Clone + Default + Send + Sync + 'static,
+    F: Fn(T) -> Shown + Send + 'static,
+    Shown: Future<Output = zbus::Result<()>> + Send,
+{
+    let (sender, mut values) = watch::channel(T::default());
+    tokio::spawn(async move {
+        while values.changed().await.is_ok() {
+            let value = values.borrow_and_update().clone();
+            if let Err(error) = show(value).await {
+                tracing::debug!(%error, "overlay unavailable");
+            }
         }
-    }
+    });
+    sender
 }
 
 fn shorten(text: &str) -> String {

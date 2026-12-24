@@ -1,7 +1,8 @@
 (() => {
-  const { nameOf, roleOf, rectOf, isInViewport, isRendered, refOf, pageId } = globalThis.dickdive;
+  const { nameOf, roleOf, rectOf, hasSize, isInViewport, isRendered, refOf, pageId, isSearchField } = globalThis.dickdive;
 
   const MAX_TEXT_LENGTH = 4000;
+  const MAX_OFFSCREEN = 150;
   const INTERACTIVE = [
     "a[href]",
     "button",
@@ -27,9 +28,7 @@
   function describe(element, rect) {
     const item = { ref: refOf(element), role: roleOf(element), name: nameOf(element), rect };
     if (element.disabled) item.disabled = true;
-    if (typeof element.value === "string" && item.role === "textbox" && element.type !== "password") {
-      item.value = element.value;
-    }
+    if (isSearchField(element)) item.search = true;
     return item;
   }
 
@@ -38,15 +37,23 @@
     return (root?.innerText ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT_LENGTH);
   }
 
-  /** Lists what can be operated in the visible part of the page. */
-  function snapshot({ withText }) {
-    const items = [];
+  /**
+   * Lists what can be operated in the visible part of the page. A full reading
+   * adds the rest of the page, after the visible part, and what the page says.
+   */
+  function snapshot({ full }) {
+    const visible = [];
+    const offscreen = [];
     for (const element of interactiveElements(document)) {
       const rect = rectOf(element);
-      if (isInViewport(rect) && isRendered(element)) items.push(describe(element, rect));
+      const isVisible = isInViewport(rect);
+      const isWanted = isVisible || (full && offscreen.length < MAX_OFFSCREEN && hasSize(rect));
+      if (!isWanted || !isRendered(element)) continue;
+      if (isVisible) visible.push(describe(element, rect));
+      else offscreen.push({ ...describe(element, rect), offscreen: true });
     }
     const page = { id: pageId, url: location.href, title: document.title };
-    return { page, elements: items, text: withText ? readableText() : "" };
+    return { page, elements: [...visible, ...offscreen], text: full ? readableText() : "" };
   }
 
   Object.assign(globalThis.dickdive, { snapshot });

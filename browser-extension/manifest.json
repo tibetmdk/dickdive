@@ -16,8 +16,10 @@
         "content/names.js",
         "content/visibility.js",
         "content/registry.js",
+        "content/typing.js",
         "content/snapshot.js",
         "content/actions.js",
+        "content/settle.js",
         "content/main.js"
       ]
     }

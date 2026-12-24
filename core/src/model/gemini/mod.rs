@@ -1,5 +1,6 @@
 //! Client for the Gemini API.
 
+mod call;
 mod request;
 mod stream;
 
@@ -11,7 +12,7 @@ use reqwest::header::{HeaderMap, HeaderValue};
 use reqwest::{Client, Response, StatusCode};
 use tokio::sync::mpsc;
 
-use super::{Prompt, Step};
+use super::{Effort, Prompt, Step};
 use crate::settings;
 use stream::Decoder;
 
@@ -57,8 +58,13 @@ impl Gemini {
     }
 
     /// Sends the prompt and passes on each step the moment it arrives.
-    pub async fn respond(&self, prompt: &Prompt, steps: mpsc::Sender<Step>) -> Result<()> {
-        let mut body = self.start(prompt).await?.bytes_stream();
+    pub async fn respond(
+        &self,
+        prompt: &Prompt,
+        effort: Effort,
+        steps: mpsc::Sender<Step>,
+    ) -> Result<()> {
+        let mut body = self.start(prompt, effort).await?.bytes_stream();
         let mut decoder = Decoder::default();
         while let Some(chunk) = body.next().await {
             let chunk = chunk.context("modelle bağlantı koptu")?;
@@ -69,8 +75,8 @@ impl Gemini {
         Ok(())
     }
 
-    async fn start(&self, prompt: &Prompt) -> Result<Response> {
-        let body = request::body(prompt);
+    async fn start(&self, prompt: &Prompt, effort: Effort) -> Result<Response> {
+        let body = request::body(prompt, effort);
         let mut failure = anyhow!("model seçilmemiş");
         for model in MODELS {
             let url = format!(

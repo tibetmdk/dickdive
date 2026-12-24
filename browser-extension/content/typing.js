@@ -1,0 +1,54 @@
+(() => {
+  const { elementOf, nameOf } = globalThis.dickdive;
+
+  const SEARCH_WORDS = /(?<!\p{L})(ara|arama|arayın|search|query)(?!\p{L})/iu;
+
+  /** Whether pressing Enter here only searches, rather than sending something. */
+  function isSearchField(element) {
+    const hints = [nameOf(element), element.name, element.id, element.getAttribute("placeholder")];
+    return (
+      element.type === "search" ||
+      element.getAttribute("role") === "searchbox" ||
+      Boolean(element.closest("[role=search]")) ||
+      hints.some((hint) => SEARCH_WORDS.test(hint ?? ""))
+    );
+  }
+
+  function replaceText(element, text) {
+    element.focus({ preventScroll: true });
+    if (element.isContentEditable) getSelection().selectAllChildren(element);
+    else element.select();
+    // Unlike setting the value, this behaves like typing, so sites notice it.
+    document.execCommand("insertText", false, text);
+    if (!element.isContentEditable && element.value !== text) setValue(element, text);
+  }
+
+  function setValue(element, text) {
+    // Frameworks replace the setter on the element itself; use the original.
+    const { set } = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value");
+    set.call(element, text);
+    element.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, data: text }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function pressEnter(element) {
+    const init = { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true };
+    const goesOn = ["keydown", "keypress"].every((type) => element.dispatchEvent(new KeyboardEvent(type, init)));
+    element.dispatchEvent(new KeyboardEvent("keyup", init));
+    if (goesOn && element.form) element.form.requestSubmit();
+  }
+
+  function type({ ref, page, text, submit }) {
+    const element = elementOf(ref, page);
+    if (element.type === "password") throw new Error("şifre alanlarına yazmıyorum");
+    if (element.disabled || element.readOnly) throw new Error("bu alana yazılamıyor");
+    if (!element.isContentEditable && typeof element.select !== "function") {
+      throw new Error("bu öğeye yazı yazılmaz");
+    }
+    replaceText(element, text);
+    if (submit) pressEnter(element);
+    return {};
+  }
+
+  Object.assign(globalThis.dickdive, { type, isSearchField });
+})();

@@ -8,7 +8,7 @@ use tokio::sync::mpsc;
 use crate::browser::BrowserLink;
 use crate::command::Commander;
 use crate::model::Model;
-use crate::shell::Overlay;
+use crate::shell::{Input, Overlay};
 use crate::{control, paths};
 
 /// Time for the last answer to reach the person before the process ends.
@@ -27,26 +27,23 @@ pub async fn run() -> Result<()> {
     let browser = BrowserLink::default();
     let overlay = Overlay::connect().await?;
     let model = Model::new();
-    match &model {
-        Ok(model) => {
-            let model = model.clone();
-            tokio::spawn(async move { model.warm_up().await });
-        }
-        Err(error) => tracing::warn!("no model: {error:#}"),
+    if let Err(error) = &model {
+        tracing::warn!("no model: {error:#}");
     }
     let commander = Commander::new(browser.clone(), overlay.clone(), model);
-    let (sender, submissions) = mpsc::channel(8);
+    let (sender, inputs) = mpsc::channel(8);
 
     let host = commander.clone();
     let work = async {
         tokio::try_join!(
             browser.serve(browser_listener),
             control::serve(control_listener, commander.clone()),
-            overlay.forward_submissions(sender),
-            run_submissions(submissions, commander),
+            overlay.forward_inputs(sender),
+            handle_inputs(inputs, commander),
         )
     };
 
+    host.prepare();
     host.execute("").await;
     tokio::select! {
         result = work => { result?; }
@@ -55,9 +52,18 @@ pub async fn run() -> Result<()> {
     Ok(())
 }
 
-async fn run_submissions(mut texts: mpsc::Receiver<String>, commander: Commander) -> Result<()> {
-    while let Some(text) = texts.recv().await {
-        commander.execute(&text).await;
+async fn handle_inputs(mut inputs: mpsc::Receiver<Input>, commander: Commander) -> Result<()> {
+    while let Some(input) = inputs.recv().await {
+        match input {
+            Input::Opened => commander.prepare(),
+            Input::Stopped => commander.stop(),
+            Input::Submitted(request) => {
+                // A new request replaces the one being worked on.
+                commander.stop();
+                let commander = commander.clone();
+                tokio::spawn(async move { commander.execute(&request).await });
+            }
+        }
     }
     Ok(())
 }

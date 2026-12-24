@@ -9,6 +9,7 @@ use tokio::sync::Notify;
 use super::converse::Pending;
 use super::matching;
 use super::parse::{Command, parse};
+use super::task::Memory;
 use crate::browser::{BrowserLink, Element, Snapshot};
 use crate::model::Model;
 use crate::shell::Overlay;
@@ -21,7 +22,9 @@ pub struct Commander {
     pub(super) overlay: Overlay,
     /// The reason is kept, so the person learns why there is no model.
     model: Result<Model, Arc<anyhow::Error>>,
-    pending: Arc<Mutex<Option<Pending>>>,
+    pub(super) pending: Arc<Mutex<Option<Pending>>>,
+    pub(super) memory: Arc<Mutex<Memory>>,
+    stop: Arc<Notify>,
     quit: Arc<Notify>,
 }
 
@@ -32,6 +35,8 @@ impl Commander {
             overlay,
             model: model.map_err(Arc::new),
             pending: Arc::default(),
+            memory: Arc::default(),
+            stop: Arc::default(),
             quit: Arc::default(),
         }
     }
@@ -62,6 +67,10 @@ impl Commander {
             Command::List => self.list().await,
             Command::Approve => self.approve().await,
             Command::Decline => Ok(self.decline()),
+            Command::Stop => {
+                self.stop();
+                Ok("Durdum.".to_owned())
+            }
             Command::Quit => {
                 self.quit.notify_one();
                 Ok("Kapandı".to_owned())
@@ -72,15 +81,17 @@ impl Commander {
     async fn click(&self, name: &str) -> Result<String> {
         let started = Instant::now();
         let (snapshot, element) = self.find(name).await?;
-        self.press(&snapshot, &element).await?;
+        self.point_at(&snapshot, &element).await?;
+        self.browser
+            .click(&snapshot.page, element.reference)
+            .await?;
         let elapsed = started.elapsed().as_millis();
         Ok(format!("“{}” tıklandı ({elapsed} ms)", element.name))
     }
 
     async fn show(&self, name: &str) -> Result<String> {
         let (snapshot, element) = self.find(name).await?;
-        self.overlay
-            .highlight(snapshot.layout, element.rect, &element.name);
+        self.highlight(&snapshot, &element, &element.name).await?;
         Ok(format!("“{}” burada", element.name))
     }
 
@@ -93,20 +104,9 @@ impl Commander {
         Ok(lines.collect::<Vec<_>>().join("\n"))
     }
 
-    async fn approve(&self) -> Result<String> {
-        let pending = self.pending.lock().unwrap().take();
-        let Pending { snapshot, element } = pending.context("onay bekleyen bir işlem yok")?;
-        self.press(&snapshot, &element).await?;
-        Ok(format!("“{}” tıklandı", element.name))
-    }
-
     pub(super) fn decline(&self) -> String {
         self.pending.lock().unwrap().take();
         "Tamam, yapmıyorum.".to_owned()
-    }
-
-    pub(super) fn ask_approval(&self, pending: Pending) {
-        *self.pending.lock().unwrap() = Some(pending);
     }
 
     pub(super) fn model(&self) -> Result<&Model> {
@@ -115,10 +115,20 @@ impl Commander {
             .map_err(|reason| anyhow!("yapay zekâ kapalı, {reason:#}"))
     }
 
-    /// Clicks while the cursor glides there; the click does not wait for it.
-    pub(super) async fn press(&self, snapshot: &Snapshot, element: &Element) -> Result<()> {
-        self.overlay.point_at(snapshot.layout, element.rect);
-        self.browser.click(&snapshot.page, element.reference).await
+    /// Stops whatever the assistant is working on.
+    pub fn stop(&self) {
+        self.stop.notify_waiters();
+    }
+
+    pub(super) async fn stop_requested(&self) {
+        self.stop.notified().await;
+    }
+
+    /// Gets ready for a request that is probably about to come.
+    pub fn prepare(&self) {
+        if let Ok(model) = self.model.clone() {
+            tokio::spawn(async move { model.warm_up().await });
+        }
     }
 
     async fn find(&self, name: &str) -> Result<(Snapshot, Element)> {

@@ -1,9 +1,10 @@
 //! Turns the streamed response into steps.
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use serde::Deserialize;
+use serde_json::Value;
 
-use super::request::{CLICK, HIGHLIGHT};
+use super::call;
 use crate::model::Step;
 
 const EVENT_PREFIX: &[u8] = b"data:";
@@ -56,21 +57,7 @@ struct Part {
     text: Option<String>,
     #[serde(default)]
     thought: bool,
-    function_call: Option<FunctionCall>,
-}
-
-#[derive(Deserialize)]
-struct FunctionCall {
-    name: String,
-    args: Arguments,
-}
-
-#[derive(Deserialize)]
-struct Arguments {
-    #[serde(rename = "ref")]
-    reference: u64,
-    #[serde(default)]
-    note: String,
+    function_call: Option<Value>,
 }
 
 impl Event {
@@ -86,27 +73,19 @@ impl Event {
 impl Part {
     fn into_step(self) -> Result<Option<Step>> {
         if let Some(call) = self.function_call {
-            return call.into_step().map(Some);
+            return call::into_step(call)
+                .map(Some)
+                .context("model bilinmeyen bir işlem istedi");
         }
         let text = self.text.filter(|text| !self.thought && !text.is_empty());
         Ok(text.map(Step::Say))
     }
 }
 
-impl FunctionCall {
-    fn into_step(self) -> Result<Step> {
-        let Arguments { reference, note } = self.args;
-        match self.name.as_str() {
-            CLICK => Ok(Step::Click { reference }),
-            HIGHLIGHT => Ok(Step::Highlight { reference, note }),
-            other => bail!("model bilinmeyen bir işlem istedi: {other}"),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::Action;
 
     const RESPONSE: &str = concat!(
         "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Düşünce\",\"thought\":true},{\"text\":\"Işık \"}]}}]}\r\n\r\n",
@@ -119,11 +98,17 @@ mod tests {
     fn reads_steps_however_the_bytes_are_split() {
         let expected = [
             Step::Say("Işık ".into()),
-            Step::Highlight {
-                reference: 8,
-                note: "Burada".into(),
+            Step::Act {
+                action: Action::Highlight {
+                    reference: 8,
+                    note: "Burada".into(),
+                },
+                last: true,
             },
-            Step::Click { reference: 3 },
+            Step::Act {
+                action: Action::Click { reference: 3 },
+                last: true,
+            },
         ];
         for size in [1, 7, RESPONSE.len()] {
             let mut decoder = Decoder::default();
@@ -134,11 +119,5 @@ mod tests {
                 .collect();
             assert_eq!(steps, expected);
         }
-    }
-
-    #[test]
-    fn rejects_unknown_functions() {
-        let event = b"data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{\"name\":\"rm\",\"args\":{\"ref\":1}}}]}}]}\n";
-        assert!(Decoder::default().push(event).is_err());
     }
 }

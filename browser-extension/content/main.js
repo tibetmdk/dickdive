@@ -1,12 +1,17 @@
 (() => {
-  const { snapshot, click } = globalThis.dickdive;
-  const actions = { snapshot, click };
+  const { snapshot, reveal, click, type, scroll, back, settle } = globalThis.dickdive;
+  const actions = { snapshot, reveal, click, type, scroll, back, settle };
+
+  async function run(action, params) {
+    try {
+      return { result: await actions[action](params) };
+    } catch (error) {
+      return { error: error.message };
+    }
+  }
 
   chrome.runtime.onMessage.addListener(({ action, params }, _sender, reply) => {
-    try {
-      reply({ result: actions[action](params) });
-    } catch (error) {
-      reply({ error: error.message });
-    }
+    run(action, params).then(reply);
+    return true; // Keeps the channel open for the reply.
   });
 })();

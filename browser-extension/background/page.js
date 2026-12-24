@@ -16,7 +16,7 @@ async function layoutOf(tab) {
   return { zoom: await chrome.tabs.getZoom(tab.id), height: tab.height };
 }
 
-async function activeTab() {
+export async function activeTab() {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (!tab) throw new Error("açık sekme yok");
   return tab;

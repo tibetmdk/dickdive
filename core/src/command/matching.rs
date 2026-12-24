@@ -65,6 +65,8 @@ mod tests {
             name: name.into(),
             rect,
             disabled: false,
+            search: false,
+            offscreen: false,
         }
     }
 

@@ -36,6 +36,11 @@ pub struct Element {
     pub rect: Rect,
     #[serde(default)]
     pub disabled: bool,
+    /// Whether pressing Enter in this field only searches.
+    #[serde(default)]
+    pub search: bool,
+    #[serde(default)]
+    pub offscreen: bool,
 }
 
 /// Size and scale of the page area.
@@ -55,6 +60,11 @@ pub struct Page {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct Revealed {
+    pub rect: Rect,
+}
+
+#[derive(Debug, Clone, Deserialize)]
 pub struct Snapshot {
     pub page: Page,
     /// What the page says, or empty when it was not asked for.

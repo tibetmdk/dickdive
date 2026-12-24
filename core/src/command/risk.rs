@@ -1,6 +1,9 @@
-//! Decides which clicks need the person's approval first.
+//! Decides which actions need the person's approval first. The model has no say
+//! in this, because a page could talk it into something.
 
 use super::matching::fold;
+use crate::browser::Element;
+use crate::model::Action;
 
 /// Beginnings of Turkish words, which take suffixes: "sil", "silme", "siliniz".
 const TURKISH_STEMS: [&str; 11] = [
@@ -27,9 +30,48 @@ const WHOLE_WORDS: [&str; 16] = [
     "erase",
 ];
 
-/// Whether clicking something with this name may be hard to undo. Asking once
-/// too often is fine; an element without a name is therefore risky as well.
-pub fn is_risky(name: &str) -> bool {
+/// Sites whose search addresses may be opened without asking.
+const SEARCH_SITES: [&str; 14] = [
+    "google.com",
+    "google.com.tr",
+    "youtube.com",
+    "wikipedia.org",
+    "github.com",
+    "duckduckgo.com",
+    "brave.com",
+    "bing.com",
+    "amazon.com.tr",
+    "trendyol.com",
+    "hepsiburada.com",
+    "sahibinden.com",
+    "eksisozluk.com",
+    "reddit.com",
+];
+
+const MAX_PLAIN_ADDRESS: usize = 100;
+
+/// Returns the question to ask when an action may be hard to undo.
+pub fn question(action: &Action, element: Option<&Element>) -> Option<String> {
+    let name = element.map_or("", |element| &element.name);
+    match action {
+        Action::Click { .. } => is_risky_name(name).then(|| format!("“{name}” tıklansın mı?")),
+        Action::Type {
+            text, submit: true, ..
+        } => {
+            let only_searches = element.is_some_and(|element| element.search);
+            (!only_searches).then(|| format!("“{name}” kutusuna “{text}” yazıp göndereyim mi?"))
+        }
+        Action::Open { address } => {
+            is_risky_address(address).then(|| format!("Şu adres açılsın mı? {address}"))
+        }
+        Action::Type { .. } | Action::Highlight { .. } | Action::Scroll { .. } | Action::Back => {
+            None
+        }
+    }
+}
+
+/// Asking once too often is fine, so an element without a name is risky too.
+fn is_risky_name(name: &str) -> bool {
     let name = fold(name);
     let mut words = name
         .split(|letter: char| !letter.is_alphanumeric())
@@ -39,6 +81,24 @@ pub fn is_risky(name: &str) -> bool {
         || words.any(|word| {
             WHOLE_WORDS.contains(&word) || TURKISH_STEMS.iter().any(|stem| word.starts_with(stem))
         })
+}
+
+/// An address can carry away what the model has read. Those with room for that
+/// are only opened unasked on sites known to use them for searching.
+fn is_risky_address(address: &str) -> bool {
+    let Some(rest) = address
+        .strip_prefix("https://")
+        .or_else(|| address.strip_prefix("http://"))
+    else {
+        return true;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let is_known = SEARCH_SITES.iter().any(|site| {
+        host.strip_suffix(site)
+            .is_some_and(|before| before.is_empty() || before.ends_with('.'))
+    });
+    let is_plain = !rest.contains(['?', '#', '@']) && address.len() <= MAX_PLAIN_ADDRESS;
+    !is_known && !is_plain
 }
 
 #[cfg(test)]
@@ -58,7 +118,7 @@ mod tests {
             "Pay now",
             "",
         ] {
-            assert!(is_risky(name), "{name}");
+            assert!(is_risky_name(name), "{name}");
         }
     }
 
@@ -73,7 +133,36 @@ mod tests {
             "Payment methods",
             "Model",
         ] {
-            assert!(!is_risky(name), "{name}");
+            assert!(!is_risky_name(name), "{name}");
         }
+    }
+
+    #[test]
+    fn opens_sites_and_searches_without_asking() {
+        for address in [
+            "https://www.youtube.com/results?search_query=lofi",
+            "https://google.com/search?q=hava",
+            "https://ornek.com/haberler",
+        ] {
+            assert!(!is_risky_address(address), "{address}");
+        }
+    }
+
+    #[test]
+    fn asks_before_addresses_that_could_carry_data_away() {
+        for address in [
+            "https://kotu.com/?veri=gizli",
+            "https://notgoogle.com/?q=gizli",
+            "https://google.com@kotu.com/",
+            "https://google.com.kotu.com/?q=gizli",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+        ] {
+            assert!(is_risky_address(address), "{address}");
+        }
+        assert!(is_risky_address(&format!(
+            "https://kotu.com/{}",
+            "a".repeat(100)
+        )));
     }
 }

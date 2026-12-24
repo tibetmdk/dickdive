@@ -5,12 +5,69 @@ mod gemini;
 mod prompt;
 
 pub use gemini::Gemini as Model;
-pub use prompt::Prompt;
+pub use prompt::{Exchange, Prompt, Situation};
 
-/// One thing the model wants to happen, in the order it said so.
+/// How long the model may think before it answers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Effort {
+    /// Answers right away. Enough for most requests.
+    Quick,
+    /// Thinks first. For long tasks and for recovering from a mistake.
+    Careful,
+}
+
+/// One piece of the model's answer, in the order it said so.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     Say(String),
-    Click { reference: u64 },
-    Highlight { reference: u64, note: String },
+    Act {
+        action: Action,
+        /// The request is complete once this is done.
+        last: bool,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Action {
+    Click {
+        reference: u64,
+    },
+    Highlight {
+        reference: u64,
+        note: String,
+    },
+    Type {
+        reference: u64,
+        text: String,
+        submit: bool,
+    },
+    Open {
+        address: String,
+    },
+    Scroll {
+        down: bool,
+    },
+    Back,
+}
+
+impl Action {
+    /// The element the action is about, if any.
+    pub fn target(&self) -> Option<u64> {
+        match self {
+            Self::Click { reference }
+            | Self::Highlight { reference, .. }
+            | Self::Type { reference, .. } => Some(*reference),
+            Self::Open { .. } | Self::Scroll { .. } | Self::Back => None,
+        }
+    }
+
+    /// Whether the page is sure to look different afterwards, so that whatever
+    /// the model planned next was based on something no longer there.
+    pub fn changes_page(&self) -> bool {
+        match self {
+            Self::Type { submit, .. } => *submit,
+            Self::Open { .. } | Self::Scroll { .. } | Self::Back => true,
+            Self::Click { .. } | Self::Highlight { .. } => false,
+        }
+    }
 }

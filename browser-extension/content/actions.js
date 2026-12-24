@@ -34,16 +34,53 @@
     element.click();
   }
 
+  function bringIntoView(element) {
+    if (isInViewport(rectOf(element))) return;
+    element.scrollIntoView({ block: "center", behavior: "instant" });
+  }
+
+  /** Scrolls to an element and tells where on the page area it ended up. */
+  function reveal({ ref, page }) {
+    const element = elementOf(ref, page);
+    bringIntoView(element);
+    return { rect: rectOf(element) };
+  }
+
+  function canScroll(element) {
+    const { overflowY } = getComputedStyle(element);
+    return element.scrollHeight > element.clientHeight + 1 && /auto|scroll/.test(overflowY);
+  }
+
+  /** Scrolls whatever is in the middle of the screen by most of its height. */
+  function scroll({ down }) {
+    let target = deepElementFromPoint({ x: innerWidth / 2, y: innerHeight / 2 });
+    while (target && !canScroll(target)) target = target.parentElement;
+    target ??= document.scrollingElement;
+    const before = target.scrollTop;
+    const step = Math.min(target.clientHeight, innerHeight) * 0.85;
+    target.scrollBy({ top: down ? step : -step, behavior: "instant" });
+    if (target.scrollTop === before) throw new Error("sayfa bu yönde daha fazla kaymıyor");
+    return {};
+  }
+
+  /**
+   * Goes back from inside the page. The browser's own way back skips pages the
+   * person never touched, and those the assistant left count as such.
+   */
+  function back() {
+    if (history.length < 2) throw new Error("geri gidilecek sayfa yok");
+    setTimeout(() => history.back()); // After the reply is on its way.
+    return {};
+  }
+
   function click({ ref, page }) {
     const element = elementOf(ref, page);
     if (element.disabled) throw new Error("öğe devre dışı");
-    if (!isInViewport(rectOf(element))) {
-      element.scrollIntoView({ block: "center", behavior: "instant" });
-    }
+    bringIntoView(element);
     const point = visibleCenter(rectOf(element));
     assertReachable(element, point);
     press(element, point);
   }
 
-  Object.assign(globalThis.dickdive, { click });
+  Object.assign(globalThis.dickdive, { reveal, click, scroll, back });
 })();

@@ -4,10 +4,13 @@
     return { x, y, width, height };
   }
 
+  function hasSize({ width, height }) {
+    return width > 1 && height > 1;
+  }
+
   function isInViewport({ x, y, width, height }) {
-    return (
-      width > 1 && height > 1 && x < innerWidth && y < innerHeight && x + width > 0 && y + height > 0
-    );
+    const reaches = x < innerWidth && y < innerHeight && x + width > 0 && y + height > 0;
+    return reaches && hasSize({ width, height });
   }
 
   function isRendered(element) {
@@ -23,5 +26,5 @@
     return { x: (left + right) / 2, y: (top + bottom) / 2 };
   }
 
-  Object.assign(globalThis.dickdive, { rectOf, isInViewport, isRendered, visibleCenter });
+  Object.assign(globalThis.dickdive, { rectOf, hasSize, isInViewport, isRendered, visibleCenter });
 })();

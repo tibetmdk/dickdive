@@ -9,6 +9,7 @@ pub enum Command {
     List,
     Approve,
     Decline,
+    Stop,
     Quit,
 }
 
@@ -22,6 +23,7 @@ pub fn parse(text: &str) -> Option<Command> {
         ("listele", true) => Some(Command::List),
         ("evet", true) => Some(Command::Approve),
         ("hayir", true) => Some(Command::Decline),
+        ("dur", true) => Some(Command::Stop),
         ("cik", true) => Some(Command::Quit),
         _ => None,
     }

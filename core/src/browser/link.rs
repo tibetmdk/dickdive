@@ -12,9 +12,9 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
-use super::protocol::{Page, Request, Response, Snapshot};
+use super::protocol::{Page, Rect, Request, Response, Revealed, Snapshot};
 
-const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
+const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Default)]
 pub struct BrowserLink {
@@ -29,19 +29,50 @@ struct Shared {
 }
 
 impl BrowserLink {
-    /// Lists what is on screen; the text of the page is only read when asked for.
-    pub async fn snapshot(&self, with_text: bool) -> Result<Snapshot> {
-        self.request("page.snapshot", json!({ "withText": with_text }))
-            .await
+    /// Lists what is on screen. A full reading adds the rest of the page and its text.
+    pub async fn snapshot(&self, full: bool) -> Result<Snapshot> {
+        self.request("page.snapshot", json!({ "full": full })).await
+    }
+
+    /// Scrolls to an element and returns where it is on screen now.
+    pub async fn reveal(&self, page: &Page, reference: u64) -> Result<Rect> {
+        let params = json!({ "ref": reference, "page": page.id });
+        let revealed: Revealed = self.request("element.reveal", params).await?;
+        Ok(revealed.rect)
     }
 
     pub async fn click(&self, page: &Page, reference: u64) -> Result<()> {
-        self.request::<IgnoredAny>(
-            "element.click",
-            json!({ "ref": reference, "page": page.id }),
-        )
-        .await?;
-        Ok(())
+        let params = json!({ "ref": reference, "page": page.id });
+        self.tell("element.click", params).await
+    }
+
+    /// Replaces the text of a field, and presses Enter when `submit` is set.
+    pub async fn type_text(
+        &self,
+        page: &Page,
+        reference: u64,
+        text: &str,
+        submit: bool,
+    ) -> Result<()> {
+        let params = json!({ "ref": reference, "page": page.id, "text": text, "submit": submit });
+        self.tell("element.type", params).await
+    }
+
+    pub async fn scroll(&self, down: bool) -> Result<()> {
+        self.tell("page.scroll", json!({ "down": down })).await
+    }
+
+    pub async fn open(&self, address: &str) -> Result<()> {
+        self.tell("tabs.open", json!({ "url": address })).await
+    }
+
+    pub async fn go_back(&self) -> Result<()> {
+        self.tell("page.back", json!({})).await
+    }
+
+    /// Waits until the page has stopped changing after an action.
+    pub async fn settle(&self) -> Result<()> {
+        self.tell("page.settle", json!({})).await
     }
 
     /// Accepts connections from the browser host. The newest one wins.
@@ -51,6 +82,11 @@ impl BrowserLink {
             tracing::info!("browser connected");
             tokio::spawn(self.clone().handle(stream));
         }
+    }
+
+    /// Sends a request whose answer holds nothing of interest.
+    async fn tell(&self, method: &str, params: Value) -> Result<()> {
+        self.request::<IgnoredAny>(method, params).await.map(drop)
     }
 
     async fn request<T: DeserializeOwned>(&self, method: &str, params: Value) -> Result<T> {
