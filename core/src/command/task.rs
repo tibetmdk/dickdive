@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
 
+use super::eyes::needs_eyes;
 use crate::browser::{Snapshot, Stale};
 use crate::model::{Action, Effort, Exchange};
 
@@ -40,7 +41,7 @@ impl Task {
             done: Vec::new(),
             latest: None,
             page: None,
-            wants_look: false,
+            wants_look: needs_eyes(request),
             turns: 0,
             failures: 0,
             stumbled: false,

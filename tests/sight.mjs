@@ -9,7 +9,8 @@ const model = await startFakeModel({
   "şarkıyı durdur": [click("Duraklat")],
   "çöpe at": [click("simge: trash delete")],
   "burayı anlat": turns([look()], [say("Göremedim.")]),
-  "kırmızıya bas": turns([look()], [clickAt(150 / 1280, 150 / 720, "kırmızı daire")]),
+  "soldakine bas": turns([look()], [clickAt(150 / 1280, 150 / 720, "kırmızı daire")]),
+  "kırmızıya bas": [clickAt(150 / 1280, 150 / 720, "kırmızı daire")],
   "sil düğmesine bas": turns([look()], [clickAt(0.5, 0.2, "sil düğmesi")]),
 });
 
@@ -35,8 +36,14 @@ const tests = {
     await page.navigate(`${address}gallery.html`);
     await until(async () => (await title(page)) === "Galeri", "the gallery");
     const before = model.seen.length;
-    assert.match(await ask("kırmızıya bas"), /^“kırmızı daire” tıklandı/);
+    assert.match(await ask("soldakine bas"), /^“kırmızı daire” tıklandı/);
     assert.deepEqual(model.seen.slice(before).map(({ hasImage }) => hasImage), [false, true]);
+    assert.equal(await title(page), "Tıklandı: kırmızı daire");
+  },
+  "looks right away when the request is about looks": async ({ ask, page }) => {
+    const before = model.seen.length;
+    assert.match(await ask("kırmızıya bas"), /^“kırmızı daire” tıklandı/);
+    assert.deepEqual(model.seen.slice(before).map(({ hasImage }) => hasImage), [true]);
     assert.equal(await title(page), "Tıklandı: kırmızı daire");
   },
   "asks before a risky click in a picture": async ({ ask, page }) => {
