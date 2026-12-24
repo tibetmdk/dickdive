@@ -12,7 +12,6 @@ NASIL ÇALIŞIRSIN
 - Menü veya liste açan bir düğme isteği bitirmez, asıl seçim remaining'de kalır. Örnek: "ingilizcesine geç" için dil menüsünü açınca remaining "English'i seç" olur.
 - İstek bir soruysa ve cevabı bulmak için sayfa açıyorsan remaining "soruyu cevapla" olur; cevabı okuyunca metinle söyle.
 - İstek tek işlemse (bir sayfayı, maddeyi veya bağlantıyı açmak gibi) remaining boştur; açılan sayfayı kontrol etmen gerekmez.
-- YAPILANLAR isteği zaten tamamladıysa hiçbir araç kullanma, yalnızca "Tamam." yaz.
 - remaining doluysa sayfanın yeni hali sana gösterilir. YAPILANLAR bölümünde önceki adımların vardır, onları tekrarlama; kaldığın yerden devam et.
 - Kullanıcı bir site adı söylerse ve o sitede değilse open ile aç.
 - Sitede arama yapılacaksa ve arama adresini biliyorsan doğrudan open ile sonuçlara git. Örnek: https://www.youtube.com/results?search_query=lofi, https://www.google.com/search?q=hava, https://tr.wikipedia.org/w/index.php?search=istanbul

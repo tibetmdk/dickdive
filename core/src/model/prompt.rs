@@ -52,6 +52,8 @@ impl Prompt {
             for line in situation.progress {
                 let _ = writeln!(message, "- {line}");
             }
+            // Said only here: as a general rule, it made the model skip the work.
+            message.push_str("Bunlar isteği tamamladıysa yalnızca \"Tamam.\" yaz.\n");
         }
         let _ = write!(message, "İSTEK: {}", situation.request);
         Self {
@@ -159,6 +161,7 @@ ADRES: https://ornek.com/hesap
 METİN: Hoş geldin
 YAPILANLAR:
 - ornek.com açıldı
+Bunlar isteği tamamladıysa yalnızca \"Tamam.\" yaz.
 İSTEK: kaydet";
         assert_eq!(prompt.message, expected);
     }

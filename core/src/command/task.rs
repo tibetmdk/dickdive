@@ -1,11 +1,12 @@
 //! A request the model is working on, and what is remembered afterwards.
 
 use std::collections::VecDeque;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
 
-use crate::browser::Stale;
+use crate::browser::{Snapshot, Stale};
 use crate::model::{Action, Effort, Exchange};
 
 const MAX_TURNS: u32 = 12;
@@ -21,7 +22,9 @@ pub struct Task {
     pub log: Vec<String>,
     /// What was achieved, for the person.
     done: Vec<String>,
-    latest: Option<Action>,
+    /// The latest action, and the page it was done on.
+    latest: Option<(Action, Option<u64>)>,
+    page: Option<u64>,
     wants_look: bool,
     turns: u32,
     failures: u32,
@@ -36,6 +39,7 @@ impl Task {
             log: Vec::new(),
             done: Vec::new(),
             latest: None,
+            page: None,
             wants_look: false,
             turns: 0,
             failures: 0,
@@ -58,13 +62,18 @@ impl Task {
         })
     }
 
-    /// Replaces an action that would only undo progress. Opening the same address
-    /// again means the model is impatient, and would start the loading over.
-    pub fn reconsider(&self, action: Action) -> Action {
-        match action {
-            Action::Open { .. } if self.latest.as_ref() == Some(&action) => Action::Wait,
-            other => other,
-        }
+    /// Takes note of the page at the start of a turn.
+    pub fn observe(&mut self, snapshot: Option<&Snapshot>) {
+        self.page = snapshot.map(fingerprint);
+    }
+
+    /// Whether this was the latest thing done, and to no effect. The model does
+    /// not always see that its work is finished, or that a page is still loading.
+    pub fn is_repeat(&self, action: &Action) -> bool {
+        self.latest.as_ref().is_some_and(|(latest, page)| {
+            // Opening an address again starts the loading over, so it never helps.
+            latest == action && (matches!(action, Action::Open { .. }) || *page == self.page)
+        })
     }
 
     /// Whether the model asked to see the page.
@@ -81,7 +90,7 @@ impl Task {
     pub fn advance(&mut self, action: &Action, result: String) {
         self.wants_look = *action == Action::Look;
         if !matches!(action, Action::Wait | Action::Look) {
-            self.latest = Some(action.clone());
+            self.latest = Some((action.clone(), self.page));
             self.done.push(result.clone());
         }
         // Told plainly, or the model may open and close the same menu forever.
@@ -138,6 +147,16 @@ impl Task {
     }
 }
 
+/// A number that changes when the page does.
+fn fingerprint(snapshot: &Snapshot) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    (&snapshot.page.id, &snapshot.page.url, &snapshot.text).hash(&mut hasher);
+    for element in &snapshot.elements {
+        (element.reference, &element.name).hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
 /// The last few exchanges, kept only while the assistant runs.
 #[derive(Default)]
 pub struct Memory(VecDeque<Exchange>);
@@ -173,22 +192,25 @@ mod tests {
     }
 
     #[test]
-    fn waits_instead_of_opening_the_same_address_again() {
-        let open = |address: &str| Action::Open {
-            address: address.into(),
+    fn notices_when_an_action_is_repeated_to_no_effect() {
+        let click = Action::Click { reference: 1 };
+        let open = Action::Open {
+            address: "https://a.com".into(),
         };
         let mut task = Task::new("aç");
-        assert_eq!(
-            task.reconsider(open("https://a.com")),
-            open("https://a.com")
-        );
-        task.advance(&open("https://a.com"), "a.com açıldı".into());
-        task.advance(&Action::Wait, "Sayfa bekleniyor".into());
-        assert_eq!(task.reconsider(open("https://a.com")), Action::Wait);
-        assert_eq!(
-            task.reconsider(open("https://b.com")),
-            open("https://b.com")
-        );
+        task.page = Some(1);
+        assert!(!task.is_repeat(&click));
+
+        task.advance(&click, "tıklandı".into());
+        task.advance(&Action::Wait, "bekleniyor".into());
+        assert!(task.is_repeat(&click));
+        assert!(!task.is_repeat(&Action::Click { reference: 2 }));
+        task.page = Some(2);
+        assert!(!task.is_repeat(&click));
+
+        task.advance(&open, "açıldı".into());
+        task.page = Some(3);
+        assert!(task.is_repeat(&open));
     }
 
     #[test]

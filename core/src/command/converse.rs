@@ -67,6 +67,7 @@ impl Commander {
         effort: Effort,
         snapshot: Option<&Snapshot>,
     ) -> Result<Outcome> {
+        task.observe(snapshot);
         let screenshot = match task.take_look() {
             true => self.look(task).await,
             false => None,
@@ -120,6 +121,7 @@ impl Commander {
     ) -> Result<Outcome> {
         let mut said = String::new();
         let mut acted = false;
+        let mut is_first = true;
         while let Some(step) = steps.recv().await {
             match step {
                 Step::Say(text) => {
@@ -128,6 +130,10 @@ impl Commander {
                 }
                 Step::Act { action, last } => {
                     acted = true;
+                    // Only across turns: within one, "press it twice" is meant.
+                    if std::mem::take(&mut is_first) && task.is_repeat(&action) {
+                        return Ok(settle_repeat(task, &action, snapshot));
+                    }
                     if let Some(outcome) = self.carry_out(task, action, last, snapshot).await? {
                         return Ok(outcome);
                     }
@@ -147,6 +153,10 @@ impl Commander {
             task.stumble(anyhow!("işlemi yazıya döktün, aracı gerçekten çağır"))?;
             return Ok(Outcome::Continue);
         }
+        if task.log.is_empty() && said.trim() == "Tamam." {
+            task.stumble(anyhow!("henüz hiçbir şey yapmadın, isteği yerine getir"))?;
+            return Ok(Outcome::Continue);
+        }
         if said.is_empty() {
             said.push_str("Buna bir cevap bulamadım.");
         }
@@ -161,7 +171,6 @@ impl Commander {
         last: bool,
         snapshot: Option<&Snapshot>,
     ) -> Result<Option<Outcome>> {
-        let action = task.reconsider(action);
         if let Some(question) = self.needs_approval(&action, snapshot).await? {
             *self.pending.lock().unwrap() = Some(Pending {
                 task: task.clone(),
@@ -173,6 +182,7 @@ impl Commander {
         }
         match self.act(&action, snapshot).await {
             Ok(done) => {
+                tracing::info!("{done}");
                 self.overlay.show_bubble(&done);
                 task.advance(&action, done);
             }
@@ -192,6 +202,17 @@ impl Commander {
 
     pub(super) fn remember(&self, task: &Task, said: String) {
         self.memory.lock().unwrap().add(task.remember(said));
+    }
+}
+
+/// Decides what to make of an action that already had no effect once: a page or
+/// a menu may still be loading, anything else is as done as it will get.
+fn settle_repeat(task: &mut Task, action: &Action, snapshot: Option<&Snapshot>) -> Outcome {
+    if matches!(action, Action::Open { .. }) || opens_menu(action, snapshot) {
+        task.advance(&Action::Wait, "Sayfa bekleniyor".to_owned());
+        Outcome::Continue
+    } else {
+        Outcome::Achieved
     }
 }
 
