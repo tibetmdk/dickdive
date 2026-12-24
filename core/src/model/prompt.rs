@@ -7,11 +7,13 @@ use crate::browser::{Element, Snapshot};
 const MAX_ELEMENTS: usize = 300;
 const INSTRUCTIONS: &str = include_str!("instructions.txt");
 
-/// An earlier request and how it was answered.
+/// An earlier request and what came of it. Deeds and words are kept apart,
+/// because the model otherwise starts to write reports instead of acting.
 #[derive(Debug, Clone)]
 pub struct Exchange {
     pub request: String,
-    pub answer: String,
+    pub done: Vec<String>,
+    pub said: String,
 }
 
 /// Everything the model needs to know to decide what to do next.
@@ -34,8 +36,8 @@ impl Prompt {
         let mut message = String::new();
         if !situation.history.is_empty() {
             message.push_str("ÖNCEKİ KONUŞMA:\n");
-            for Exchange { request, answer } in situation.history {
-                let _ = writeln!(message, "Kullanıcı: {request}\nSen: {answer}");
+            for exchange in situation.history {
+                recount(&mut message, exchange);
             }
         }
         match situation.snapshot {
@@ -56,6 +58,16 @@ impl Prompt {
     }
 }
 
+fn recount(message: &mut String, exchange: &Exchange) {
+    let _ = writeln!(message, "Kullanıcı: {}", exchange.request);
+    if !exchange.done.is_empty() {
+        let _ = writeln!(message, "(İşlem yapıldı: {})", exchange.done.join("; "));
+    }
+    if !exchange.said.is_empty() {
+        let _ = writeln!(message, "Sen: {}", exchange.said);
+    }
+}
+
 fn describe(message: &mut String, snapshot: &Snapshot) {
     let page = &snapshot.page;
     let _ = writeln!(
@@ -65,8 +77,7 @@ fn describe(message: &mut String, snapshot: &Snapshot) {
         without_query(&page.url)
     );
     message.push_str("ÖĞELER:\n");
-    let named = |element: &&Element| !element.name.is_empty() && !element.disabled;
-    for element in snapshot.elements.iter().filter(named).take(MAX_ELEMENTS) {
+    for element in listed(snapshot) {
         let Element {
             reference,
             role,
@@ -81,6 +92,12 @@ fn describe(message: &mut String, snapshot: &Snapshot) {
         let _ = writeln!(message, "{reference} {role} {name}{place}");
     }
     let _ = writeln!(message, "METİN: {}", snapshot.text);
+}
+
+/// The elements the model gets to see, and may therefore choose from.
+pub fn listed(snapshot: &Snapshot) -> impl Iterator<Item = &Element> {
+    let usable = |element: &&Element| !element.name.is_empty() && !element.disabled;
+    snapshot.elements.iter().filter(usable).take(MAX_ELEMENTS)
 }
 
 /// Queries and fragments can carry session tokens, so they are never sent.
@@ -109,7 +126,8 @@ mod tests {
         .unwrap();
         let exchange = Exchange {
             request: "selam".into(),
-            answer: "Merhaba".into(),
+            done: vec!["“Ara” tıklandı".into()],
+            said: "Merhaba".into(),
         };
 
         let prompt = Prompt::new(&Situation {
@@ -122,6 +140,7 @@ mod tests {
         let expected = "\
 ÖNCEKİ KONUŞMA:
 Kullanıcı: selam
+(İşlem yapıldı: “Ara” tıklandı)
 Sen: Merhaba
 SAYFA: Hesap
 ADRES: https://ornek.com/hesap

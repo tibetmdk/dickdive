@@ -25,6 +25,7 @@ export async function startBrave({ profile, env, args = [] }) {
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     return {
       navigate: (url) => send("Page.navigate", { url }, sessionId),
+      setCookie: (cookie) => send("Network.setCookie", { path: "/", secure: true, ...cookie }, sessionId),
       async evaluate(expression) {
         const options = { expression, awaitPromise: true, returnByValue: true };
         return (await send("Runtime.evaluate", options, sessionId)).result.value;

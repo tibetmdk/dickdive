@@ -19,6 +19,6 @@ async function answer({ id, method, params }, handleRequest) {
   try {
     return { id, result: (await handleRequest(method, params ?? {})) ?? null };
   } catch (error) {
-    return { id, error: error.message };
+    return { id, error: error.message, stale: error.stale };
   }
 }

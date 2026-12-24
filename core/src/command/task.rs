@@ -1,23 +1,26 @@
 //! A request the model is working on, and what is remembered afterwards.
 
 use std::collections::VecDeque;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
 
-use crate::model::{Effort, Exchange};
+use crate::browser::Stale;
+use crate::model::{Action, Effort, Exchange};
 
-const MAX_TURNS: u32 = 8;
+const MAX_TURNS: u32 = 12;
 const MAX_FAILURES: u32 = 3;
 /// Tasks still going after this many turns are not simple.
-const QUICK_TURNS: u32 = 4;
+const QUICK_TURNS: u32 = 6;
 const REMEMBERED: usize = 4;
 
 #[derive(Debug, Clone)]
 pub struct Task {
     pub request: String,
-    /// What has been done so far, in the person's language.
-    pub progress: Vec<String>,
+    /// Everything that happened, for the model: also what went wrong.
+    pub log: Vec<String>,
+    /// What was achieved, for the person.
+    done: Vec<String>,
     turns: u32,
     failures: u32,
     stumbled: bool,
@@ -28,7 +31,8 @@ impl Task {
     pub fn new(request: &str) -> Self {
         Self {
             request: request.to_owned(),
-            progress: Vec::new(),
+            log: Vec::new(),
+            done: Vec::new(),
             turns: 0,
             failures: 0,
             stumbled: false,
@@ -50,31 +54,56 @@ impl Task {
         })
     }
 
+    /// Notes a step that worked.
+    pub fn advance(&mut self, action: &Action, result: String) {
+        if *action != Action::Wait {
+            self.done.push(result.clone());
+        }
+        self.log.push(result);
+    }
+
     /// Notes a failed step, so the model can try another way.
     pub fn stumble(&mut self, error: anyhow::Error) -> Result<()> {
+        if error.is::<Stale>() {
+            return Ok(());
+        }
         self.failures += 1;
         if self.failures == MAX_FAILURES {
             return Err(error);
         }
         self.stumbled = true;
-        self.progress.push(format!("Başarısız: {error:#}"));
+        self.log.push(format!("Başarısız: {error:#}"));
         Ok(())
+    }
+
+    pub fn elapsed(&self) -> Duration {
+        self.started.elapsed()
+    }
+
+    /// Turns the finished task into a memory.
+    pub fn remember(&self, said: String) -> Exchange {
+        Exchange {
+            request: self.request.clone(),
+            done: self.done.clone(),
+            said,
+        }
     }
 
     /// What was done, with the time it took.
     pub fn report(&self) -> String {
-        let elapsed = self.started.elapsed().as_millis();
+        let elapsed = self.elapsed().as_millis();
         let time = if elapsed < 1000 {
             format!("{elapsed} ms")
         } else {
             format!("{:.1} sn", elapsed as f64 / 1000.0).replace('.', ",")
         };
-        let done = self
-            .progress
-            .iter()
-            .filter(|line| !line.starts_with("Başarısız"));
-        let lines: Vec<&str> = done.map(String::as_str).collect();
-        format!("{} ({time})", lines.join("\n"))
+        format!(
+            "{} ({time})",
+            self.done.join(
+                "
+"
+            )
+        )
     }
 }
 
@@ -83,11 +112,11 @@ impl Task {
 pub struct Memory(VecDeque<Exchange>);
 
 impl Memory {
-    pub fn add(&mut self, request: String, answer: String) {
+    pub fn add(&mut self, exchange: Exchange) {
         if self.0.len() == REMEMBERED {
             self.0.pop_front();
         }
-        self.0.push_back(Exchange { request, answer });
+        self.0.push_back(exchange);
     }
 
     pub fn recall(&self) -> Vec<Exchange> {
@@ -106,8 +135,9 @@ mod tests {
         assert_eq!(task.next_turn().unwrap(), Effort::Quick);
         task.stumble(anyhow!("olmadı")).unwrap();
         assert_eq!(task.next_turn().unwrap(), Effort::Careful);
-        assert_eq!(task.next_turn().unwrap(), Effort::Quick);
-        assert_eq!(task.next_turn().unwrap(), Effort::Quick);
+        for _ in 2..QUICK_TURNS {
+            assert_eq!(task.next_turn().unwrap(), Effort::Quick);
+        }
         assert_eq!(task.next_turn().unwrap(), Effort::Careful);
     }
 
@@ -127,7 +157,11 @@ mod tests {
     fn remembers_only_the_latest_exchanges() {
         let mut memory = Memory::default();
         for number in 0..6 {
-            memory.add(number.to_string(), String::new());
+            memory.add(Exchange {
+                request: number.to_string(),
+                done: Vec::new(),
+                said: String::new(),
+            });
         }
         let requests: Vec<String> = memory.recall().into_iter().map(|one| one.request).collect();
         assert_eq!(requests, ["2", "3", "4", "5"]);

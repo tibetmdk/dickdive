@@ -54,7 +54,7 @@ const tests = {
     assert.equal(await title(page), "Deneme sayfası");
   },
   "refuses an element that does not exist": async ({ ask }) => {
-    assert.match(await ask("olmayan şey"), /olmayan bir öğe/);
+    assert.match(await ask("olmayan şey"), /9999 numaralı öğe yok/);
   },
   "tries the second model, then explains": async ({ ask }) => {
     assert.match(await ask("yoğun"), /çok yoğun/);

@@ -64,9 +64,11 @@ pub fn question(action: &Action, element: Option<&Element>) -> Option<String> {
         Action::Open { address } => {
             is_risky_address(address).then(|| format!("Şu adres açılsın mı? {address}"))
         }
-        Action::Type { .. } | Action::Highlight { .. } | Action::Scroll { .. } | Action::Back => {
-            None
-        }
+        Action::Type { .. }
+        | Action::Highlight { .. }
+        | Action::Scroll { .. }
+        | Action::Back
+        | Action::Wait => None,
     }
 }
 

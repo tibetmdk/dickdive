@@ -4,7 +4,7 @@ const CONTENT_SCRIPTS = chrome.runtime.getManifest().content_scripts[0].js;
 export async function callPage(action, params) {
   const tab = await activeTab();
   const reply = await send(tab, { action, params });
-  if (reply.error) throw new Error(reply.error);
+  if (reply.error) throw Object.assign(new Error(reply.error), { stale: reply.stale });
   return { ...reply.result, layout: await layoutOf(tab) };
 }
 

@@ -34,15 +34,16 @@ export async function startFakeModel(replies) {
 const refOf = (message, name) => Number(message.match(new RegExp(`^(\\d+) \\S+ ${name}( \\(ekran dışı\\))?$`, "m"))?.[1] ?? 0);
 
 const call = (name, args) => ({ functionCall: { name, args } });
+const left = (done) => (done ? "" : "devamı var");
 const onElement = (name, element, args) => (message) =>
   call(name, { ref: refOf(message, element), ...args });
 
 export const turns = (...replies) => ({ turns: replies });
 export const say = (text) => ({ text });
-export const click = (element, done = true) => onElement("click", element, { done });
-export const highlight = (element, note) => onElement("highlight", element, { note, done: true });
+export const click = (element, done = true) => onElement("click", element, { remaining: left(done) });
+export const highlight = (element, note) => onElement("highlight", element, { note, remaining: "" });
 export const type = (element, text, { submit = false, done = true } = {}) =>
-  onElement("type", element, { text, submit, done });
-export const open = (url, done = true) => call("open", { url, done });
-export const scroll = (down, done = true) => call("scroll", { down, done });
-export const back = () => call("back", { done: true });
+  onElement("type", element, { text, submit, remaining: left(done) });
+export const open = (url, done = true) => call("open", { url, remaining: left(done) });
+export const scroll = (down, done = true) => call("scroll", { down, remaining: left(done) });
+export const back = () => call("back", { remaining: "" });

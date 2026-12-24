@@ -4,7 +4,7 @@
 import { startAssistant } from "./support/assistant.mjs";
 
 const clicked = (name) => new RegExp(`^“${name}” tıklandı`);
-const shown = (name) => new RegExp(`\\(“${name}”\\)$`);
+const shown = (name) => new RegExp(`\\(“${name}”\\) \\([^)]+\\)$`);
 
 const cases = [
   ["bana rastgele bir madde aç", clicked("Rastgele madde")],

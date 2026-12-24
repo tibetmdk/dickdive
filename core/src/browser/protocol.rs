@@ -16,7 +16,21 @@ pub struct Response {
     #[serde(default)]
     pub result: Value,
     pub error: Option<String>,
+    #[serde(default)]
+    pub stale: bool,
 }
+
+/// The page has moved on since it was read. Reading it again is all it takes.
+#[derive(Debug)]
+pub struct Stale(pub String);
+
+impl std::fmt::Display for Stale {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Stale {}
 
 /// A rectangle in CSS pixels, relative to the page's viewport.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]

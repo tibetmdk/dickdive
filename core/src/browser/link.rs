@@ -12,7 +12,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
-use super::protocol::{Page, Rect, Request, Response, Revealed, Snapshot};
+use super::protocol::{Page, Rect, Request, Response, Revealed, Snapshot, Stale};
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -108,6 +108,7 @@ impl BrowserLink {
             .with_context(|| format!("Brave cevap vermedi ({method})"))?
             .context("Brave bağlantısı koptu")?;
         match response.error {
+            Some(error) if response.stale => bail!(Stale(error)),
             Some(error) => bail!(error),
             None => Ok(serde_json::from_value(response.result)?),
         }

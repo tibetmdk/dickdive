@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 
 use super::run::Commander;
 use crate::browser::{Element, Rect, Snapshot};
-use crate::model::Action;
+use crate::model::{Action, listed};
 
 impl Commander {
     pub(super) async fn act(&self, action: &Action, snapshot: Option<&Snapshot>) -> Result<String> {
@@ -39,7 +39,7 @@ impl Commander {
             }
             Action::Open { address } => {
                 self.browser.open(address).await?;
-                Ok(format!("{address} açıldı"))
+                Ok(format!("{} açıldı", short(address)))
             }
             Action::Scroll { down } => {
                 self.browser.scroll(*down).await?;
@@ -52,6 +52,8 @@ impl Commander {
                 self.browser.go_back().await?;
                 Ok("Önceki sayfaya dönüldü".to_owned())
             }
+            // Every unfinished turn ends with waiting for the page anyway.
+            Action::Wait => Ok("Sayfa bekleniyor".to_owned()),
         }
     }
 
@@ -82,12 +84,22 @@ impl Commander {
     }
 }
 
+/// The part of an address a person cares about.
+fn short(address: &str) -> &str {
+    let bare = address.split("://").last().unwrap_or(address);
+    let bare = bare.strip_prefix("www.").unwrap_or(bare);
+    bare.split(['?', '#'])
+        .next()
+        .unwrap_or(bare)
+        .trim_end_matches('/')
+}
+
 pub fn pick(snapshot: Option<&Snapshot>, reference: u64) -> Result<(&Snapshot, &Element)> {
     let snapshot = snapshot.context("açık sayfa okunamıyor")?;
-    let element = snapshot
-        .elements
-        .iter()
+    let element = listed(snapshot)
         .find(|element| element.reference == reference)
-        .context("model sayfada olmayan bir öğe seçti")?;
+        .with_context(|| {
+            format!("{reference} numaralı öğe yok, yalnızca ÖĞELER listesindeki numaralar geçerli")
+        })?;
     Ok((snapshot, element))
 }

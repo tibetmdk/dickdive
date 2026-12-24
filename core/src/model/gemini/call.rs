@@ -1,6 +1,7 @@
 //! Reads the functions declared in `request.rs` when the model calls them.
 
-use serde::Deserialize;
+use serde::de::Error;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::model::{Action, Step};
@@ -9,17 +10,17 @@ use crate::model::{Action, Step};
 #[serde(tag = "name", content = "args", rename_all = "lowercase")]
 enum Call {
     Click {
-        #[serde(rename = "ref")]
+        #[serde(rename = "ref", deserialize_with = "number")]
         reference: u64,
     },
     Highlight {
-        #[serde(rename = "ref")]
+        #[serde(rename = "ref", deserialize_with = "number")]
         reference: u64,
         #[serde(default)]
         note: String,
     },
     Type {
-        #[serde(rename = "ref")]
+        #[serde(rename = "ref", deserialize_with = "number")]
         reference: u64,
         text: String,
         #[serde(default)]
@@ -32,13 +33,29 @@ enum Call {
         down: bool,
     },
     Back {},
+    Wait {},
+}
+
+/// The model sometimes writes a number as text.
+fn number<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Written {
+        Number(u64),
+        Text(String),
+    }
+    match Written::deserialize(deserializer)? {
+        Written::Number(number) => Ok(number),
+        Written::Text(text) => text.trim().parse().map_err(D::Error::custom),
+    }
 }
 
 /// Turns a function call into a step. Fails for unknown functions and for
 /// missing arguments.
 pub fn into_step(call: Value) -> serde_json::Result<Step> {
     // Left out, it means the single thing asked for has been done.
-    let last = call["args"]["done"].as_bool().unwrap_or(true);
+    let remaining = call["args"]["remaining"].as_str().unwrap_or_default();
+    let last = remaining.trim().is_empty();
     let action = match serde_json::from_value(call)? {
         Call::Click { reference } => Action::Click { reference },
         Call::Highlight { reference, note } => Action::Highlight { reference, note },
@@ -54,6 +71,7 @@ pub fn into_step(call: Value) -> serde_json::Result<Step> {
         Call::Open { url } => Action::Open { address: url },
         Call::Scroll { down } => Action::Scroll { down },
         Call::Back {} => Action::Back,
+        Call::Wait {} => Action::Wait,
     };
     Ok(Step::Act { action, last })
 }
@@ -74,7 +92,7 @@ mod tests {
             text: "lofi".into(),
             submit: true,
         };
-        let args = json!({ "ref": 4, "text": "lofi", "submit": true, "done": false });
+        let args = json!({ "ref": 4, "text": "lofi", "submit": true, "remaining": "sonucu aç" });
         assert_eq!(
             step("type", args).unwrap(),
             Step::Act {
@@ -83,7 +101,7 @@ mod tests {
             }
         );
         assert_eq!(
-            step("back", json!({ "done": true })).unwrap(),
+            step("back", json!({ "remaining": "" })).unwrap(),
             Step::Act {
                 action: Action::Back,
                 last: true
@@ -96,6 +114,12 @@ mod tests {
                 last: true
             },
         );
+    }
+
+    #[test]
+    fn accepts_a_number_written_as_text() {
+        let expected = step("click", json!({ "ref": 25 })).unwrap();
+        assert_eq!(step("click", json!({ "ref": "25" })).unwrap(), expected);
     }
 
     #[test]

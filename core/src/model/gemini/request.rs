@@ -7,7 +7,7 @@ use crate::model::{Effort, Prompt};
 pub fn body(prompt: &Prompt, effort: Effort) -> Value {
     let thinking = match effort {
         Effort::Quick => "minimal",
-        Effort::Careful => "medium",
+        Effort::Careful => "low",
     };
     json!({
         "systemInstruction": { "parts": [{ "text": prompt.instructions }] },
@@ -53,16 +53,18 @@ fn functions() -> Value {
                 "down": { "type": "BOOLEAN", "description": "Aşağı için true, yukarı için false" },
             })
         ),
+        function("wait", "Sayfa henüz yüklenmediyse biraz bekler", json!({})),
         function("back", "Önceki sayfaya döner", json!({})),
     ])
 }
 
 /// Declares a function whose parameters are all required. Every function also
-/// says whether it completes the request, which saves asking once more.
+/// says what is left to do, which saves asking once more when nothing is. Naming
+/// the rest works better than a yes or no: it makes the model reread the request.
 fn function(name: &str, description: &str, mut properties: Value) -> Value {
-    properties["done"] = json!({
-        "type": "BOOLEAN",
-        "description": "Bu işlemle istek tamamlanıyorsa true, devamı varsa false",
+    properties["remaining"] = json!({
+        "type": "STRING",
+        "description": "Bu işlemden sonra isteğin yapılmamış kısmı, birkaç kelimeyle. Hiçbir şey kalmıyorsa boş",
     });
     let required: Vec<&String> = properties
         .as_object()

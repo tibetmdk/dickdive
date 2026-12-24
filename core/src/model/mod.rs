@@ -5,7 +5,7 @@ mod gemini;
 mod prompt;
 
 pub use gemini::Gemini as Model;
-pub use prompt::{Exchange, Prompt, Situation};
+pub use prompt::{Exchange, Prompt, Situation, listed};
 
 /// How long the model may think before it answers.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -48,6 +48,8 @@ pub enum Action {
         down: bool,
     },
     Back,
+    /// Gives a page that is still loading more time.
+    Wait,
 }
 
 impl Action {
@@ -57,7 +59,7 @@ impl Action {
             Self::Click { reference }
             | Self::Highlight { reference, .. }
             | Self::Type { reference, .. } => Some(*reference),
-            Self::Open { .. } | Self::Scroll { .. } | Self::Back => None,
+            Self::Open { .. } | Self::Scroll { .. } | Self::Back | Self::Wait => None,
         }
     }
 
@@ -66,7 +68,7 @@ impl Action {
     pub fn changes_page(&self) -> bool {
         match self {
             Self::Type { submit, .. } => *submit,
-            Self::Open { .. } | Self::Scroll { .. } | Self::Back => true,
+            Self::Open { .. } | Self::Scroll { .. } | Self::Back | Self::Wait => true,
             Self::Click { .. } | Self::Highlight { .. } => false,
         }
     }

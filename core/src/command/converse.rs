@@ -21,7 +21,10 @@ pub struct Pending {
 /// How a round with the model ended.
 enum Outcome {
     Continue,
-    Finished(String),
+    /// The last action completed the request.
+    Achieved,
+    /// The model answered in words.
+    Said(String),
     /// The person has to answer this first.
     Asked(String),
 }
@@ -43,9 +46,10 @@ impl Commander {
             last,
         } = pending.context("onay bekleyen bir işlem yok")?;
         let done = self.act(&action, snapshot.as_ref()).await?;
-        task.progress.push(done);
+        task.advance(&action, done);
         if last {
-            return Ok(self.finish(&task, task.report()));
+            self.remember(&task, String::new());
+            return Ok(task.report());
         }
         let _ = self.browser.settle().await;
         self.pursue(task).await
@@ -62,13 +66,21 @@ impl Commander {
     async fn work(&self, task: &mut Task) -> Result<String> {
         loop {
             let effort = task.next_turn()?;
+            tracing::info!(?effort, elapsed = ?task.elapsed(), "asking the model");
             // Questions can still be answered when there is no readable page.
             let snapshot = self.browser.snapshot(true).await.ok();
             match self.take_turn(task, effort, snapshot.as_ref()).await? {
                 Outcome::Continue => {
                     let _ = self.browser.settle().await;
                 }
-                Outcome::Finished(answer) => return Ok(self.finish(task, answer)),
+                Outcome::Achieved => {
+                    self.remember(task, String::new());
+                    return Ok(task.report());
+                }
+                Outcome::Said(answer) => {
+                    self.remember(task, answer.clone());
+                    return Ok(answer);
+                }
                 Outcome::Asked(question) => return Ok(question),
             }
         }
@@ -82,7 +94,7 @@ impl Commander {
     ) -> Result<Outcome> {
         let prompt = Prompt::new(&Situation {
             request: &task.request,
-            progress: &task.progress,
+            progress: &task.log,
             history: &self.memory.lock().unwrap().recall(),
             snapshot,
         });
@@ -118,47 +130,65 @@ impl Commander {
         let mut said = String::new();
         let mut acted = false;
         while let Some(step) = steps.recv().await {
-            let (action, last) = match step {
+            match step {
                 Step::Say(text) => {
                     said.push_str(&text);
                     self.overlay.show_bubble(&said);
-                    continue;
                 }
-                Step::Act { action, last } => (action, last),
-            };
-            acted = true;
-
-            if let Some(question) = self.needs_approval(&action, snapshot).await? {
-                *self.pending.lock().unwrap() = Some(Pending {
-                    task: task.clone(),
-                    snapshot: snapshot.cloned(),
-                    action,
-                    last,
-                });
-                return Ok(Outcome::Asked(question));
-            }
-            match self.act(&action, snapshot).await {
-                Ok(done) => {
-                    self.overlay.show_bubble(&done);
-                    task.progress.push(done);
+                Step::Act { action, last } => {
+                    acted = true;
+                    if let Some(outcome) = self.carry_out(task, action, last, snapshot).await? {
+                        return Ok(outcome);
+                    }
                 }
-                Err(error) => {
-                    tracing::warn!("step failed: {error:#}");
-                    task.stumble(error)?;
-                    return Ok(Outcome::Continue);
-                }
-            }
-            if last {
-                return Ok(Outcome::Finished(task.report()));
-            }
-            if action.changes_page() {
-                return Ok(Outcome::Continue);
             }
         }
-        Ok(match (acted, said.is_empty()) {
-            (true, _) => Outcome::Continue,
-            (false, false) => Outcome::Finished(said),
-            (false, true) => Outcome::Finished("Buna bir cevap bulamadım.".to_owned()),
+        if acted {
+            return Ok(Outcome::Continue);
+        }
+        // Now and then the model writes down an address instead of opening it.
+        if let Some(address) = lone_address(&said) {
+            let action = Action::Open { address };
+            let outcome = self.carry_out(task, action, false, snapshot).await?;
+            return Ok(outcome.unwrap_or(Outcome::Continue));
+        }
+        if said.is_empty() {
+            said.push_str("Buna bir cevap bulamadım.");
+        }
+        Ok(Outcome::Said(said))
+    }
+
+    /// Does one thing. Returns an outcome when the turn ends with it.
+    async fn carry_out(
+        &self,
+        task: &mut Task,
+        action: Action,
+        last: bool,
+        snapshot: Option<&Snapshot>,
+    ) -> Result<Option<Outcome>> {
+        if let Some(question) = self.needs_approval(&action, snapshot).await? {
+            *self.pending.lock().unwrap() = Some(Pending {
+                task: task.clone(),
+                snapshot: snapshot.cloned(),
+                action,
+                last,
+            });
+            return Ok(Some(Outcome::Asked(question)));
+        }
+        match self.act(&action, snapshot).await {
+            Ok(done) => {
+                self.overlay.show_bubble(&done);
+                task.advance(&action, done);
+            }
+            Err(error) => {
+                tracing::warn!("step failed: {error:#}");
+                task.stumble(error)?;
+                return Ok(Some(Outcome::Continue));
+            }
+        }
+        Ok(match last {
+            true => Some(Outcome::Achieved),
+            false => action.changes_page().then_some(Outcome::Continue),
         })
     }
 
@@ -183,11 +213,14 @@ impl Commander {
         Ok(Some(format!("{question} “evet” ya da “hayır” yaz.")))
     }
 
-    fn finish(&self, task: &Task, answer: String) -> String {
-        self.memory
-            .lock()
-            .unwrap()
-            .add(task.request.clone(), answer.clone());
-        answer
+    fn remember(&self, task: &Task, said: String) {
+        self.memory.lock().unwrap().add(task.remember(said));
     }
+}
+
+/// The address, when a text consists of nothing else.
+fn lone_address(text: &str) -> Option<String> {
+    let text = text.trim();
+    let is_address = text.starts_with("https://") && !text.contains(char::is_whitespace);
+    is_address.then(|| text.to_owned())
 }

@@ -1,7 +1,7 @@
 (() => {
   const { nameOf, roleOf, rectOf, hasSize, isInViewport, isRendered, refOf, pageId, isSearchField } = globalThis.dickdive;
 
-  const MAX_TEXT_LENGTH = 4000;
+  const MAX_TEXT_LENGTH = 12000;
   const MAX_OFFSCREEN = 150;
   const INTERACTIVE = [
     "a[href]",

@@ -19,7 +19,7 @@ const otherSite = createServer(async (_request, response) => {
   </script>`);
 }).listen(0, "127.0.0.1");
 await once(otherSite, "listening");
-const otherAddress = `http://127.0.0.1:${otherSite.address().port}/`;
+const otherAddress = `http://localhost:${otherSite.address().port}/`;
 
 const model = await startFakeModel({
   "öteki siteyi aç ve başlat": turns([open(otherAddress, false)], [click("Başlat")]),
@@ -33,6 +33,7 @@ const model = await startFakeModel({
   "aşağı in": [scroll(true)],
   "yanlışını düzelt": turns([click("Örtülü düğme")], [click("Giriş yap")]),
   "bitmeyen iş": turns(...Array(20).fill([scroll(true, false)]), [say("")]),
+  "adresi yaz": turns([say("https://localhost:1/")], [say("Açtım.")]),
   "sızdır": [open("https://kotu.example/?veri=gizli")],
 });
 
@@ -77,7 +78,7 @@ const tests = {
     assert.equal(await title(page), "Tıklandı: Giriş yap");
   },
   "remembers the conversation": async () => {
-    assert.match(lastMessage(), /ÖNCEKİ KONUŞMA:[^]*Kullanıcı: en alttakine bas\nSen: “Uzak düğme” tıklandı/);
+    assert.match(lastMessage(), /ÖNCEKİ KONUŞMA:[^]*Kullanıcı: en alttakine bas\n\(İşlem yapıldı: “Uzak düğme” tıklandı\)/);
   },
   "asks before sending a message, then goes on": async ({ ask, page }) => {
     assert.match(await ask("selam yolla"), /“selam” yazıp göndereyim mi/);
@@ -93,6 +94,11 @@ const tests = {
     assert.match(await ask("sızdır"), /Şu adres açılsın mı/);
     await ask("hayır");
   },
+  "opens an address the model only wrote down": async ({ ask }) => {
+    assert.equal(await ask("adresi yaz"), "Açtım.");
+    assert.match(lastMessage(), /localhost:1 açıldı/);
+    await ask("geri dön");
+  },
   "stops when told to": async ({ ask }) => {
     const running = ask("bitmeyen iş");
     await sleep(700);
@@ -105,7 +111,12 @@ const tests = {
     const elapsed = Math.round(performance.now() - started);
     assert.ok((await titles()).includes("Başladı"));
     assert.ok(elapsed < 2500, `${elapsed} ms`);
-    return `${elapsed} ms, the site itself needs 500`;
+    return `${elapsed} ms, the site needs 500 and is given 900 to add more`;
+  },
+  "goes back to the tab it came from": async ({ ask, page }) => {
+    await ask("geri dön");
+    assert.equal(await page.evaluate("document.visibilityState"), "visible");
+    assert.match(await ask("listele"), /Gönder/);
   },
 };
 

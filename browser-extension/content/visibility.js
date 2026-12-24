@@ -14,7 +14,9 @@
   }
 
   function isRendered(element) {
-    return element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    // Styled checkboxes are transparent, with a picture of a checkbox behind them.
+    const isCheckbox = element.type === "checkbox" || element.type === "radio";
+    return element.checkVisibility({ opacityProperty: !isCheckbox, visibilityProperty: true });
   }
 
   /** The middle of the part of the element that is on screen. */

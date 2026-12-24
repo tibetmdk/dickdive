@@ -1,4 +1,7 @@
 (() => {
+  if (globalThis.dickdive.isListening) return;
+  globalThis.dickdive.isListening = true;
+
   const { snapshot, reveal, click, type, scroll, back, settle } = globalThis.dickdive;
   const actions = { snapshot, reveal, click, type, scroll, back, settle };
 
@@ -6,7 +9,7 @@
     try {
       return { result: await actions[action](params) };
     } catch (error) {
-      return { error: error.message };
+      return { error: error.message, stale: error.stale };
     }
   }
 

@@ -6,4 +6,4 @@ mod link;
 mod protocol;
 
 pub use link::BrowserLink;
-pub use protocol::{Element, Layout, Rect, Snapshot};
+pub use protocol::{Element, Layout, Rect, Snapshot, Stale};

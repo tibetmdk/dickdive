@@ -1,10 +1,10 @@
-import { openAddress, settle } from "./navigation.js";
+import { goBack, openAddress, settle } from "./navigation.js";
 import { callPage } from "./page.js";
 
 const handlers = {
   "page.snapshot": (params) => callPage("snapshot", params),
   "page.scroll": (params) => callPage("scroll", params),
-  "page.back": (params) => callPage("back", params),
+  "page.back": goBack,
   "page.settle": settle,
   "element.reveal": (params) => callPage("reveal", params),
   "element.click": (params) => callPage("click", params),

@@ -32,7 +32,7 @@ export async function startAssistant({ braveArgs, model, fixtureFile = "fixture.
 
   const fixture = readFileSync(join(import.meta.dirname, fixtureFile));
   const server = createServer((_request, response) => response.end(fixture)).listen(0, "127.0.0.1");
-  const core = spawn(binary, ["run"], { env, stdio: "ignore" });
+  const core = spawn(binary, ["run"], { env, stdio: ["ignore", "ignore", process.env.DEBUG ? "inherit" : "ignore"] });
   const coreExited = once(core, "exit");
   const brave = await startBrave({ profile: join(work, "profile"), env, args: braveArgs });
 

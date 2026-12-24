@@ -1,6 +1,9 @@
 (() => {
   const { elementOf, rectOf, isInViewport, visibleCenter } = globalThis.dickdive;
 
+  const DIALOGS =
+    "dialog, [role=dialog], [role=alertdialog], [aria-modal=true], tp-yt-paper-dialog, [class*=consent]";
+
   function deepElementFromPoint({ x, y }) {
     let element = document.elementFromPoint(x, y);
     while (element?.shadowRoot) {
@@ -11,16 +14,15 @@
     return element;
   }
 
-  function isRelated(a, b) {
-    return a.contains(b) || b.contains(a);
-  }
-
+  /**
+   * Refuses to click behind a dialog. Other things in the way are ignored: sites
+   * often lay decoration over their own buttons.
+   */
   function assertReachable(element, point) {
-    const hit = deepElementFromPoint(point);
-    const isLabel = hit?.closest("label")?.control === element;
-    if (hit && !isRelated(element, hit) && !isLabel) {
-      throw new Error("öğenin üstünü başka bir şey örtüyor");
-    }
+    const dialog = deepElementFromPoint(point)?.closest(DIALOGS);
+    if (!dialog || dialog.contains(element)) return;
+    const text = (dialog.innerText ?? "").replace(/\s+/g, " ").trim().slice(0, 100);
+    throw new Error(`öğenin üstünü bir pencere örtüyor: “${text}…”`);
   }
 
   function press(element, { x, y }) {
@@ -68,9 +70,9 @@
    * person never touched, and those the assistant left count as such.
    */
   function back() {
-    if (history.length < 2) throw new Error("geri gidilecek sayfa yok");
+    if (history.length < 2) return { moved: false };
     setTimeout(() => history.back()); // After the reply is on its way.
-    return {};
+    return { moved: true };
   }
 
   function click({ ref, page }) {
