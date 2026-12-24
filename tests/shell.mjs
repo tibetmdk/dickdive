@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { startAssistant } from "./support/assistant.mjs";
+import { say, startFakeModel } from "./support/fake-model.mjs";
 import { runTests, until } from "./support/runner.mjs";
 import { evaluate, movePointer, press, screenshot } from "./support/shell.mjs";
 
@@ -63,6 +64,10 @@ const tests = {
     await until(() => evaluate("ext._bubble._answer.text.includes('tıklandı')"), "the answer");
     assert.equal(await evaluate("Main.modalCount"), 0);
   },
+  "an answer from the model fills the bubble": async ({ ask }) => {
+    await ask("anlat");
+    await until(async () => (await evaluate("ext._bubble._answer.text")) === words.join(""), "the answer");
+  },
   "drawings land on the element": assertHighlightsLogin,
   "drawings land on the element when zoomed": async (assistant) => {
     const worker = await assistant.worker();
@@ -100,6 +105,11 @@ const tests = {
   },
 };
 
-const assistant = await startAssistant({ braveArgs: ["--ozone-platform=wayland"] });
+const words = ["Bu ", "sayfa ", "bir ", "deneme."];
+const model = await startFakeModel({ "anlat": words.map(say) });
+const assistant = await startAssistant({
+  braveArgs: ["--ozone-platform=wayland"],
+  model: model.url,
+});
 const passed = await runTests(tests, assistant).finally(assistant.close);
 process.exit(passed ? 0 : 1);

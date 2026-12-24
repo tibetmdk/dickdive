@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 
 import { startAssistant } from "./support/assistant.mjs";
+import { startFakeModel } from "./support/fake-model.mjs";
 import { runTests } from "./support/runner.mjs";
 
 const title = (page) => page.evaluate("document.title");
@@ -21,7 +22,7 @@ const tests = {
     assert.equal(await title(page), "Tıklandı: Gölge düğme");
   },
   "refuses a covered button": async ({ ask }) => {
-    assert.match(await ask("tıkla örtülü"), /covers/);
+    assert.match(await ask("tıkla örtülü"), /örtüyor/);
   },
   "refuses a disabled button": async ({ ask }) => {
     assert.match(await ask("tıkla kapalı"), /Olmadı/);
@@ -37,6 +38,10 @@ const tests = {
   },
 };
 
-const assistant = await startAssistant({ braveArgs: ["--headless=new", "--disable-gpu"] });
+const model = await startFakeModel({});
+const assistant = await startAssistant({
+  braveArgs: ["--headless=new", "--disable-gpu"],
+  model: model.url,
+});
 const passed = await runTests(tests, assistant).finally(assistant.close);
 process.exit(passed ? 0 : 1);

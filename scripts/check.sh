@@ -23,6 +23,10 @@ browser() {
     isolated node tests/browser.mjs
 }
 
+conversation() {
+    isolated node tests/conversation.mjs
+}
+
 shell() {
     isolated tests/support/shell-session.sh node tests/shell.mjs
 }
@@ -40,7 +44,7 @@ together() {
 }
 
 together lint core
-[ "$status" = 0 ] && together browser shell
+[ "$status" = 0 ] && together browser conversation shell
 
 [ "$status" = 0 ] && echo "All checks passed" || echo "Checks failed"
 exit "$status"

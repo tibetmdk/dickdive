@@ -1,0 +1,72 @@
+// Requests that go to the model, answered here by a stand-in.
+import assert from "node:assert/strict";
+
+import { startAssistant } from "./support/assistant.mjs";
+import { click, highlight, say, startFakeModel } from "./support/fake-model.mjs";
+import { runTests, until } from "./support/runner.mjs";
+
+const title = (page) => page.evaluate("document.title");
+
+const model = await startFakeModel({
+  "beni içeri al": [click("Giriş yap")],
+  "nereye yazacağım": [highlight("E-posta", "Adresini buraya yaz")],
+  "bu ne sayfası": [say("Bu bir "), say("deneme sayfası.")],
+  "mesajı yolla": [click("Gönder"), click("Giriş yap")],
+  "olmayan şey": [{ functionCall: { name: "click", args: { ref: 9999 } } }],
+  "yoğun": 503,
+  "anahtar bozuk": 403,
+});
+
+const tests = {
+  "clicks what the model picks": async ({ ask, page }) => {
+    assert.match(await ask("beni içeri al"), /“Giriş yap” tıklandı/);
+    assert.equal(await title(page), "Tıklandı: Giriş yap");
+  },
+  "shows where something is": async ({ ask }) => {
+    assert.equal(await ask("nereye yazacağım"), "Adresini buraya yaz (“E-posta”)");
+  },
+  "joins a streamed answer": async ({ ask }) => {
+    assert.equal(await ask("bu ne sayfası"), "Bu bir deneme sayfası.");
+  },
+  "never sends what is typed into fields": async () => {
+    const sent = model.seen.at(-1).message;
+    assert.ok(sent.includes("Şifre"));
+    for (const secret of ["cok-gizli", "a@b.c"]) assert.ok(!sent.includes(secret), secret);
+  },
+  "asks before a risky click and stops there": async ({ ask, page }) => {
+    await page.evaluate("document.title = 'Temiz'");
+    assert.match(await ask("mesajı yolla"), /“evet” yaz/);
+    assert.equal(await title(page), "Temiz");
+    assert.match(await ask("hayır"), /yapmıyorum/);
+    assert.match(await ask("evet"), /onay bekleyen/);
+    assert.equal(await title(page), "Temiz");
+  },
+  "clicks once approved": async ({ ask, page }) => {
+    await ask("mesajı yolla");
+    assert.match(await ask("evet"), /“Gönder” tıklandı/);
+    assert.equal(await title(page), "Tıklandı: Gönder");
+  },
+  "an approval does not survive a page change": async ({ ask, page }) => {
+    await ask("mesajı yolla");
+    await page.evaluate("location.reload()");
+    await until(async () => (await ask("listele")).includes("Gönder"), "the page to load again");
+    assert.match(await ask("evet"), /sayfa bu arada değişti/);
+    assert.equal(await title(page), "Deneme sayfası");
+  },
+  "refuses an element that does not exist": async ({ ask }) => {
+    assert.match(await ask("olmayan şey"), /olmayan bir öğe/);
+  },
+  "tries the second model, then explains": async ({ ask }) => {
+    assert.match(await ask("yoğun"), /çok yoğun/);
+    const [first, second] = model.seen.slice(-2);
+    assert.notEqual(first.model, second.model);
+    assert.match(await ask("anahtar bozuk"), /anahtarı kabul edilmedi/);
+  },
+};
+
+const assistant = await startAssistant({
+  braveArgs: ["--headless=new", "--disable-gpu"],
+  model: model.url,
+});
+const passed = await runTests(tests, assistant).finally(assistant.close);
+process.exit(passed ? 0 : 1);
