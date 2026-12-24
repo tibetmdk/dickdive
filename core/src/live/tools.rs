@@ -1,0 +1,109 @@
+//! Describes to the model what it can do on the screen. `deed.rs` reads its calls.
+
+use serde_json::{Value, json};
+
+pub fn declarations() -> Value {
+    let x = json!({ "type": "INTEGER", "description": "0 sol kenar, 1000 sağ kenar" });
+    let y = json!({ "type": "INTEGER", "description": "0 üst kenar, 1000 alt kenar" });
+    let text = |description: &str| json!({ "type": "STRING", "description": description });
+    json!([
+        tool(
+            "click",
+            "Gerçek fareyle tıklar. Öğenin tam ortasını ver.",
+            json!({
+                "x": x, "y": y,
+                "what": text("Tıklanan öğenin üzerinde yazan ad, yoksa ne olduğu"),
+                "button": { "type": "STRING", "enum": ["left", "middle", "right"] },
+                "times": { "type": "INTEGER", "description": "Çift tıklama için 2" },
+            }),
+            &["x", "y", "what"]
+        ),
+        tool(
+            "drag",
+            "Basılı tutup sürükler: taşıma, seçme, kaydırıcı.",
+            json!({
+                "from_x": x, "from_y": y, "to_x": x, "to_y": y,
+                "what": text("Sürüklenen şey ve amacı"),
+            }),
+            &["from_x", "from_y", "to_x", "to_y", "what"]
+        ),
+        tool(
+            "scroll",
+            "Verilen yerin altındaki alanı kaydırır.",
+            json!({
+                "x": x, "y": y,
+                "direction": { "type": "STRING", "enum": ["up", "down"] },
+                "steps": { "type": "INTEGER", "description": "Fare tekerleği adımı, bir ekran yaklaşık 8" },
+            }),
+            &["x", "y", "direction"]
+        ),
+        tool(
+            "type_text",
+            "İmlecin bulunduğu yazı alanına yazar. Alan seçili değilse önce tıkla.",
+            json!({
+                "text": text("Yazılacak metin, sonunda satır sonu olmadan"),
+            }),
+            &["text"]
+        ),
+        tool(
+            "press_keys",
+            "Tuşlara birlikte basar.",
+            json!({
+                "keys": text("Artı ile ayrılmış: enter, escape, ctrl+l, alt+tab, super"),
+                "effect": text("Bunun ne yapacağı, örneğin: aramayı başlatır, mesajı gönderir"),
+            }),
+            &["keys", "effect"]
+        ),
+        tool(
+            "open_app",
+            "Uygulamayı açar, açıksa penceresini öne getirir.",
+            json!({
+                "name": text("Uygulamanın adı"),
+            }),
+            &["name"]
+        ),
+        tool(
+            "open_address",
+            "Adresi Brave'de açar.",
+            json!({
+                "url": text("https:// ile başlayan tam adres"),
+            }),
+            &["url"]
+        ),
+        tool(
+            "draw",
+            "Ekranda bir yeri çerçeveyle gösterir.",
+            json!({
+                "x": x, "y": y,
+                "width": { "type": "INTEGER", "description": "Binde olarak genişlik" },
+                "height": { "type": "INTEGER", "description": "Binde olarak yükseklik" },
+                "note": text("Yanına yazılacak kısa not"),
+            }),
+            &["x", "y", "width", "height", "note"]
+        ),
+        tool(
+            "wait",
+            "Yüklenen bir şeyi bekler.",
+            json!({
+                "seconds": { "type": "NUMBER" },
+            }),
+            &["seconds"]
+        ),
+        tool(
+            "finish",
+            "İstek tamamlanınca ya da cevap hazır olunca bir kez çağrılır.",
+            json!({
+                "answer": text("Kişiye gösterilecek kısa cevap"),
+            }),
+            &["answer"]
+        ),
+    ])
+}
+
+fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> Value {
+    json!({
+        "name": name,
+        "description": description,
+        "parameters": { "type": "OBJECT", "properties": properties, "required": required },
+    })
+}

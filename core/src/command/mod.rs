@@ -2,11 +2,15 @@
 
 mod act;
 mod approval;
+mod caution;
+mod consent;
 mod converse;
+mod doer;
 mod eyes;
 mod habits;
 mod learn;
 mod listen;
+mod live;
 mod lookup;
 mod matching;
 mod parse;
@@ -17,6 +21,7 @@ mod risk;
 mod run;
 mod sites;
 mod task;
+mod watch;
 
 pub use habits::Habits;
 pub use listen::Purpose;

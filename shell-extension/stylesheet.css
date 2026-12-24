@@ -89,6 +89,12 @@
     background-color: #6f5ff5;
 }
 
+.dickdive-halo {
+    border: 3px solid #7a68ff;
+    border-radius: 22px;
+    background-color: rgba(122, 104, 255, 0.22);
+}
+
 .dickdive-frame {
     border: 3px solid #7a68ff;
     border-radius: 14px;

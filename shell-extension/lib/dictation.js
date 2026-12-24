@@ -1,6 +1,7 @@
-import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
+
+import {pressKeys} from './keyboard.js';
 
 const PASTE_DELAY_MS = 60;
 const RESTORE_DELAY_MS = 600;
@@ -23,14 +24,7 @@ export function insertText(text) {
 
 function pressPaste() {
     const isTerminal = TERMINALS.test(global.display.focus_window?.get_wm_class() ?? '');
-    const keys = [Clutter.KEY_Control_L, ...isTerminal ? [Clutter.KEY_Shift_L] : [], Clutter.KEY_v];
-    const seat = Clutter.get_default_backend().get_default_seat();
-    const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
-    const press = (key, state) => keyboard.notify_keyval(GLib.get_monotonic_time(), key, state);
-    for (const key of keys)
-        press(key, Clutter.KeyState.PRESSED);
-    for (const key of keys.reverse())
-        press(key, Clutter.KeyState.RELEASED);
+    pressKeys(isTerminal ? ['ctrl', 'shift', 'v'] : ['ctrl', 'v']);
 }
 
 function later(delay, action) {

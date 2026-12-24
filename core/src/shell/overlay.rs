@@ -6,14 +6,15 @@ use anyhow::Result;
 use tokio::sync::{mpsc, watch};
 
 use super::bubble::Bubble;
-use super::geometry::{center, to_screen};
+use super::geometry::{to_page, to_screen};
+use super::hand::Hand;
 use super::input::{self, Input};
 use super::proxy::OverlayProxy;
-use crate::browser::{Layout, Rect};
+use crate::browser::{Layout, Place, Rect};
 
 /// Owned while the assistant runs, so the shell knows whether it is open.
 const BUS_NAME: &str = "io.github.tibetmdk.Dickdive";
-const BROWSER_CLASS: &str = "brave-browser";
+pub const BROWSER_CLASS: &str = "brave-browser";
 
 #[derive(Clone)]
 pub struct Overlay {
@@ -73,12 +74,9 @@ impl Overlay {
         in_background(async move { proxy.insert_text(&text).await });
     }
 
-    pub fn point_at(&self, layout: Layout, rect: Rect) {
-        let overlay = self.clone();
-        in_background(async move {
-            let (x, y) = center(overlay.locate(layout, rect).await?);
-            overlay.proxy.move_cursor(x, y).await
-        });
+    /// The real mouse and keyboard.
+    pub fn hand(&self) -> Hand {
+        Hand::new(self.proxy.clone())
     }
 
     pub fn highlight(&self, layout: Layout, rect: Rect, note: &str) {
@@ -89,6 +87,20 @@ impl Overlay {
                 .proxy
                 .highlight(area.x, area.y, area.width, area.height, &note)
                 .await
+        });
+    }
+
+    /// Draws a frame around a part of the screen.
+    pub fn draw(&self, area: Rect, note: &str) {
+        let (proxy, note) = (self.proxy.clone(), note.to_owned());
+        in_background(async move {
+            let Rect {
+                x,
+                y,
+                width,
+                height,
+            } = area;
+            proxy.highlight(x, y, width, height, &note).await
         });
     }
 
@@ -106,6 +118,18 @@ impl Overlay {
     /// Passes on what the person does in the shell.
     pub async fn forward_inputs(&self, inputs: mpsc::Sender<Input>) -> Result<()> {
         input::forward(&self.proxy, inputs).await
+    }
+
+    /// Which part of the page in Brave is at a place on the screen.
+    pub async fn page_at(&self, layout: Layout, at: (f64, f64)) -> Option<Place> {
+        let (x, y, width, height) = self.proxy.find_window(BROWSER_CLASS).await.ok()?;
+        let window = Rect {
+            x,
+            y,
+            width,
+            height,
+        };
+        to_page(layout, window, at)
     }
 
     async fn locate(&self, layout: Layout, rect: Rect) -> zbus::Result<Rect> {

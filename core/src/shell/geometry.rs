@@ -1,6 +1,6 @@
 //! Turns page coordinates into screen coordinates.
 
-use crate::browser::{Layout, Rect};
+use crate::browser::{Layout, Place, Rect};
 
 /// Maps a rectangle on the page to the screen, given the browser window.
 ///
@@ -18,8 +18,15 @@ pub fn to_screen(layout: Layout, window: Rect, rect: Rect) -> Rect {
     }
 }
 
-pub fn center(rect: Rect) -> (f64, f64) {
-    (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0)
+/// The other way round: which part of the page is at a place on the screen, as
+/// fractions of the page. Nothing when the place is not on the page.
+pub fn to_page(layout: Layout, window: Rect, (x, y): (f64, f64)) -> Option<Place> {
+    let place = Place {
+        x: (x - window.x) / window.width,
+        y: (y - window.y - (window.height - layout.height)) / layout.height,
+    };
+    let inside = 0.0..=1.0;
+    (inside.contains(&place.x) && inside.contains(&place.y)).then_some(place)
 }
 
 #[cfg(test)]
@@ -52,6 +59,9 @@ mod tests {
             height: 30.0,
         };
         assert_eq!(to_screen(layout, window, button), expected);
-        assert_eq!(center(expected), (150.0, 185.0));
+
+        let middle = to_page(layout, window, (740.0, 490.0));
+        assert_eq!(middle, Some(Place { x: 0.5, y: 0.5 }));
+        assert_eq!(to_page(layout, window, (740.0, 60.0)), None);
     }
 }

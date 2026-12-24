@@ -11,7 +11,6 @@ impl Commander {
         match action {
             Action::Click { reference } => {
                 let (snapshot, element) = pick(snapshot, *reference)?;
-                self.point_at(snapshot, element).await?;
                 self.browser.click(&snapshot.page, *reference).await?;
                 Ok(format!("“{}” tıklandı", element.name))
             }
@@ -26,7 +25,6 @@ impl Commander {
                 submit,
             } => {
                 let (snapshot, element) = pick(snapshot, *reference)?;
-                self.point_at(snapshot, element).await?;
                 self.browser
                     .type_text(&snapshot.page, *reference, text, *submit)
                     .await?;
@@ -58,8 +56,6 @@ impl Commander {
             Action::Look => Ok("Sayfaya bakılıyor".to_owned()),
             Action::ClickAt { place, what } => {
                 let snapshot = snapshot.context("açık sayfa okunamıyor")?;
-                let found = self.browser.inspect(&snapshot.page, *place).await?;
-                self.overlay.point_at(snapshot.layout, found.rect);
                 self.browser.click_at(&snapshot.page, *place).await?;
                 Ok(format!("“{what}” tıklandı"))
             }
@@ -74,13 +70,6 @@ impl Commander {
     ) -> Result<()> {
         let rect = self.on_screen(snapshot, element).await?;
         self.overlay.highlight(snapshot.layout, rect, note);
-        Ok(())
-    }
-
-    /// Sends the cursor to an element. Nothing waits for it to get there.
-    pub(super) async fn point_at(&self, snapshot: &Snapshot, element: &Element) -> Result<()> {
-        let rect = self.on_screen(snapshot, element).await?;
-        self.overlay.point_at(snapshot.layout, rect);
         Ok(())
     }
 

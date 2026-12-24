@@ -1,7 +1,7 @@
 {
   "uuid": "dickdive@tibetmdk.github.io",
   "name": "dickdive",
-  "description": "Shows the dickdive assistant: its bubble, cursor and drawings.",
+  "description": "Shows the dickdive assistant and works the mouse and keyboard for it.",
   "shell-version": ["50"],
   "settings-schema": "org.gnome.shell.extensions.dickdive",
   "url": "https://github.com/tibetmdk/dickdive"

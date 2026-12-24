@@ -65,6 +65,8 @@ async fn handle_inputs(mut inputs: mpsc::Receiver<Input>, commander: Commander) 
             Input::Dictate => {
                 tokio::spawn(async move { commander.listen(Purpose::Dictation).await });
             }
+            // Not a new request, but the answer the current one waits for.
+            Input::Submitted(answer) if commander.settle_question(&answer) => {}
             Input::Submitted(request) => {
                 // A new request replaces the one being worked on.
                 commander.stop();

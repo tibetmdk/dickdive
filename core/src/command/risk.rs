@@ -96,7 +96,7 @@ fn is_risky_name(name: &str) -> bool {
 
 /// An address can carry away what the model has read. Those with room for that
 /// are only opened unasked on sites known to use them for searching.
-fn is_risky_address(address: &str) -> bool {
+pub fn is_risky_address(address: &str) -> bool {
     let Some(rest) = address
         .strip_prefix("https://")
         .or_else(|| address.strip_prefix("http://"))

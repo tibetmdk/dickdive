@@ -1,10 +1,11 @@
 //! Takes requests and dictation by voice.
 
 use anyhow::{Result, bail};
-use serde_json::json;
 
 use super::reply::Reply;
 use super::run::Commander;
+use super::watch::tell;
+use crate::settings;
 use crate::shell::Bubble;
 use crate::voice::{Heard, Listening};
 
@@ -23,6 +24,15 @@ impl Commander {
         let speaking = self.speaking.lock().unwrap().take();
         if speaking.is_some_and(|finish| finish.now()) {
             return;
+        }
+        if purpose == Purpose::Request && settings::uses_live() {
+            if self.live.is_conversing() {
+                return self.stop();
+            }
+            match self.converse_aloud().await {
+                Ok(()) => return,
+                Err(error) => tracing::warn!("cannot converse: {error:#}"),
+            }
         }
         self.prepare();
         match self.hear("").await {
@@ -56,9 +66,9 @@ impl Commander {
         let mut listening = self.voice.listen().await?;
         *self.speaking.lock().unwrap() = Some(listening.finisher()?);
         let _busy = self.overlay.busy();
-        self.tell_browser("media.hush");
+        tell(&self.browser, "media.hush");
         let heard = self.follow_speech(&mut listening, question).await;
-        self.tell_browser("media.unhush");
+        tell(&self.browser, "media.unhush");
         self.speaking.lock().unwrap().take();
         heard
     }
@@ -88,11 +98,5 @@ impl Commander {
                 Heard::Failed(reason) => bail!(reason),
             }
         }
-    }
-
-    /// Listening works just as well without a browser, so nothing waits for it.
-    fn tell_browser(&self, method: &'static str) {
-        let browser = self.browser.clone();
-        tokio::spawn(async move { browser.perform(method, json!({})).await });
     }
 }

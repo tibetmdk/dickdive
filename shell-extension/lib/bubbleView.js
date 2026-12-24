@@ -87,6 +87,8 @@ export class BubbleView {
         this._microphone.visible = isEntry;
         this._text.visible = !isEntry;
         this._replies.visible = kind === 'question';
+        // While the assistant works, it can click through to what is behind.
+        this.actor.reactive = !['working', 'listening'].includes(kind);
         if (isEntry)
             this.request = text;
         else

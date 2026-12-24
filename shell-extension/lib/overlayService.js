@@ -1,10 +1,13 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import {frontWindow, openApp, workScreen} from './apps.js';
 import {insertText} from './dictation.js';
+import {pressKeys} from './keyboard.js';
 import {findWindow} from './windows.js';
 
 const ASSISTANT = 'io.github.tibetmdk.Dickdive';
+const FAILED = 'io.github.tibetmdk.Dickdive.Failed';
 const OBJECT_PATH = '/io/github/tibetmdk/Dickdive/Overlay';
 
 const INTERFACE = `
@@ -22,9 +25,41 @@ const INTERFACE = `
     <method name="SetBusy">
       <arg type="b" direction="in" name="busy"/>
     </method>
-    <method name="MoveCursor">
+    <method name="Click">
       <arg type="d" direction="in" name="x"/>
       <arg type="d" direction="in" name="y"/>
+      <arg type="u" direction="in" name="button"/>
+      <arg type="u" direction="in" name="times"/>
+    </method>
+    <method name="Drag">
+      <arg type="d" direction="in" name="from_x"/>
+      <arg type="d" direction="in" name="from_y"/>
+      <arg type="d" direction="in" name="to_x"/>
+      <arg type="d" direction="in" name="to_y"/>
+    </method>
+    <method name="Scroll">
+      <arg type="d" direction="in" name="x"/>
+      <arg type="d" direction="in" name="y"/>
+      <arg type="b" direction="in" name="down"/>
+      <arg type="u" direction="in" name="steps"/>
+    </method>
+    <method name="PressKeys">
+      <arg type="as" direction="in" name="names"/>
+    </method>
+    <method name="OpenApp">
+      <arg type="s" direction="in" name="name"/>
+      <arg type="s" direction="out" name="opened"/>
+    </method>
+    <method name="FrontWindow">
+      <arg type="s" direction="out" name="wm_class"/>
+      <arg type="b" direction="out" name="wants_password"/>
+    </method>
+    <method name="WorkScreen">
+      <arg type="s" direction="out" name="connector"/>
+      <arg type="d" direction="out" name="x"/>
+      <arg type="d" direction="out" name="y"/>
+      <arg type="d" direction="out" name="width"/>
+      <arg type="d" direction="out" name="height"/>
     </method>
     <method name="Highlight">
       <arg type="d" direction="in" name="x"/>
@@ -54,22 +89,27 @@ const INTERFACE = `
 
 /** The D-Bus door through which the assistant draws on the screen. */
 export class OverlayService {
-    constructor({bubble, cursor, highlight, stopKey}) {
+    constructor({bubble, hand, highlight, stopKey}) {
         this._bubble = bubble;
-        this._cursor = cursor;
+        this._hand = hand;
         this._highlight = highlight;
         this._stopKey = stopKey;
         this._object = Gio.DBusExportedObject.wrapJSObject(INTERFACE, this);
         this._object.export(Gio.DBus.session, OBJECT_PATH);
 
-        this.assistantRunning = false;
+        this._assistant = null;
         this._watch = Gio.bus_watch_name(
             Gio.BusType.SESSION, ASSISTANT, Gio.BusNameWatcherFlags.NONE,
-            () => (this.assistantRunning = true),
+            (_bus, _name, owner) => (this._assistant = owner),
             () => {
-                this.assistantRunning = false;
+                this._assistant = null;
                 this._stopKey.setActive(false);
+                this._hand.rest();
             });
+    }
+
+    get assistantRunning() {
+        return this._assistant !== null;
     }
 
     ShowBubble(kind, text, level) {
@@ -80,16 +120,48 @@ export class OverlayService {
         this._bubble.dismiss();
     }
 
-    InsertText(text) {
-        insertText(text);
+    InsertTextAsync([text], invocation) {
+        this._serve(invocation, () => insertText(text));
     }
 
+    /** The end of the work also ends whatever the hand is still doing. */
     SetBusy(busy) {
         this._stopKey.setActive(busy);
+        if (!busy)
+            this._hand.rest();
     }
 
-    MoveCursor(x, y) {
-        this._cursor.moveTo(x, y);
+    ClickAsync([x, y, button, times], invocation) {
+        this._serve(invocation, () => this._hand.click(x, y, button, times));
+    }
+
+    DragAsync(places, invocation) {
+        this._serve(invocation, () => this._hand.drag(...places));
+    }
+
+    ScrollAsync([x, y, down, steps], invocation) {
+        this._serve(invocation, () => this._hand.scroll(x, y, down, steps));
+    }
+
+    PressKeysAsync([names], invocation) {
+        this._serve(invocation, () => {
+            this._stopKey.stepAside();
+            pressKeys(names);
+        });
+    }
+
+    OpenAppAsync([name], invocation) {
+        this._serve(invocation, () => openApp(name), 's');
+    }
+
+    FrontWindow() {
+        const {wmClass, wantsPassword} = frontWindow();
+        return [wmClass, wantsPassword];
+    }
+
+    WorkScreen() {
+        const {connector, x, y, width, height} = workScreen();
+        return [connector, x, y, width, height];
     }
 
     Highlight(x, y, width, height, note) {
@@ -109,6 +181,21 @@ export class OverlayService {
     emit(signal, ...texts) {
         const values = texts.length ? new GLib.Variant(`(${'s'.repeat(texts.length)})`, texts) : null;
         this._object.emit_signal(signal, values);
+    }
+
+    /**
+     * Does something only the assistant may ask for. Other programs can reach
+     * this door as well, but must not get to use the mouse and the keyboard.
+     */
+    async _serve(invocation, work, signature = '') {
+        try {
+            if (invocation.get_sender() !== this._assistant)
+                throw new Error('yalnızca dickdive isteyebilir');
+            const result = await work();
+            invocation.return_value(signature ? new GLib.Variant(`(${signature})`, [result]) : null);
+        } catch (error) {
+            invocation.return_dbus_error(FAILED, error.message);
+        }
     }
 
     destroy() {

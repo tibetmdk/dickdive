@@ -4,25 +4,27 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Bubble} from './lib/bubble.js';
-import {Cursor} from './lib/cursor.js';
+import {Hand} from './lib/hand.js';
 import {Highlight} from './lib/highlight.js';
+import {forgetKeyboard, prepareKeyboard} from './lib/keyboard.js';
 import {OverlayService} from './lib/overlayService.js';
 import {StopKey} from './lib/stopKey.js';
 
 export default class DickdiveExtension extends Extension {
     enable() {
-        this._cursor = new Cursor();
+        prepareKeyboard();
+        this._hand = new Hand();
         this._highlight = new Highlight();
         this._stopKey = new StopKey(() => this._service.emit('Stopped'));
         this._bubble = new Bubble({
             onOpen: () => this._service.emit('Opened'),
             onSubmit: request => this._service.emit('Submitted', request),
             onListen: () => this._service.emit('Spoken', 'request'),
-            onDismiss: () => this._clearScreen(),
+            onDismiss: () => this._highlight.hide(),
         });
         this._service = new OverlayService({
             bubble: this._bubble,
-            cursor: this._cursor,
+            hand: this._hand,
             highlight: this._highlight,
             stopKey: this._stopKey,
         });
@@ -44,9 +46,10 @@ export default class DickdiveExtension extends Extension {
     disable() {
         for (const name of Object.keys(this._shortcuts))
             Main.wm.removeKeybinding(name);
-        for (const part of [this._service, this._stopKey, this._bubble, this._highlight, this._cursor])
+        for (const part of [this._service, this._stopKey, this._bubble, this._highlight, this._hand])
             part.destroy();
-        this._service = this._stopKey = this._bubble = this._highlight = this._cursor = null;
+        forgetKeyboard();
+        this._service = this._stopKey = this._bubble = this._highlight = this._hand = null;
     }
 
     _whenRunning(action) {
@@ -54,10 +57,5 @@ export default class DickdiveExtension extends Extension {
             action();
         else
             this._bubble.show('answer', 'dickdive kapalı. Uygulamalar menüsünden açabilirsin.');
-    }
-
-    _clearScreen() {
-        this._highlight.hide();
-        this._cursor.hide();
     }
 }

@@ -95,6 +95,17 @@ pub fn model_url() -> Option<String> {
     std::env::var("DICKDIVE_MODEL_URL").ok()
 }
 
+/// The same for the model that watches the screen.
+pub fn live_url() -> Option<String> {
+    std::env::var("DICKDIVE_LIVE_URL").ok()
+}
+
+/// Whether the screen is watched. Tests of the older way have a stand-in for
+/// that alone.
+pub fn uses_live() -> bool {
+    live_url().is_some() || model_url().is_none()
+}
+
 fn config_dir() -> Result<PathBuf> {
     folder("XDG_CONFIG_HOME", ".config")
 }

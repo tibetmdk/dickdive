@@ -1,0 +1,83 @@
+//! Works the real mouse and keyboard of the desktop.
+
+use anyhow::{Result, anyhow};
+
+use super::proxy::OverlayProxy;
+use crate::browser::Rect;
+
+#[derive(Clone)]
+pub struct Hand(OverlayProxy<'static>);
+
+/// What the keyboard is talking to.
+#[derive(Debug, Clone, Default)]
+pub struct FrontWindow {
+    pub class: String,
+    pub wants_password: bool,
+}
+
+/// One of the screens on the desk.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkScreen {
+    /// What the system calls it, such as "DP-1".
+    pub name: String,
+    pub area: Rect,
+}
+
+impl Hand {
+    pub(super) fn new(proxy: OverlayProxy<'static>) -> Self {
+        Self(proxy)
+    }
+
+    /// Buttons are numbered as usual: 1 left, 2 middle, 3 right.
+    pub async fn click(&self, (x, y): (f64, f64), button: u32, times: u32) -> Result<()> {
+        self.0.click(x, y, button, times).await.map_err(plain)
+    }
+
+    pub async fn drag(&self, from: (f64, f64), to: (f64, f64)) -> Result<()> {
+        self.0.drag(from.0, from.1, to.0, to.1).await.map_err(plain)
+    }
+
+    pub async fn scroll(&self, (x, y): (f64, f64), down: bool, steps: u32) -> Result<()> {
+        self.0.scroll(x, y, down, steps).await.map_err(plain)
+    }
+
+    pub async fn press(&self, keys: &[String]) -> Result<()> {
+        let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+        self.0.press_keys(&keys).await.map_err(plain)
+    }
+
+    pub async fn write(&self, text: &str) -> Result<()> {
+        self.0.insert_text(text).await.map_err(plain)
+    }
+
+    pub async fn open_app(&self, name: &str) -> Result<String> {
+        self.0.open_app(name).await.map_err(plain)
+    }
+
+    pub async fn front_window(&self) -> Result<FrontWindow> {
+        let (class, wants_password) = self.0.front_window().await.map_err(plain)?;
+        Ok(FrontWindow {
+            class: class.to_lowercase(),
+            wants_password,
+        })
+    }
+
+    pub async fn work_screen(&self) -> Result<WorkScreen> {
+        let (name, x, y, width, height) = self.0.work_screen().await.map_err(plain)?;
+        let area = Rect {
+            x,
+            y,
+            width,
+            height,
+        };
+        Ok(WorkScreen { name, area })
+    }
+}
+
+/// Leaves only what the shell said, without the D-Bus wording around it.
+fn plain(error: zbus::Error) -> anyhow::Error {
+    match error {
+        zbus::Error::MethodError(_, Some(reason), _) => anyhow!(reason),
+        error => anyhow!("GNOME eklentisi cevap vermedi, oturumu kapatıp aç: {error}"),
+    }
+}

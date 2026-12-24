@@ -14,7 +14,21 @@ pub trait Overlay {
 
     /// While busy, Escape stops the assistant wherever the person presses it.
     fn set_busy(&self, busy: bool) -> zbus::Result<()>;
-    fn move_cursor(&self, x: f64, y: f64) -> zbus::Result<()>;
+
+    /// These use the real mouse and keyboard and end when it is done.
+    fn click(&self, x: f64, y: f64, button: u32, times: u32) -> zbus::Result<()>;
+    fn drag(&self, from_x: f64, from_y: f64, to_x: f64, to_y: f64) -> zbus::Result<()>;
+    fn scroll(&self, x: f64, y: f64, down: bool, steps: u32) -> zbus::Result<()>;
+    fn press_keys(&self, names: &[&str]) -> zbus::Result<()>;
+
+    /// Opens an application or brings it to the front. Returns its full name.
+    fn open_app(&self, name: &str) -> zbus::Result<String>;
+
+    /// Window class, and whether a password is asked for.
+    fn front_window(&self) -> zbus::Result<(String, bool)>;
+
+    /// Name, place and size of the screen the person works on.
+    fn work_screen(&self) -> zbus::Result<(String, f64, f64, f64, f64)>;
     fn highlight(&self, x: f64, y: f64, width: f64, height: f64, note: &str) -> zbus::Result<()>;
 
     fn clear_highlight(&self) -> zbus::Result<()>;

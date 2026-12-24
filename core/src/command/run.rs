@@ -9,6 +9,7 @@ use tokio::sync::Notify;
 use super::approval::Pending;
 use super::habits::Habits;
 use super::learn::Followed;
+use super::live::Live;
 use super::matching;
 use super::parse::{Command, parse};
 use super::reflex;
@@ -16,6 +17,7 @@ use super::reply::Reply;
 use super::task::Memory;
 use crate::browser::{BrowserLink, Element, Snapshot};
 use crate::model::Model;
+use crate::settings;
 use crate::shell::{Bubble, Overlay};
 use crate::voice::{Finish, Voice};
 
@@ -32,6 +34,7 @@ pub struct Commander {
     pub(super) habits: Arc<Mutex<Habits>>,
     /// The habit followed last, until something else happens.
     pub(super) followed: Arc<Mutex<Option<Followed>>>,
+    pub(super) live: Live,
     pub(super) voice: Voice,
     /// Ends the sentence being spoken.
     pub(super) speaking: Arc<Mutex<Option<Finish>>>,
@@ -54,6 +57,7 @@ impl Commander {
             memory: Arc::default(),
             habits: Arc::new(Mutex::new(habits)),
             followed: Arc::default(),
+            live: Live::default(),
             voice: Voice::default(),
             speaking: Arc::default(),
             stop: Arc::default(),
@@ -66,11 +70,23 @@ impl Commander {
         self.quit.notified().await;
     }
 
+    /// Takes a yes or no when that is what is waited for.
+    pub fn settle_question(&self, text: &str) -> bool {
+        self.live.consent.settle(text)
+    }
+
     /// Runs a command and returns the answer, which is also shown in the bubble.
     pub async fn execute(&self, text: &str) -> Reply {
+        if self.settle_question(text) {
+            return "Tamam.".to_owned().into();
+        }
         let started = Instant::now();
         let result = match parse(text) {
             _ if text.trim().is_empty() => Ok(GREETING.to_owned().into()),
+            // Done with the real mouse where possible, like everything else.
+            Some(Command::Click(_) | Command::Show(_)) if settings::uses_live() => {
+                self.respond(text).await
+            }
             Some(command) => self.run(command).await,
             None => self.respond(text).await,
         };
@@ -86,6 +102,13 @@ impl Commander {
             match self.react(&reflex).await {
                 Ok(done) => return Ok(done.into()),
                 Err(error) => tracing::info!("left to the model: {error:#}"),
+            }
+        }
+        if settings::uses_live() {
+            self.overlay.show(Bubble::Working(request.to_owned()));
+            match self.watch_for(request).await {
+                Ok(reply) => return Ok(reply),
+                Err(error) => tracing::warn!("cannot watch the screen: {error:#}"),
             }
         }
         if let Some(done) = self.follow_habit(request).await {
@@ -119,7 +142,6 @@ impl Commander {
     async fn click(&self, name: &str) -> Result<String> {
         let started = Instant::now();
         let (snapshot, element) = self.find(name).await?;
-        self.point_at(&snapshot, &element).await?;
         self.browser
             .click(&snapshot.page, element.reference)
             .await?;
@@ -159,6 +181,7 @@ impl Commander {
 
     /// Gets ready for a request that is probably about to come.
     pub fn prepare(&self) {
+        self.live.prepare();
         if let Ok(model) = self.model.clone() {
             tokio::spawn(async move { model.warm_up().await });
         }
