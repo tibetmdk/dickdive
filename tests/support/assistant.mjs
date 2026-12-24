@@ -1,10 +1,10 @@
 // Starts the core and a throwaway Brave showing the fixture page.
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { startBrave } from "./brave.mjs";
@@ -30,8 +30,13 @@ export async function startAssistant({ braveArgs, model, fixtureFile = "fixture.
   const braveConfig = join(config, "BraveSoftware/Brave-Browser");
   execFileSync(join(root, "scripts/browser-host-manifest.sh"), [binary, braveConfig]);
 
-  const fixture = readFileSync(join(import.meta.dirname, fixtureFile));
-  const server = createServer((_request, response) => response.end(fixture)).listen(0, "127.0.0.1");
+  const server = createServer((request, response) => {
+    const name = basename(new URL(request.url, "http://localhost").pathname) || fixtureFile;
+    const file = join(import.meta.dirname, name);
+    if (!name.endsWith(".html") || !existsSync(file)) return response.writeHead(404).end();
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(readFileSync(file));
+  }).listen(0, "127.0.0.1");
   const core = spawn(binary, ["run"], { env, stdio: ["ignore", "ignore", process.env.DEBUG ? "inherit" : "ignore"] });
   const coreExited = once(core, "exit");
   const brave = await startBrave({ profile: join(work, "profile"), env, args: braveArgs });
@@ -49,10 +54,11 @@ export async function startAssistant({ braveArgs, model, fixtureFile = "fixture.
   try {
     await brave.send("Extensions.loadUnpacked", { path: join(root, "browser-extension") });
     const page = await brave.attach("page");
-    await page.navigate(`http://127.0.0.1:${server.address().port}/`);
+    const address = `http://127.0.0.1:${server.address().port}/`;
+    await page.navigate(address);
     const connected = async () => /^(link|button) /m.test(await ask("listele"));
     await until(connected, "the extension to connect");
-    return { ask, page, coreExited, titles: brave.titles, worker: () => brave.attach("service_worker"), close };
+    return { ask, page, address, coreExited, titles: brave.titles, worker: () => brave.attach("service_worker"), close };
   } catch (error) {
     await close();
     throw error;

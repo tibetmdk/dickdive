@@ -4,7 +4,8 @@
   <title>Deneme sayfası</title>
   <style>
     body { margin: 0; font: 16px sans-serif; }
-    main { display: grid; gap: 16px; padding: 40px; justify-items: start; }
+    main { display: grid; gap: 6px; padding: 30px; justify-items: start; }
+    #pause { width: 40px; height: 20px; }
     #cover { position: relative; }
     #cover span { position: absolute; inset: 0; background: #ddd; }
     #far { margin-top: 3000px; }
@@ -12,6 +13,8 @@
   <main>
     <button id="login">Giriş yap</button>
     <button aria-haspopup="menu">Diller</button>
+    <button id="pause" style="opacity: 0" aria-label="Duraklat"></button>
+    <button><svg width="16" height="16"><use href="#trash-delete" /></svg></button>
     <button id="off" disabled>Kapalı düğme</button>
     <button id="hidden" style="visibility: hidden">Gizli düğme</button>
     <div id="cover"><button>Örtülü düğme</button><span role="dialog">Duyuru</span></div>
@@ -30,6 +33,10 @@
     document.querySelector("#chat").addEventListener("submit", (event) => {
       event.preventDefault();
       document.title = `Gönderildi: ${event.target.message.value}`;
+    });
+    document.querySelector("#pause").addEventListener("click", (event) => {
+      event.stopPropagation();
+      document.title = "Durdu";
     });
     const root = document.querySelector("#shadow").attachShadow({ mode: "open" });
     root.innerHTML = "<button>Gölge düğme</button>";

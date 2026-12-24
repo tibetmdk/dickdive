@@ -1,46 +1,84 @@
 // Whole tasks on real sites with the real model. Like accuracy.mjs this needs
 // the network and a key, and sites change, so check.sh does not run it. Set
 // FIRST_VISIT=1 to also meet YouTube's cookie dialog:
-//   dbus-run-session --config-file=tests/support/dbus.conf -- node tests/live.mjs
+//   dbus-run-session --config-file=tests/support/dbus.conf -- node tests/live.mjs [video] [sight] [reading]
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { startAssistant } from "./support/assistant.mjs";
 
-// Each request goes on where the one before it left off.
-const requests = [
-  ["youtube'u aç, lofi ara, ilk videoyu başlat", /youtube\.com\/watch/],
-  ["vikipedide istanbul maddesini aç", /tr\.wikipedia\.org\/wiki\/%C4%B0stanbul/],
-  ["bunun ingilizcesine geç", /en\.wikipedia\.org\/wiki\/Istanbul/],
-  ["geri dön", /tr\.wikipedia\.org\/wiki\/%C4%B0stanbul/],
-  ["nüfusu kaç kişi", null, /15[.,]\d{3}[.,]\d{3}|15[.,]\d+ milyon/],
-  ["peki ankara'nınki kaç", null, /5[.,]\d{3}[.,]\d{3}|5[.,]\d+ milyon|[56] milyon/],
-  ["burada ankara'yı ara ve maddesini aç", /tr\.wikipedia\.org\/wiki\/Ankara/],
-];
+const video = (state) => `(() => { const video = document.querySelector("video"); return ${state}; })()`;
 
-const assistant = await startAssistant({ braveArgs: ["--headless=new", "--disable-gpu", "--window-size=1280,800"] });
-const currentAddress = () =>
-  assistant.worker.evaluate(
-    "chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([tab]) => tab.url)",
-  );
-assistant.worker = await assistant.worker();
-if (!process.env.FIRST_VISIT) await assistant.page.setCookie({ domain: ".youtube.com", name: "SOCS", value: "CAI" });
+// Each request goes on where the one before it left off. `address` and `answer`
+// are patterns to match, `state` is an expression that has to hold on the page.
+const journeys = {
+  video: [
+    { ask: "youtube'u aç, lofi ara, ilk videoyu başlat", address: /youtube\.com\/watch/ },
+    { ask: "şarkıyı durdur", state: video("video.paused") },
+    { ask: "devam ettir", state: video("!video.paused") },
+    { ask: "sesini kapat", state: video("video.muted || video.volume === 0") },
+  ],
+  sight: [
+    { open: "gallery.html", ask: "kırmızı daireye tıkla", state: "document.title === 'Tıklandı: kırmızı daire'" },
+    { ask: "resimde ne yazıyor", answer: /[İi]nd[İi]r[İi]m 1 ocak/i },
+    { ask: "kaç tane yeşil şekil var", answer: /\b2\b|iki/i },
+    { ask: "kare ve yeşil olanı seç", state: "document.title === 'Tıklandı: yeşil kare'" },
+  ],
+  reading: [
+    { ask: "vikipedide istanbul maddesini aç", address: /tr\.wikipedia\.org\/wiki\/%C4%B0stanbul/ },
+    { ask: "bunun ingilizcesine geç", address: /en\.wikipedia\.org\/wiki\/Istanbul/ },
+    { ask: "geri dön", address: /tr\.wikipedia\.org\/wiki\/%C4%B0stanbul/ },
+    { ask: "nüfusu kaç kişi", answer: /15[.,]\d{3}[.,]\d{3}|15[.,]\d+ milyon/ },
+    { ask: "peki ankara'nınki kaç", answer: /5[.,]\d{3}[.,]\d{3}|5[.,]\d+ milyon|[56] milyon/ },
+    { ask: "burada ankara'yı ara ve maddesini aç", address: /tr\.wikipedia\.org\/wiki\/Ankara/ },
+  ],
+};
+const chosen = process.argv.slice(2);
+const steps = (chosen.length ? chosen : Object.keys(journeys)).flatMap((name) => journeys[name]);
+
+const assistant = await startAssistant({
+  braveArgs: [
+    "--headless=new", "--disable-gpu", "--window-size=1280,800",
+    "--autoplay-policy=no-user-gesture-required",
+  ],
+});
+const worker = await assistant.worker();
+if (!process.env.FIRST_VISIT) {
+  await assistant.page.setCookie({ domain: ".youtube.com", name: "SOCS", value: "CAI" });
+}
+
+const ACTIVE_TAB = "chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([tab]) => tab)";
+const currentAddress = async () => (await worker.evaluate(ACTIVE_TAB)).url;
+const evaluate = (code) =>
+  worker.evaluate(`${ACTIVE_TAB}.then((tab) => chrome.scripting.executeScript({
+    target: { tabId: tab.id }, func: () => ${code},
+  })).then(([{ result }]) => result)`);
+
+async function holds({ address, answer, state }, said) {
+  if (answer) return answer.test(said);
+  for (let attempt = 0; attempt < 15; attempt++) {
+    const reached = address ? address.test(await currentAddress()) : await evaluate(state).catch(() => false);
+    if (reached) return true;
+    await sleep(200);
+  }
+  return false;
+}
+
 let right = 0;
 try {
-  for (const [request, address, words] of requests) {
-    const started = performance.now();
-    const answer = await assistant.ask(request);
-    const seconds = ((performance.now() - started) / 1000).toFixed(1);
-    let url = await currentAddress();
-    for (let wait = 0; address && !address.test(url) && wait < 20; wait++) {
-      await sleep(200);
-      url = await currentAddress();
+  for (const step of steps) {
+    if (step.open) {
+      await worker.evaluate(`${ACTIVE_TAB}.then((tab) => chrome.tabs.update(tab.id, { url: "${assistant.address}${step.open}" }))`);
+      await sleep(800);
     }
-    const ok = (!address || address.test(url)) && (!words || words.test(answer));
+    const started = performance.now();
+    const said = await assistant.ask(step.ask);
+    const seconds = ((performance.now() - started) / 1000).toFixed(1);
+    const ok = await holds(step, said);
     right += ok;
-    console.log(`${ok ? "ok  " : "MISS"} ${seconds} s  ${request}\n       ${answer.replaceAll("\n", "\n       ")}\n       ${url}`);
+    console.log(`${ok ? "ok  " : "MISS"} ${seconds} s  ${step.ask}\n       ${said.replaceAll("\n", "\n       ")}`);
   }
 } finally {
   await assistant.close();
 }
-console.log(`\n${right}/${requests.length} right`);
-process.exit(right === requests.length ? 0 : 1);
+console.log(`\n${right}/${steps.length} right`);
+process.exit(right === steps.length ? 0 : 1);

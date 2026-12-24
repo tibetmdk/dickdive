@@ -14,8 +14,10 @@ export async function startFakeModel(replies) {
     if (request.method === "GET") return response.end("{}");
 
     const { contents } = JSON.parse(Buffer.concat(await request.toArray()).toString());
-    const message = contents[0].parts[0].text;
-    seen.push({ model: request.url.match(/models\/([^:]+)/)[1], message });
+    const { parts } = contents[0];
+    const message = parts.find((part) => part.text).text;
+    const hasImage = parts.some((part) => part.inlineData?.data.length > 1000);
+    seen.push({ model: request.url.match(/models\/([^:]+)/)[1], message, hasImage });
 
     let reply = replies[message.split("İSTEK: ").at(-1)];
     if (reply.turns) reply = reply.turns.shift();
@@ -31,7 +33,7 @@ export async function startFakeModel(replies) {
   return { url: `http://127.0.0.1:${server.address().port}`, seen, close: () => server.close() };
 }
 
-const refOf = (message, name) => Number(message.match(new RegExp(`^(\\d+) \\S+ ${name}( \\(ekran dışı\\))?$`, "m"))?.[1] ?? 0);
+const refOf = (message, name) => Number(message.match(new RegExp(`^(\\d+) \\S+ ${name}( \\((ekran dışı|gizli)\\))?$`, "m"))?.[1] ?? 0);
 
 const call = (name, args) => ({ functionCall: { name, args } });
 const left = (done) => (done ? "" : "devamı var");
@@ -46,4 +48,8 @@ export const type = (element, text, { submit = false, done = true } = {}) =>
   onElement("type", element, { text, submit, remaining: left(done) });
 export const open = (url, done = true) => call("open", { url, remaining: left(done) });
 export const scroll = (down, done = true) => call("scroll", { down, remaining: left(done) });
+export const look = () => call("look", { remaining: left(false) });
+/** Places are fractions of the page, as opposed to what the model sends. */
+export const clickAt = (x, y, what) =>
+  call("click_at", { point: [Math.round(y * 1000), Math.round(x * 1000)], what, remaining: "" });
 export const back = () => call("back", { remaining: "" });

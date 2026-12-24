@@ -107,11 +107,12 @@ const tests = {
     assert.match(lastMessage(), /localhost:1 açıldı/);
     await ask("geri dön");
   },
-  "stops when told to": async ({ ask }) => {
+  "stops when told to": async ({ ask, page }) => {
     const running = ask("bitmeyen iş");
     await sleep(700);
     await ask("dur");
     assert.equal(await running, "Durdum.");
+    await page.evaluate("scrollTo(0, 0)");
   },
   "waits for a slow site and finishes the job": async ({ ask, titles }) => {
     const started = performance.now();

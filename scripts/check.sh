@@ -31,6 +31,10 @@ tasks() {
     isolated node tests/tasks.mjs
 }
 
+sight() {
+    isolated node tests/sight.mjs
+}
+
 shell() {
     isolated tests/support/shell-session.sh node tests/shell.mjs
 }
@@ -48,7 +52,7 @@ together() {
 }
 
 together lint core
-[ "$status" = 0 ] && together browser conversation tasks shell
+[ "$status" = 0 ] && together browser conversation tasks sight shell
 
 [ "$status" = 0 ] && echo "All checks passed" || echo "Checks failed"
 exit "$status"

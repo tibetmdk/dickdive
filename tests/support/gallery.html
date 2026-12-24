@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" />
+  <title>Galeri</title>
+  <body style="margin: 0">
+  <canvas width="900" height="500"></canvas>
+  <script>
+    // Drawn, not written: nothing here is in the element list or the text.
+    const canvas = document.querySelector("canvas");
+    const context = canvas.getContext("2d");
+    const shapes = [
+      { name: "kırmızı daire", color: "#d22", x: 150, y: 150, round: true },
+      { name: "mavi kare", color: "#24c", x: 450, y: 150 },
+      { name: "yeşil daire", color: "#2a4", x: 750, y: 150, round: true },
+      { name: "yeşil kare", color: "#2a4", x: 150, y: 350 },
+    ];
+    for (const { color, x, y, round } of shapes) {
+      context.fillStyle = color;
+      context.beginPath();
+      if (round) context.arc(x, y, 60, 0, 2 * Math.PI);
+      else context.rect(x - 60, y - 60, 120, 120);
+      context.fill();
+    }
+    context.fillStyle = "#000";
+    context.font = "48px sans-serif";
+    context.fillText("İNDİRİM 1 OCAK", 380, 370);
+    canvas.addEventListener("click", ({ clientX, clientY }) => {
+      const hit = shapes.find(({ x, y }) => Math.hypot(clientX - x, clientY - y) < 60);
+      document.title = `Tıklandı: ${hit?.name ?? "boşluk"}`;
+    });
+  </script>
+</html>
