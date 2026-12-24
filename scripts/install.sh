@@ -5,6 +5,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/paths.sh
 
+# Watching the screen and recording need these, which Ubuntu brings along.
+for program in gst-launch-1.0 pw-record; do
+    command -v "$program" >/dev/null || { echo "Eksik program: $program"; exit 1; }
+done
+gst-inspect-1.0 --exists pipewiresrc || { echo "Eksik paket: gstreamer1.0-pipewire"; exit 1; }
+
 # The part that uses the graphics card needs Nvidia's compiler.
 features=()
 command -v nvcc >/dev/null || features=(--no-default-features)

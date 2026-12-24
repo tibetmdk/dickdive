@@ -138,14 +138,6 @@ const tests = {
     await press("Escape");
     await until(async () => !(await bubbleVisible()), "the bubble to go");
   },
-  "the cursor glides to the element": async ({ ask }) => {
-    await ask("göster giriş yap");
-    await ask("tıkla giriş yap");
-    await until(() => evaluate(`
-      const f = ext._highlight._frame, c = ext._cursor._actor;
-      c.visible && c.x > f.x && c.x < f.x + f.width && c.y > f.y && c.y < f.y + f.height`), "the cursor to arrive", 15);
-    if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-cursor.png`);
-  },
   "the extension can be turned off and on again": async () => {
     await evaluate("ext.disable(); ext.enable(); ext.disable(); ext.enable();");
     await until(() => evaluate("ext._service.assistantRunning"), "the assistant to be noticed");

@@ -20,10 +20,26 @@ glib-compile-schemas "$XDG_DATA_HOME/gnome-shell/extensions/$uuid/schemas"
 gsettings set org.gnome.shell enabled-extensions "['$uuid']"
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
 
-gnome-shell --headless --unsafe-mode --no-x11 --virtual-monitor 1280x720 \
+# The screen is watched through PipeWire. This one does not see any hardware.
+mkdir -p "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d"
+cat >"$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d/no-hardware.conf" <<'CONF'
+wireplumber.profiles = {
+  main = {
+    hardware.audio = disabled
+    hardware.bluetooth = disabled
+    hardware.video-capture = disabled
+  }
+}
+CONF
+helpers=()
+pipewire >"$work/pipewire.log" 2>&1 & helpers+=($!)
+until [ -S "$XDG_RUNTIME_DIR/pipewire-0" ]; do sleep 0.05; done
+wireplumber >"$work/wireplumber.log" 2>&1 & helpers+=($!)
+
+gnome-shell --headless --unsafe-mode --no-x11 --virtual-monitor 1280x720 ${SECOND_MONITOR:+--virtual-monitor $SECOND_MONITOR} \
     --wayland-display dickdive-test >"$work/shell.log" 2>&1 &
 shell=$!
-trap 'kill "$shell" 2>/dev/null; wait "$shell" 2>/dev/null; rm -rf "$work"' EXIT
+trap 'kill "$shell" "${helpers[@]}" 2>/dev/null; wait "$shell" 2>/dev/null; rm -rf "$work"' EXIT
 
 ready() {
     gdbus introspect --session --dest org.gnome.Shell \

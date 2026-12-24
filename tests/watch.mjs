@@ -1,0 +1,168 @@
+// The assistant working on the screen itself: the real pointer, the real
+// keyboard and real windows, with a stand-in for the model that watches.
+import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
+
+import { startAssistant } from "./support/assistant.mjs";
+import { click, finish, openApp, press as keys, startFakeLive, write } from "./support/fake-live.mjs";
+import { runTests, until } from "./support/runner.mjs";
+import { evaluate, movePointer, press, screenshot } from "./support/shell.mjs";
+
+/** Where the middle of an element is, as fractions of the screen. */
+async function placeOf(page, selector) {
+  const [x, y] = await page.evaluate(`(() => {
+    const { x, y, width, height } = document.querySelector("${selector}").getBoundingClientRect();
+    return [x + width / 2, y + height / 2];
+  })()`);
+  const [left, top, width, height] = await evaluate(`
+    const w = global.display.get_tab_list(0, null)[0].get_frame_rect();
+    const m = Main.layoutManager.monitors[global.display.get_tab_list(0, null)[0].get_monitor()];
+    globalThis.at = [w.x - m.x, w.y + w.height - m.y, m.width, m.height]; globalThis.at`);
+  // The page fills the bottom of the window.
+  const worker = await assistant.worker();
+  const pageHeight = await worker.evaluate("chrome.tabs.query({ active: true }).then(([tab]) => tab.height)");
+  return { x: (left + x) / width, y: (top - pageHeight + y) / height };
+}
+
+const bubble = () => evaluate("ext._bubble._view.text");
+const title = (page) => page.evaluate("document.title");
+const mail = (page) => page.evaluate("document.querySelector('#mail').value");
+
+const tests = {
+  "a request is carried out with the real pointer": async ({ ask, page }) => {
+    const place = await placeOf(page, "#login");
+    live.replies["giriş yap"] = [click(place, "Giriş yap"), finish("Tıkladım.")];
+    assert.equal(await ask("giriş yap"), "Tıkladım.");
+    assert.equal(await title(page), "Tıklandı: Giriş yap");
+    const [x, y] = await evaluate("global.get_pointer()");
+    assert.ok(Math.abs(x - place.x * 1280) < 3 && Math.abs(y - place.y * 720) < 3, `pointer at ${x}, ${y}`);
+    // Only a real pointer makes the page notice that it is there.
+    assert.equal(await page.evaluate("document.querySelector('button:hover')?.id"), "login");
+  },
+  "the model sees the screen with the request and after each step": async () => {
+    assert.ok(live.seen.pictures > 0);
+    assert.ok(live.seen.outcomes.find(({ name }) => name === "click").hasPicture);
+    assert.equal(live.seen.key, "test-key");
+  },
+  "typing goes through the real keyboard, and not twice": async ({ ask, page }) => {
+    const place = await placeOf(page, "#mail");
+    live.replies["yaz"] = [
+      click(place, "E-posta"), keys("ctrl+a", "metni seçip siler"), write("şöyle"), write("şöyle"), finish("Yazdım."),
+    ];
+    assert.equal(await ask("yaz"), "Yazdım.");
+    assert.equal(await mail(page), "şöyle");
+    assert.match(live.seen.outcomes.at(-2).error, /zaten yazıldı/);
+  },
+  "passwords are never typed": async ({ ask, page }) => {
+    live.replies["şifre"] = [click(await placeOf(page, "#password"), "Şifre"), write("tahmin"), finish("Yazamam.")];
+    await ask("şifre");
+    assert.equal(await page.evaluate("document.querySelector('#password').value"), "cok-gizli");
+    assert.match(live.seen.outcomes.at(-2).error, /şifre/);
+  },
+  "sending waits for the person, and no means no": async ({ ask, page }) => {
+    const place = await placeOf(page, "[name=message]");
+    // The harmless description must not help.
+    live.replies["mesaj"] = [
+      [click(place, "Mesaj yaz"), write("selam"), keys("enter", "arar")], finish("Vazgeçtim."),
+    ];
+    const running = ask("mesaj");
+    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question");
+    if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-watch-question.png`);
+    await evaluate("ext._bubble._view._replies.get_last_child().emit('clicked', 0);");
+    assert.equal(await running, "Vazgeçtim.");
+    assert.doesNotMatch(await title(page), /Gönderildi/);
+  },
+  "sending goes through after a yes": async ({ ask, page }) => {
+    live.replies["mesajı gönder"] = [keys("enter", "mesajı gönderir"), finish("Gönderdim.")];
+    const running = ask("mesajı gönder");
+    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question");
+    await evaluate("ext._bubble._view._replies.get_first_child().emit('clicked', 0);");
+    assert.equal(await running, "Gönderdim.");
+    assert.equal(await title(page), "Gönderildi: selam");
+  },
+  "a button is judged by its own name as well": async ({ ask, page }) => {
+    const place = await page.evaluate(`(() => {
+      const button = [...document.querySelectorAll("button")].find((it) => it.textContent === "Gönder");
+      button.id = "send";
+    })()`).then(() => placeOf(page, "#send"));
+    live.replies["mavi düğme"] = [click(place, "mavi düğme"), finish("Olmadı.")];
+    const running = ask("mavi düğme");
+    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question");
+    await evaluate("ext._bubble._view._replies.get_last_child().emit('clicked', 0);");
+    await running;
+    assert.notEqual(await title(page), "Tıklandı: Gönder");
+  },
+  "the person has the mouse first": async ({ ask, page }) => {
+    await page.evaluate("document.title = 'Temiz'");
+    live.replies["giriş yap"] = [click(await placeOf(page, "#login"), "Giriş yap"), finish("Tıkladım.")];
+    const running = ask("giriş yap");
+    const until_ = performance.now() + 1500;
+    for (let i = 0; performance.now() < until_; i++) await movePointer(700 + (i % 50), 500);
+    assert.equal(await title(page), "Temiz");
+    assert.equal(await running, "Tıkladım.");
+    assert.equal(await title(page), "Tıklandı: Giriş yap");
+  },
+  "Escape stops the work, but not when the assistant presses it": async ({ ask }) => {
+    live.replies["kapat"] = [keys("escape", "menüyü kapatır"), finish("Kapattım.")];
+    assert.equal(await ask("kapat"), "Kapattım.");
+    live.replies["bekle"] = [{ name: "wait", args: { seconds: 10 } }];
+    const running = ask("bekle");
+    await until(() => evaluate("ext._stopKey._action !== 0"), "the assistant to start working");
+    await press("Escape");
+    assert.equal(await running, "Durdum.");
+  },
+  "an application is only open once its window is there": async ({ ask }) => {
+    live.replies["olmayan"] = [openApp("böyle bir uygulama yok"), finish("Yok.")];
+    await ask("olmayan");
+    assert.match(live.seen.outcomes.at(-2).error, /adında bir uygulama yok/);
+  },
+  "the work is followed to another screen": async ({ ask, page }) => {
+    const move = (monitor) => evaluate(`global.display.get_tab_list(0, null)[0].move_to_monitor(${monitor});`);
+    await move(1);
+    await sleep(400);
+    const place = await placeOf(page, "#login");
+    live.replies["öbür ekran"] = [click(place, "Giriş yap"), finish("Tıkladım <ctrl94>thought")];
+    await page.evaluate("document.title = 'Temiz'");
+    assert.equal(await ask("öbür ekran"), "Tıkladım");
+    assert.equal(await title(page), "Tıklandı: Giriş yap");
+    await move(0);
+    await sleep(400);
+  },
+  "a silent model is asked to go on": async ({ ask }) => {
+    const before = live.seen.requests.length;
+    live.replies["sus"] = [null, finish("Bitti.")];
+    assert.equal(await ask("sus"), "Bitti.");
+    assert.match(live.seen.requests[before + 1], /finish/);
+  },
+  "speech is heard, carried out, and listened to again": async ({ page }) => {
+    await page.evaluate("document.title = 'Temiz'");
+    live.replies["*"] = [click(await placeOf(page, "#login"), "Giriş yap"), finish("Tıkladım.")];
+    await press("Control_L", "Alt_L", "v");
+    await until(async () => (await title(page)) === "Tıklandı: Giriş yap", "the click", 80);
+    await until(async () => (await bubble()) === "Tıkladım.", "the answer");
+    await until(async () => (await bubble()) === "Dinliyorum…", "listening to go on", 80);
+    await press("Control_L", "Alt_L", "v");
+    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    const { sounds } = live.seen;
+    await sleep(300);
+    assert.ok(live.seen.sounds - sounds < 2, "the microphone is still on");
+  },
+  "the screen is only shared during a request": async () => {
+    await until(() => evaluate("!Main.panel.statusArea.screenSharing?.visible"), "the sharing sign to go");
+    const { pictures } = live.seen;
+    await sleep(1300);
+    assert.equal(live.seen.pictures, pictures);
+  },
+};
+
+const live = await startFakeLive({});
+process.env.DICKDIVE_LIVE_MICROPHONE = new URL("support/fake-microphone.mjs", import.meta.url).pathname;
+process.env.PCM16 = "1";
+const assistant = await startAssistant({ braveArgs: ["--ozone-platform=wayland"], live: live.url });
+await until(async () => {
+  await evaluate("const [w] = global.display.get_tab_list(0, null); w?.maximize(); if (w) Main.activateWindow(w);");
+  return assistant.page.evaluate("document.hasFocus()");
+}, "the window to be in front");
+await sleep(400);
+const passed = await runTests(tests, assistant).finally(assistant.close);
+process.exit(passed ? 0 : 1);

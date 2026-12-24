@@ -19,8 +19,10 @@ const hasElements = (list) => /^(link|button) /m.test(list);
  * `model` is the address of a stand-in for Gemini and `codex` the path of one
  * for Codex. Without `model` the real ones are used, with the person's own
  * accounts; ONLY=gemini or ONLY=codex then leaves the other one out.
+ * `live` is the address of a stand-in for the model that watches the screen,
+ * or "real". Without it the screen is not watched.
  */
-export async function startAssistant({ braveArgs, model, codex, fixtureFile = "fixture.html", isReady = hasElements }) {
+export async function startAssistant({ braveArgs, model, codex, live, fixtureFile = "fixture.html", isReady = hasElements }) {
   const work = mkdtempSync(join(tmpdir(), "dickdive-test-"));
   const config = join(work, "config");
   const env = { ...process.env, XDG_RUNTIME_DIR: work, XDG_CONFIG_HOME: config, XDG_STATE_HOME: join(work, "state") };
@@ -28,13 +30,20 @@ export async function startAssistant({ braveArgs, model, codex, fixtureFile = "f
   env.XDG_DATA_HOME = join(homedir(), ".local/share");
   const only = process.env.ONLY;
   if (model || only !== "codex") {
-    const key = model ? "test-key" : readFileSync(join(homedir(), ".config/dickdive/gemini.key"));
+    const isReal = live ? live === "real" : !model;
+    const key = !isReal ? "test-key" : readFileSync(join(homedir(), ".config/dickdive/gemini.key"));
     mkdirSync(join(config, "dickdive"), { recursive: true });
     writeFileSync(join(config, "dickdive/gemini.key"), key, { mode: 0o600 });
   }
   if (codex) env.DICKDIVE_CODEX = codex;
   else if (model || only === "gemini") env.DICKDIVE_CODEX = "/nonexistent";
-  if (model) env.DICKDIVE_MODEL_URL = model;
+  // An address nobody listens at keeps the older way out of the way.
+  env.DICKDIVE_MODEL_URL = model ?? (live ? "http://127.0.0.1:9" : "");
+  if (!env.DICKDIVE_MODEL_URL) delete env.DICKDIVE_MODEL_URL;
+  if (live) {
+    env.DICKDIVE_LIVE_URL = live === "real" ? "wss://generativelanguage.googleapis.com" : live;
+    env.PIPEWIRE_RUNTIME_DIR = process.env.XDG_RUNTIME_DIR;
+  }
 
   // Brave looks for native messaging hosts here even when the profile is elsewhere.
   const braveConfig = join(config, "BraveSoftware/Brave-Browser");

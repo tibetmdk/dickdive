@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Plays speech.wav as if somebody were talking into the microphone, at the
-// speed of speech, and is silent afterwards.
+// speed of speech, and is silent afterwards. PCM16=1 gives whole numbers instead
+// of fractions.
 import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -14,7 +15,9 @@ const started = performance.now();
 process.stdout.on("error", () => process.exit());
 
 for (let at = 0; ; at += CHUNK) {
-  const chunk = Float32Array.from({ length: CHUNK }, (_, i) => (spoken[at + i] ?? 0) / 32768);
+  const chunk = process.env.PCM16
+    ? Int16Array.from({ length: CHUNK }, (_, i) => spoken[at + i] ?? 0)
+    : Float32Array.from({ length: CHUNK }, (_, i) => (spoken[at + i] ?? 0) / 32768);
   process.stdout.write(Buffer.from(chunk.buffer));
   await sleep(started + ((at + CHUNK) / RATE) * 1000 - performance.now());
 }
