@@ -115,7 +115,7 @@ const tests = {
       await evaluate("Main.activateWindow(global.display.get_tab_list(0, null)[0]);");
       return page.evaluate("document.hasFocus()");
     }, "the page to have the keyboard");
-    await press("Control_L", "Alt_L", "d");
+    await press("Control_L", "Alt_L", "y");
     const typed = () => page.evaluate("document.querySelector('#mail').value");
     await until(async () => (await typed()).includes("saygılarını"), "the text", 90);
     await until(async () => !(await bubbleVisible()), "the bubble to go");
