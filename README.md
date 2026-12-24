@@ -22,10 +22,15 @@ açmak. Kaldırmak için `./scripts/uninstall.sh`.
 [Google AI Studio](https://aistudio.google.com/apikey)'dan bir Gemini anahtarı al
 ve `~/.config/dickdive/gemini.key` dosyasına koy. Ücretsiz katman yeterli.
 
-Sayfanın adresi, başlığı, yazıları, öğe adları ve son dört isteğin Google'a
-gönderilir. Resimle ilgili isteklerde sayfanın ekran görüntüsü de gider; şifre
-veya kart alanı olan sayfalarda gitmez. Görüntü dışında, alanlara yazdıkların ve adresin `?` sonrası gönderilmez. Ücretsiz katmanda Google bu
-verileri ürünlerini geliştirmek için kullanabilir; özel sayfalarda kullanma.
+Google'a gönderilenler:
+
+- sayfanın adresi (`?` sonrası hariç), başlığı, yazıları ve öğe adları
+- son dört isteğin ve cevapları
+- resimle ilgili isteklerde sayfanın ekran görüntüsü; şifre veya kart alanı
+  olan sayfalarda alınmaz
+
+Ücretsiz katmanda Google bu verileri ürünlerini geliştirmek için kullanabilir;
+özel sayfalarda kullanma. Sınır model başına günde 500 istektir.
 
 ## Kullanım
 
