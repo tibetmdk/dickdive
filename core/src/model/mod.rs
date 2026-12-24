@@ -4,6 +4,8 @@
 mod gemini;
 mod prompt;
 
+use crate::browser::Place;
+
 pub use gemini::Gemini as Model;
 pub use prompt::{Exchange, Prompt, Situation, listed};
 
@@ -50,6 +52,13 @@ pub enum Action {
     Back,
     /// Gives a page that is still loading more time.
     Wait,
+    /// Asks for a picture of the page.
+    Look,
+    /// Clicks on something seen in the picture.
+    ClickAt {
+        place: Place,
+        what: String,
+    },
 }
 
 impl Action {
@@ -59,7 +68,12 @@ impl Action {
             Self::Click { reference }
             | Self::Highlight { reference, .. }
             | Self::Type { reference, .. } => Some(*reference),
-            Self::Open { .. } | Self::Scroll { .. } | Self::Back | Self::Wait => None,
+            Self::Open { .. }
+            | Self::Scroll { .. }
+            | Self::Back
+            | Self::Wait
+            | Self::Look
+            | Self::ClickAt { .. } => None,
         }
     }
 
@@ -68,8 +82,8 @@ impl Action {
     pub fn changes_page(&self) -> bool {
         match self {
             Self::Type { submit, .. } => *submit,
-            Self::Open { .. } | Self::Scroll { .. } | Self::Back | Self::Wait => true,
-            Self::Click { .. } | Self::Highlight { .. } => false,
+            Self::Open { .. } | Self::Scroll { .. } | Self::Back | Self::Wait | Self::Look => true,
+            Self::Click { .. } | Self::ClickAt { .. } | Self::Highlight { .. } => false,
         }
     }
 }

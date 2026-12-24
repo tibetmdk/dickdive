@@ -58,6 +58,9 @@ pub struct Element {
     pub opens: bool,
     #[serde(default)]
     pub offscreen: bool,
+    /// Only shows while the pointer is over it, like the controls of a video.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 /// Size and scale of the page area.
@@ -74,6 +77,27 @@ pub struct Page {
     pub id: String,
     pub url: String,
     pub title: String,
+}
+
+/// A place on the visible page, as fractions of its width and height.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Place {
+    pub x: f64,
+    pub y: f64,
+}
+
+/// What is at a place.
+#[derive(Debug, Deserialize)]
+pub struct Inspected {
+    pub rect: Rect,
+    /// Missing when nothing there is known to be operable.
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Screenshot {
+    /// Encoded as base64.
+    pub jpeg: String,
 }
 
 #[derive(Debug, Deserialize)]

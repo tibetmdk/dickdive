@@ -4,7 +4,11 @@ use serde::de::Error;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use crate::browser::Place;
 use crate::model::{Action, Step};
+
+/// The model gives places in a picture as thousandths, whatever its size.
+const SCALE: f64 = 1000.0;
 
 #[derive(Deserialize)]
 #[serde(tag = "name", content = "args", rename_all = "lowercase")]
@@ -33,6 +37,12 @@ enum Call {
         down: bool,
     },
     Back {},
+    Look {},
+    #[serde(rename = "click_at")]
+    ClickAt {
+        point: [f64; 2],
+        what: String,
+    },
     Wait {},
 }
 
@@ -71,6 +81,14 @@ pub fn into_step(call: Value) -> serde_json::Result<Step> {
         Call::Open { url } => Action::Open { address: url },
         Call::Scroll { down } => Action::Scroll { down },
         Call::Back {} => Action::Back,
+        Call::Look {} => Action::Look,
+        Call::ClickAt { point, what } => {
+            let [y, x] = point.map(|part| (part / SCALE).clamp(0.0, 1.0));
+            Action::ClickAt {
+                place: Place { x, y },
+                what,
+            }
+        }
         Call::Wait {} => Action::Wait,
     };
     Ok(Step::Act { action, last })
@@ -113,6 +131,20 @@ mod tests {
                 action: Action::Click { reference: 3 },
                 last: true
             },
+        );
+    }
+
+    #[test]
+    fn reads_places_with_the_height_first() {
+        let args = json!({ "point": [250, 750], "what": "kırmızı daire" });
+        let place = Place { x: 0.75, y: 0.25 };
+        let action = Action::ClickAt {
+            place,
+            what: "kırmızı daire".into(),
+        };
+        assert_eq!(
+            step("click_at", args).unwrap(),
+            Step::Act { action, last: true }
         );
     }
 

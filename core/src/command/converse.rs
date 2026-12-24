@@ -1,22 +1,14 @@
 //! Works on a request together with the model: act, look at the result, go on.
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Result, anyhow};
 use tokio::sync::mpsc;
 
 use super::act::pick;
-use super::risk;
+use super::approval::Pending;
 use super::run::Commander;
 use super::task::Task;
-use crate::browser::Snapshot;
+use crate::browser::{Screenshot, Snapshot};
 use crate::model::{Action, Effort, Prompt, Situation, Step};
-
-/// An action the person has to approve, and the task that waits for it.
-pub struct Pending {
-    task: Task,
-    snapshot: Option<Snapshot>,
-    action: Action,
-    last: bool,
-}
 
 /// How a round with the model ended.
 enum Outcome {
@@ -36,26 +28,7 @@ impl Commander {
         self.pursue(Task::new(request)).await
     }
 
-    /// Carries out the approved action and goes on with its task.
-    pub(super) async fn approve(&self) -> Result<String> {
-        let pending = self.pending.lock().unwrap().take();
-        let Pending {
-            mut task,
-            snapshot,
-            action,
-            last,
-        } = pending.context("onay bekleyen bir işlem yok")?;
-        let done = self.act(&action, snapshot.as_ref()).await?;
-        task.advance(&action, done);
-        if last {
-            self.remember(&task, String::new());
-            return Ok(task.report());
-        }
-        let _ = self.browser.settle().await;
-        self.pursue(task).await
-    }
-
-    async fn pursue(&self, mut task: Task) -> Result<String> {
+    pub(super) async fn pursue(&self, mut task: Task) -> Result<String> {
         let _busy = self.overlay.busy();
         tokio::select! {
             answer = self.work(&mut task) => answer,
@@ -70,6 +43,8 @@ impl Commander {
             // Questions can still be answered when there is no readable page.
             let snapshot = self.browser.snapshot(true).await.ok();
             match self.take_turn(task, effort, snapshot.as_ref()).await? {
+                // Nothing on the page has changed, so there is nothing to wait for.
+                Outcome::Continue if task.wants_look() => {}
                 Outcome::Continue => {
                     let _ = self.browser.settle().await;
                 }
@@ -92,11 +67,16 @@ impl Commander {
         effort: Effort,
         snapshot: Option<&Snapshot>,
     ) -> Result<Outcome> {
-        let prompt = Prompt::new(&Situation {
+        let screenshot = match task.take_look() {
+            true => self.look(task).await,
+            false => None,
+        };
+        let prompt = Prompt::new(Situation {
             request: &task.request,
             progress: &task.log,
             history: &self.memory.lock().unwrap().recall(),
             snapshot,
+            screenshot,
         });
         let (sender, steps) = mpsc::channel(16);
         let ((), outcome) = tokio::try_join!(
@@ -104,6 +84,17 @@ impl Commander {
             self.follow(task, steps, snapshot),
         )?;
         Ok(outcome)
+    }
+
+    /// Takes a screenshot, or tells the model why there is none.
+    async fn look(&self, task: &mut Task) -> Option<Screenshot> {
+        match self.browser.screenshot().await {
+            Ok(screenshot) => Some(screenshot),
+            Err(error) => {
+                task.log.push(format!("Görüntü alınamadı: {error:#}"));
+                None
+            }
+        }
     }
 
     async fn listen(
@@ -192,35 +183,14 @@ impl Commander {
             }
         }
         // Opening a menu is rarely all that was wanted, whatever the model says.
-        let is_done = last && !opens_menu(&action, snapshot);
+        let is_done = last && !opens_menu(&action, snapshot) && action != Action::Look;
         Ok(match is_done {
             true => Some(Outcome::Achieved),
             false => action.changes_page().then_some(Outcome::Continue),
         })
     }
 
-    async fn needs_approval(
-        &self,
-        action: &Action,
-        snapshot: Option<&Snapshot>,
-    ) -> Result<Option<String>> {
-        let target = match action.target().map(|reference| pick(snapshot, reference)) {
-            Some(Ok(target)) => Some(target),
-            // Not there: carrying it out will fail and tell the model why.
-            Some(Err(_)) => return Ok(None),
-            None => None,
-        };
-        let Some(question) = risk::question(action, target.map(|(_, element)| element)) else {
-            return Ok(None);
-        };
-        if let Some((snapshot, element)) = target {
-            self.highlight(snapshot, element, "Onayını bekliyor")
-                .await?;
-        }
-        Ok(Some(format!("{question} “evet” ya da “hayır” yaz.")))
-    }
-
-    fn remember(&self, task: &Task, said: String) {
+    pub(super) fn remember(&self, task: &Task, said: String) {
         self.memory.lock().unwrap().add(task.remember(said));
     }
 }

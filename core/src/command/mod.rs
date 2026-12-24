@@ -1,6 +1,7 @@
 //! Understands typed commands and carries them out.
 
 mod act;
+mod approval;
 mod converse;
 mod matching;
 mod parse;

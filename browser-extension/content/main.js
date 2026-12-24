@@ -2,8 +2,8 @@
   if (globalThis.dickdive.isListening) return;
   globalThis.dickdive.isListening = true;
 
-  const { snapshot, reveal, click, type, scroll, back, settle } = globalThis.dickdive;
-  const actions = { snapshot, reveal, click, type, scroll, back, settle };
+  const { snapshot, reveal, click, type, scroll, back, inspect, clickAt, settle } = globalThis.dickdive;
+  const actions = { snapshot, reveal, click, type, scroll, back, inspect, clickAt, settle };
 
   async function run(action, params) {
     try {

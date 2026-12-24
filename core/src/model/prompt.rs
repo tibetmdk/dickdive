@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use crate::browser::{Element, Snapshot};
+use crate::browser::{Element, Screenshot, Snapshot};
 
 const MAX_ELEMENTS: usize = 300;
 const INSTRUCTIONS: &str = include_str!("instructions.txt");
@@ -24,15 +24,18 @@ pub struct Situation<'a> {
     pub history: &'a [Exchange],
     /// Missing when the page cannot be read.
     pub snapshot: Option<&'a Snapshot>,
+    /// Only there when the model asked for it.
+    pub screenshot: Option<Screenshot>,
 }
 
 pub struct Prompt {
     pub instructions: &'static str,
     pub message: String,
+    pub screenshot: Option<Screenshot>,
 }
 
 impl Prompt {
-    pub fn new(situation: &Situation) -> Self {
+    pub fn new(situation: Situation) -> Self {
         let mut message = String::new();
         if !situation.history.is_empty() {
             message.push_str("ÖNCEKİ KONUŞMA:\n");
@@ -54,6 +57,7 @@ impl Prompt {
         Self {
             instructions: INSTRUCTIONS,
             message,
+            screenshot: situation.screenshot,
         }
     }
 }
@@ -84,10 +88,12 @@ fn describe(message: &mut String, snapshot: &Snapshot) {
             name,
             ..
         } = element;
-        let place = if element.offscreen {
-            " (ekran dışı)"
-        } else {
-            ""
+        let place = match element {
+            Element {
+                offscreen: true, ..
+            } => " (ekran dışı)",
+            Element { hidden: true, .. } => " (gizli)",
+            _ => "",
         };
         let _ = writeln!(message, "{reference} {role} {name}{place}");
     }
@@ -121,6 +127,7 @@ mod tests {
                 { "ref": 7, "role": "button", "name": "Kaydet", "rect": rect },
                 { "ref": 8, "role": "button", "name": "", "rect": rect },
                 { "ref": 9, "role": "link", "name": "Yardım", "rect": rect, "offscreen": true },
+                { "ref": 10, "role": "button", "name": "Duraklat", "rect": rect, "hidden": true },
             ],
         }))
         .unwrap();
@@ -130,11 +137,12 @@ mod tests {
             said: "Merhaba".into(),
         };
 
-        let prompt = Prompt::new(&Situation {
+        let prompt = Prompt::new(Situation {
             request: "kaydet",
             progress: &["ornek.com açıldı".into()],
             history: &[exchange],
             snapshot: Some(&snapshot),
+            screenshot: None,
         });
 
         let expected = "\
@@ -147,6 +155,7 @@ ADRES: https://ornek.com/hesap
 ÖĞELER:
 7 button Kaydet
 9 link Yardım (ekran dışı)
+10 button Duraklat (gizli)
 METİN: Hoş geldin
 YAPILANLAR:
 - ornek.com açıldı

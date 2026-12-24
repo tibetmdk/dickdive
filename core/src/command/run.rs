@@ -6,7 +6,7 @@ use std::time::Instant;
 use anyhow::{Context, Result, anyhow};
 use tokio::sync::Notify;
 
-use super::converse::Pending;
+use super::approval::Pending;
 use super::matching;
 use super::parse::{Command, parse};
 use super::task::Memory;
@@ -102,11 +102,6 @@ impl Commander {
             .filter(|element| !element.name.is_empty())
             .map(|element| format!("{:<10} {}", element.role, element.name));
         Ok(lines.collect::<Vec<_>>().join("\n"))
-    }
-
-    pub(super) fn decline(&self) -> String {
-        self.pending.lock().unwrap().take();
-        "Tamam, yapmıyorum.".to_owned()
     }
 
     pub(super) fn model(&self) -> Result<&Model> {

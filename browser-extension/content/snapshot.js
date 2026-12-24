@@ -1,29 +1,9 @@
 (() => {
-  const { nameOf, roleOf, rectOf, hasSize, isInViewport, isRendered, refOf, pageId, isSearchField } = globalThis.dickdive;
+  const { nameOf, roleOf, rectOf, hasSize, isInViewport, isRendered, isTransparent } = globalThis.dickdive;
+  const { refOf, pageId, isSearchField, interactiveElements } = globalThis.dickdive;
 
   const MAX_TEXT_LENGTH = 12000;
   const MAX_OFFSCREEN = 150;
-  const INTERACTIVE = [
-    "a[href]",
-    "button",
-    "input:not([type=hidden])",
-    "select",
-    "textarea",
-    "summary",
-    "[contenteditable=true]",
-    "[onclick]",
-    ...["button", "link", "checkbox", "radio", "switch", "tab", "menuitem", "option", "combobox", "textbox"].map(
-      (role) => `[role=${role}]`,
-    ),
-  ].join(",");
-
-  /** Yields matching elements, including those inside open shadow roots. */
-  function* interactiveElements(root) {
-    for (const element of root.querySelectorAll("*")) {
-      if (element.matches(INTERACTIVE)) yield element;
-      if (element.shadowRoot) yield* interactiveElements(element.shadowRoot);
-    }
-  }
 
   /** Whether clicking only unfolds a menu or a list to choose from. */
   function opensSomething(element) {
@@ -31,8 +11,8 @@
     return isDisguisedCheckbox || element.matches("[aria-haspopup]:not([aria-haspopup=false]), [aria-expanded], summary");
   }
 
-  function describe(element, rect) {
-    const item = { ref: refOf(element), role: roleOf(element), name: nameOf(element), rect };
+  function describe(element) {
+    const item = { ref: refOf(element), role: roleOf(element), name: nameOf(element), rect: rectOf(element) };
     if (element.disabled) item.disabled = true;
     if (isSearchField(element)) item.search = true;
     if (opensSomething(element)) item.opens = true;
@@ -46,22 +26,25 @@
 
   /**
    * Lists what can be operated in the visible part of the page. A full reading
-   * adds the rest of the page, after the visible part, and what the page says.
+   * also has what the page says, controls that only show while the pointer is
+   * over them, such as those of a video, and the rest of the page.
    */
   function snapshot({ full }) {
     const visible = [];
+    const hidden = [];
     const offscreen = [];
     for (const element of interactiveElements(document)) {
       const rect = rectOf(element);
-      const isVisible = isInViewport(rect);
-      const isWanted = isVisible || (full && offscreen.length < MAX_OFFSCREEN && hasSize(rect));
-      if (!isWanted || !isRendered(element)) continue;
-      if (isVisible) visible.push(describe(element, rect));
-      else offscreen.push({ ...describe(element, rect), offscreen: true });
+      if (!hasSize(rect) || !isRendered(element)) continue;
+      const transparent = isTransparent(element);
+      if (!isInViewport(rect)) {
+        if (full && !transparent && offscreen.length < MAX_OFFSCREEN) offscreen.push({ ...describe(element), offscreen: true });
+      } else if (!transparent) visible.push(describe(element));
+      else if (full) hidden.push({ ...describe(element), hidden: true });
     }
     const page = { id: pageId, url: location.href, title: document.title };
-    return { page, elements: [...visible, ...offscreen], text: full ? readableText() : "" };
+    return { page, elements: [...visible, ...hidden, ...offscreen], text: full ? readableText() : "" };
   }
 
-  Object.assign(globalThis.dickdive, { snapshot });
+  Object.assign(globalThis.dickdive, { snapshot, describe });
 })();

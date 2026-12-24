@@ -22,6 +22,7 @@ pub struct Task {
     /// What was achieved, for the person.
     done: Vec<String>,
     latest: Option<Action>,
+    wants_look: bool,
     turns: u32,
     failures: u32,
     stumbled: bool,
@@ -35,6 +36,7 @@ impl Task {
             log: Vec::new(),
             done: Vec::new(),
             latest: None,
+            wants_look: false,
             turns: 0,
             failures: 0,
             stumbled: false,
@@ -65,9 +67,20 @@ impl Task {
         }
     }
 
+    /// Whether the model asked to see the page.
+    pub fn wants_look(&self) -> bool {
+        self.wants_look
+    }
+
+    /// Like `wants_look`, but only true once per request to see the page.
+    pub fn take_look(&mut self) -> bool {
+        std::mem::take(&mut self.wants_look)
+    }
+
     /// Notes a step that worked.
     pub fn advance(&mut self, action: &Action, result: String) {
-        if *action != Action::Wait {
+        self.wants_look = *action == Action::Look;
+        if !matches!(action, Action::Wait | Action::Look) {
             self.latest = Some(action.clone());
             self.done.push(result.clone());
         }

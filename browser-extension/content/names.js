@@ -26,6 +26,14 @@ globalThis.dickdive ??= {};
     return element.querySelector("img[alt]")?.alt || element.querySelector("svg title")?.textContent;
   }
 
+  /** What the developers call it: better than nothing for a bare icon. */
+  function iconHint(element) {
+    const icon = element.querySelector("svg use")?.getAttribute("href")?.split("#")[1];
+    const dataIcon = element.querySelector("[data-icon]")?.dataset.icon;
+    const hint = icon || dataIcon || element.dataset.testid || element.id;
+    return hint ? `simge: ${hint.replace(/[-_]+/g, " ")}` : "";
+  }
+
   /** The text a person would use to refer to the element. */
   function nameOf(element) {
     const isButtonInput = element.tagName === "INPUT" && BUTTON_INPUTS.has(element.type);
@@ -40,6 +48,7 @@ globalThis.dickdive ??= {};
       imageText(element),
       element.title,
       element.name,
+      !isField && iconHint(element),
     ];
     return candidates.map((text) => clean(text || "")).find(Boolean) ?? "";
   }

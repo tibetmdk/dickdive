@@ -1,18 +1,8 @@
 (() => {
-  const { elementOf, rectOf, isInViewport, visibleCenter } = globalThis.dickdive;
+  const { elementOf, rectOf, isInViewport, visibleCenter, deepElementFromPoint } = globalThis.dickdive;
 
   const DIALOGS =
     "dialog, [role=dialog], [role=alertdialog], [aria-modal=true], tp-yt-paper-dialog, [class*=consent]";
-
-  function deepElementFromPoint({ x, y }) {
-    let element = document.elementFromPoint(x, y);
-    while (element?.shadowRoot) {
-      const inner = element.shadowRoot.elementFromPoint(x, y);
-      if (!inner || inner === element) break;
-      element = inner;
-    }
-    return element;
-  }
 
   /**
    * Refuses to click behind a dialog. Other things in the way are ignored: sites
@@ -25,7 +15,8 @@
     throw new Error(`öğenin üstünü bir pencere örtüyor: “${text}…”`);
   }
 
-  function press(element, { x, y }) {
+  /** Plays out a full mouse click at a point, as far as a script can. */
+  function pressAt(element, { x, y }) {
     const init = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, view: window };
     const pointer = { ...init, pointerId: 1, pointerType: "mouse", isPrimary: true };
     element.dispatchEvent(new PointerEvent("pointerdown", { ...pointer, buttons: 1 }));
@@ -33,7 +24,7 @@
     element.focus({ preventScroll: true });
     element.dispatchEvent(new PointerEvent("pointerup", pointer));
     element.dispatchEvent(new MouseEvent("mouseup", init));
-    element.click();
+    element.dispatchEvent(new PointerEvent("click", { ...pointer, detail: 1 }));
   }
 
   function bringIntoView(element) {
@@ -81,8 +72,8 @@
     bringIntoView(element);
     const point = visibleCenter(rectOf(element));
     assertReachable(element, point);
-    press(element, point);
+    pressAt(element, point);
   }
 
-  Object.assign(globalThis.dickdive, { reveal, click, scroll, back });
+  Object.assign(globalThis.dickdive, { reveal, click, scroll, back, pressAt });
 })();

@@ -68,8 +68,17 @@ pub fn question(action: &Action, element: Option<&Element>) -> Option<String> {
         | Action::Highlight { .. }
         | Action::Scroll { .. }
         | Action::Back
-        | Action::Wait => None,
+        | Action::Wait
+        | Action::Look
+        | Action::ClickAt { .. } => None,
     }
+}
+
+/// The same for a click on something seen in a picture. `what` is the model's
+/// word for it, `found` the name of the element there. Both have to be harmless.
+pub fn question_at(what: &str, found: Option<&str>) -> Option<String> {
+    let is_risky = is_risky_name(what) || found.is_some_and(is_risky_name);
+    is_risky.then(|| format!("“{what}” tıklansın mı?"))
 }
 
 /// Asking once too often is fine, so an element without a name is risky too.
@@ -137,6 +146,15 @@ mod tests {
         ] {
             assert!(!is_risky_name(name), "{name}");
         }
+    }
+
+    #[test]
+    fn a_harmless_description_does_not_hide_a_risky_button() {
+        assert!(question_at("mavi düğme", Some("Hesabı sil")).is_some());
+        assert!(question_at("mavi düğme", Some("")).is_some());
+        assert!(question_at("sil düğmesi", None).is_some());
+        assert!(question_at("kırmızı ayakkabı", None).is_none());
+        assert!(question_at("kırmızı ayakkabı", Some("Ayakkabı")).is_none());
     }
 
     #[test]

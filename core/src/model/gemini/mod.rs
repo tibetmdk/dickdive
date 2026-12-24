@@ -1,6 +1,7 @@
 //! Client for the Gemini API.
 
 mod call;
+mod functions;
 mod request;
 mod stream;
 

@@ -68,6 +68,7 @@ mod tests {
             search: false,
             opens: false,
             offscreen: false,
+            hidden: false,
         }
     }
 

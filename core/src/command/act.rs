@@ -54,6 +54,15 @@ impl Commander {
             }
             // Every unfinished turn ends with waiting for the page anyway.
             Action::Wait => Ok("Sayfa bekleniyor".to_owned()),
+            // The picture is taken at the start of the next turn.
+            Action::Look => Ok("Sayfaya bakılıyor".to_owned()),
+            Action::ClickAt { place, what } => {
+                let snapshot = snapshot.context("açık sayfa okunamıyor")?;
+                let found = self.browser.inspect(&snapshot.page, *place).await?;
+                self.overlay.point_at(snapshot.layout, found.rect);
+                self.browser.click_at(&snapshot.page, *place).await?;
+                Ok(format!("“{what}” tıklandı"))
+            }
         }
     }
 

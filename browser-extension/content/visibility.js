@@ -14,9 +14,15 @@
   }
 
   function isRendered(element) {
+    return element.checkVisibility({ visibilityProperty: true });
+  }
+
+  /** Whether the element is there but cannot be seen, like the controls of a
+   *  video while the pointer is elsewhere. */
+  function isTransparent(element) {
     // Styled checkboxes are transparent, with a picture of a checkbox behind them.
-    const isCheckbox = element.type === "checkbox" || element.type === "radio";
-    return element.checkVisibility({ opacityProperty: !isCheckbox, visibilityProperty: true });
+    if (element.type === "checkbox" || element.type === "radio") return false;
+    return !element.checkVisibility({ opacityProperty: true });
   }
 
   /** The middle of the part of the element that is on screen. */
@@ -28,5 +34,5 @@
     return { x: (left + right) / 2, y: (top + bottom) / 2 };
   }
 
-  Object.assign(globalThis.dickdive, { rectOf, hasSize, isInViewport, isRendered, visibleCenter });
+  Object.assign(globalThis.dickdive, { rectOf, hasSize, isInViewport, isRendered, isTransparent, visibleCenter });
 })();

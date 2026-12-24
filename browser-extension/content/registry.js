@@ -25,8 +25,12 @@
     return ref;
   }
 
-  function elementOf(ref, page) {
+  function assertPage(page) {
     if (page !== state.pageId) throw stale("sayfa bu arada değişti");
+  }
+
+  function elementOf(ref, page) {
+    assertPage(page);
     const element = state.elements.get(ref)?.deref();
     if (!element?.isConnected) {
       state.elements.delete(ref);
@@ -35,5 +39,5 @@
     return element;
   }
 
-  Object.assign(globalThis.dickdive, { pageId: state.pageId, refOf, elementOf });
+  Object.assign(globalThis.dickdive, { pageId: state.pageId, refOf, elementOf, assertPage });
 })();

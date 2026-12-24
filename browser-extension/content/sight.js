@@ -1,0 +1,29 @@
+// Actions on a place in a screenshot, for things that are not in the list.
+(() => {
+  const { INTERACTIVE, deepElementFromPoint, describe, assertPage, pressAt } = globalThis.dickdive;
+
+  /** Places are fractions of the visible page: 0 is left or top, 1 right or bottom. */
+  function toPoint({ x, y }) {
+    return { x: x * innerWidth, y: y * innerHeight };
+  }
+
+  /** Tells what is at a place, so that it can be judged before it is clicked. */
+  function inspect({ page, ...place }) {
+    assertPage(page);
+    const point = toPoint(place);
+    const element = deepElementFromPoint(point)?.closest(INTERACTIVE);
+    const rect = { x: point.x - 1, y: point.y - 1, width: 2, height: 2 };
+    return { rect, name: element ? describe(element).name : null };
+  }
+
+  function clickAt({ page, ...place }) {
+    assertPage(page);
+    const point = toPoint(place);
+    const element = deepElementFromPoint(point);
+    if (!element) throw new Error("orada tıklanacak bir şey yok");
+    pressAt(element, point);
+    return {};
+  }
+
+  Object.assign(globalThis.dickdive, { inspect, clickAt });
+})();

@@ -12,7 +12,9 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
-use super::protocol::{Page, Rect, Request, Response, Revealed, Snapshot, Stale};
+use super::protocol::{
+    Inspected, Page, Place, Rect, Request, Response, Revealed, Screenshot, Snapshot, Stale,
+};
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -56,6 +58,21 @@ impl BrowserLink {
     ) -> Result<()> {
         let params = json!({ "ref": reference, "page": page.id, "text": text, "submit": submit });
         self.tell("element.type", params).await
+    }
+
+    /// Takes a picture of the visible page. Refused when it shows a password field.
+    pub async fn screenshot(&self) -> Result<Screenshot> {
+        self.request("page.screenshot", json!({})).await
+    }
+
+    pub async fn inspect(&self, page: &Page, Place { x, y }: Place) -> Result<Inspected> {
+        self.request("place.inspect", json!({ "page": page.id, "x": x, "y": y }))
+            .await
+    }
+
+    pub async fn click_at(&self, page: &Page, Place { x, y }: Place) -> Result<()> {
+        self.tell("place.click", json!({ "page": page.id, "x": x, "y": y }))
+            .await
     }
 
     pub async fn scroll(&self, down: bool) -> Result<()> {
