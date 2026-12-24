@@ -84,10 +84,19 @@ const tests = {
   },
   "the extension can be turned off and on again": async () => {
     await evaluate("ext.disable(); ext.enable(); ext.disable(); ext.enable();");
+    await until(() => evaluate("ext._service.assistantRunning"), "the assistant to be noticed");
     await press(...SHORTCUT);
     await until(bubbleVisible, "the bubble");
     await press("Escape");
     await until(async () => !(await bubbleVisible()), "the bubble to close");
+  },
+  "quitting ends the assistant and the bubble says so": async ({ ask, coreExited }) => {
+    assert.equal(await ask("çık"), "Kapandı");
+    await coreExited;
+    await until(async () => !(await evaluate("ext._service.assistantRunning")), "the shell to notice");
+    await press(...SHORTCUT);
+    await until(() => evaluate("ext._bubble._answer.text.includes('kapalı')"), "the notice");
+    assert.equal(await evaluate("Main.modalCount"), 0);
   },
 };
 

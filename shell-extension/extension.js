@@ -27,7 +27,7 @@ export default class DickdiveExtension extends Extension {
         Main.wm.addKeybinding(
             SHORTCUT, this.getSettings(),
             Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, Shell.ActionMode.NORMAL,
-            () => this._bubble.toggle());
+            () => this._onShortcut());
     }
 
     disable() {
@@ -35,6 +35,13 @@ export default class DickdiveExtension extends Extension {
         for (const part of [this._service, this._bubble, this._highlight, this._cursor])
             part.destroy();
         this._service = this._bubble = this._highlight = this._cursor = null;
+    }
+
+    _onShortcut() {
+        if (this._service.assistantRunning)
+            this._bubble.toggle();
+        else
+            this._bubble.showAnswer('dickdive kapalı. Uygulamalar menüsünden açabilirsin.');
     }
 
     _clearScreen() {

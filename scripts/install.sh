@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Installs the assistant for the current user. Safe to run again to update.
+# Nothing starts by itself: the assistant runs only when the person opens it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/paths.sh
@@ -22,28 +23,14 @@ fi
 
 scripts/browser-host-manifest.sh "$binary" "$brave"
 
-mkdir -p "$(dirname "$service")"
-cat > "$service" <<UNIT
-[Unit]
-Description=dickdive desktop assistant
-PartOf=graphical-session.target
-After=graphical-session.target
-
-[Service]
-ExecStart=$binary run
-Restart=on-failure
-
-[Install]
-WantedBy=graphical-session.target
-UNIT
-systemctl --user daemon-reload
-systemctl --user enable --quiet dickdive.service
-systemctl --user restart dickdive.service
+install -Dm644 "desktop/$app_id.svg" "$icon"
+mkdir -p "$(dirname "$launcher")"
+sed "s|@binary@|$binary|" "desktop/$app_id.desktop" > "$launcher"
 
 cat <<NEXT
 Kuruldu. Son iki adım:
   1. Brave'de brave://extensions sayfasını aç, "Geliştirici modu"nu aç,
      "Paketlenmemiş öğe yükle" ile şu klasörü seç: $PWD/browser-extension
   2. Oturumu kapatıp yeniden aç.
-Sonra Ctrl+Alt+Boşluk ile balonu açabilirsin.
+Sonra uygulamalar menüsünden dickdive'ı aç ve Ctrl+Alt+Boşluk'a bas.
 NEXT

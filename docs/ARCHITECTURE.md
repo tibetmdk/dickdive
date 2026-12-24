@@ -13,6 +13,7 @@ balon, imleç,                   kararlar ve                           sayfayı 
 | `core/` | Komutları yürütür, iki eklentiyi birbirine bağlar |
 | `browser-extension/` | Sayfadaki öğeleri listeler ve üzerlerinde işlem yapar |
 | `shell-extension/` | Yalnızca gösterir: balon, imleç, çizim |
+| `desktop/` | Uygulama menüsündeki simge ve başlatıcı |
 | `scripts/` | Kurulum, kaldırma ve kontroller |
 | `tests/` | Uçtan uca testler; ortak kısımlar `support/` içinde |
 
@@ -22,6 +23,7 @@ balon, imleç,                   kararlar ve                           sayfayı 
 - **Animasyon işi bekletmez.** Tıklama hemen yapılır, imleç arkadan yetişir.
 - **Kabuk eklentisi ince kalır.** GNOME'un kendi sürecinde çalıştığı için orada
   ağ, dosya veya karar mantığı bulunmaz.
+- **Kendiliğinden başlamaz.** Çekirdek yalnızca kullanıcı açınca çalışır.
 - **Tarayıcıya ağ portu açılmaz.** Brave, çekirdeğe native messaging ile bağlanır;
   böylece web sayfaları çekirdeğe erişemez.
 - **Ekrandaki yer iki kaynaktan bulunur.** Pencerenin yeri GNOME'dan, sayfanın

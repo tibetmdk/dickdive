@@ -7,6 +7,7 @@
 - [x] Çekirdek: eklentileri bağlama ve süre ölçümü
 - [x] GNOME eklentisi: balon, imleç, çizim
 - [x] Kurulum ve kaldırma betikleri
+- [x] Uygulama menüsünden açma ve kapatma
 - [ ] Gerçek oturumda deneme
 
 Test ortamında ölçülen süreler: balonun açılması 30 ms altı, küçük bir sayfada

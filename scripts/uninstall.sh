@@ -4,9 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/paths.sh
 
-systemctl --user disable --now dickdive.service || true
+"$binary" ask çık 2>/dev/null || true
 gnome-extensions disable "$uuid" || true
 rm -rf "$shell_extension"
-rm -f "$service" "$binary" "$brave"/NativeMessagingHosts/io.github.tibetmdk.dickdive.{json,sh}
-systemctl --user daemon-reload
+rm -f "$launcher" "$icon" "$binary" "$brave"/NativeMessagingHosts/io.github.tibetmdk.dickdive.{json,sh}
 echo "Kaldırıldı."

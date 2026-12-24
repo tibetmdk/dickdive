@@ -7,9 +7,10 @@ pub enum Command {
     Click(String),
     Show(String),
     List,
+    Quit,
 }
 
-/// Reads commands such as "tıkla Giriş yap", "göster Sepet" and "listele".
+/// Reads commands such as "tıkla Giriş yap", "göster Sepet", "listele" and "çık".
 pub fn parse(text: &str) -> Option<Command> {
     let (verb, target) = text.trim().split_once(' ').unwrap_or((text.trim(), ""));
     let target = target.trim().to_owned();
@@ -17,6 +18,7 @@ pub fn parse(text: &str) -> Option<Command> {
         ("tikla", false) => Some(Command::Click(target)),
         ("goster", false) => Some(Command::Show(target)),
         ("listele", true) => Some(Command::List),
+        ("cik", true) => Some(Command::Quit),
         _ => None,
     }
 }
@@ -33,6 +35,7 @@ mod tests {
         );
         assert_eq!(parse("goster Sepet"), Some(Command::Show("Sepet".into())));
         assert_eq!(parse(" listele "), Some(Command::List));
+        assert_eq!(parse("Çık"), Some(Command::Quit));
     }
 
     #[test]

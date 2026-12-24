@@ -1,5 +1,6 @@
 // Starts the core and a throwaway Brave showing the fixture page.
 import { execFile, execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -24,6 +25,7 @@ export async function startAssistant({ braveArgs }) {
   const fixture = readFileSync(join(import.meta.dirname, "fixture.html"));
   const server = createServer((_request, response) => response.end(fixture)).listen(0, "127.0.0.1");
   const core = spawn(binary, ["run"], { env, stdio: "ignore" });
+  const coreExited = once(core, "exit");
   const brave = await startBrave({ profile: join(work, "profile"), env, args: braveArgs });
 
   const ask = async (text) =>
@@ -41,7 +43,7 @@ export async function startAssistant({ braveArgs }) {
     const page = await brave.attach("page");
     await page.navigate(`http://127.0.0.1:${server.address().port}/`);
     await until(async () => (await ask("listele")).includes("Giriş yap"), "the extension to connect");
-    return { ask, page, worker: () => brave.attach("service_worker"), close };
+    return { ask, page, coreExited, worker: () => brave.attach("service_worker"), close };
   } catch (error) {
     await close();
     throw error;

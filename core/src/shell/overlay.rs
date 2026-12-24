@@ -10,6 +10,8 @@ use super::geometry::{center, to_screen};
 use super::proxy::OverlayProxy;
 use crate::browser::{Layout, Rect};
 
+/// Owned while the assistant runs, so the shell knows whether it is open.
+const BUS_NAME: &str = "io.github.tibetmdk.Dickdive";
 const BROWSER_CLASS: &str = "brave-browser";
 
 #[derive(Clone)]
@@ -20,6 +22,7 @@ pub struct Overlay {
 impl Overlay {
     pub async fn connect() -> Result<Self> {
         let connection = zbus::Connection::session().await?;
+        connection.request_name(BUS_NAME).await?;
         Ok(Self {
             proxy: OverlayProxy::new(&connection).await?,
         })

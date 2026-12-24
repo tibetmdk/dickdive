@@ -1,25 +1,37 @@
 //! Carries out commands: finds the element, acts on it and shows it on screen.
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::{Context, Result};
+use tokio::sync::Notify;
 
 use super::matching;
 use super::parse::{Command, parse};
 use crate::browser::{BrowserLink, Element, Layout};
 use crate::shell::Overlay;
 
-const HELP: &str = "Şimdilik şunları anlıyorum: tıkla <ad>, göster <ad>, listele";
+const HELP: &str = "Şimdilik şunları anlıyorum: tıkla <ad>, göster <ad>, listele, çık";
 
 #[derive(Clone)]
 pub struct Commander {
     browser: BrowserLink,
     overlay: Overlay,
+    quit: Arc<Notify>,
 }
 
 impl Commander {
     pub fn new(browser: BrowserLink, overlay: Overlay) -> Self {
-        Self { browser, overlay }
+        Self {
+            browser,
+            overlay,
+            quit: Arc::default(),
+        }
+    }
+
+    /// Completes when the person asks the assistant to quit.
+    pub async fn quit_requested(&self) {
+        self.quit.notified().await;
     }
 
     /// Runs a command and returns the answer, which is also shown in the bubble.
@@ -42,6 +54,10 @@ impl Commander {
             Command::Click(name) => self.click(&name).await,
             Command::Show(name) => self.show(&name).await,
             Command::List => self.list().await,
+            Command::Quit => {
+                self.quit.notify_one();
+                Ok("Kapandı".to_owned())
+            }
         }
     }
 

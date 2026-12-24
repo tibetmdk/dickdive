@@ -3,6 +3,7 @@ import GLib from 'gi://GLib';
 
 import {findWindow} from './windows.js';
 
+const ASSISTANT = 'io.github.tibetmdk.Dickdive';
 const OBJECT_PATH = '/io/github/tibetmdk/Dickdive/Overlay';
 
 const INTERFACE = `
@@ -43,6 +44,12 @@ export class OverlayService {
         this._highlight = highlight;
         this._object = Gio.DBusExportedObject.wrapJSObject(INTERFACE, this);
         this._object.export(Gio.DBus.session, OBJECT_PATH);
+
+        this.assistantRunning = false;
+        this._watch = Gio.bus_watch_name(
+            Gio.BusType.SESSION, ASSISTANT, Gio.BusNameWatcherFlags.NONE,
+            () => (this.assistantRunning = true),
+            () => (this.assistantRunning = false));
     }
 
     ShowBubble(text) {
@@ -67,6 +74,7 @@ export class OverlayService {
     }
 
     destroy() {
+        Gio.bus_unwatch_name(this._watch);
         this._object.unexport();
     }
 }
