@@ -71,6 +71,16 @@ const call = (name, args) => ({ name, args });
 /** Places are fractions of the screen. */
 export const click = ({ x, y }, what) =>
   call("click", { x: Math.round(x * 1000), y: Math.round(y * 1000), what });
+/** A target too small to hit by guessing. */
+export const clickSmall = (place, what) => {
+  const { args } = click(place, what);
+  return call("click", { ...args, small: true });
+};
+/** Where the target is in the enlarged picture. */
+export const aim = ({ x, y }) => call("aim", { x: Math.round(x * 1000), y: Math.round(y * 1000) });
+export const setSlider = ({ x, y }, what, percent) =>
+  call("set_slider", { x: Math.round(x * 1000), y: Math.round(y * 1000), what, percent });
+export const setSystem = (setting, value) => call("set_system", { setting, value });
 export const write = (text) => call("type_text", { text });
 export const press = (keys, effect) => call("press_keys", { keys, effect });
 export const openApp = (name) => call("open_app", { name });

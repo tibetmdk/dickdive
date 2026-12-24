@@ -11,6 +11,7 @@ work=$(mktemp -d /tmp/dickdive-shell-XXXXXX)
 export XDG_RUNTIME_DIR=$work/run XDG_CONFIG_HOME=$work/config
 export XDG_DATA_HOME=$work/data XDG_CACHE_HOME=$work/cache
 export DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS
+unset PULSE_SERVER PIPEWIRE_REMOTE
 export GSETTINGS_BACKEND=keyfile WAYLAND_DISPLAY=$work/run/dickdive-test
 unset DISPLAY XDG_SESSION_ID
 
@@ -35,6 +36,16 @@ helpers=()
 pipewire >"$work/pipewire.log" 2>&1 & helpers+=($!)
 until [ -S "$XDG_RUNTIME_DIR/pipewire-0" ]; do sleep 0.05; done
 wireplumber >"$work/wireplumber.log" 2>&1 & helpers+=($!)
+
+if [ -n "${SOUND:-}" ]; then
+    # A loudspeaker nobody hears, so that there is a volume to change.
+    pipewire-pulse >"$work/pulse.log" 2>&1 & helpers+=($!)
+    pw-cli create-node adapter '{ factory.name=support.null-audio-sink node.name=silence
+        media.class=Audio/Sink object.linger=true audio.position=[FL FR] }' >/dev/null
+fi
+
+# Through this, applications tell where their buttons are.
+/usr/libexec/at-spi-bus-launcher --launch-immediately >"$work/at-spi.log" 2>&1 & helpers+=($!)
 
 gnome-shell --headless --unsafe-mode --no-x11 --virtual-monitor 1280x720 ${SECOND_MONITOR:+--virtual-monitor $SECOND_MONITOR} \
     --wayland-display dickdive-test >"$work/shell.log" 2>&1 &

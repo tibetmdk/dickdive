@@ -1,0 +1,186 @@
+// Whether clicks land where they were meant, although the model only guesses:
+// on pages, in applications, in the menus of the desktop, and where nobody
+// tells what is there.
+import assert from "node:assert/strict";
+import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
+import { setTimeout as sleep } from "node:timers/promises";
+import { promisify } from "node:util";
+
+import { startAssistant } from "./support/assistant.mjs";
+import { aim, click, clickSmall, finish, setSlider, setSystem, startFakeLive } from "./support/fake-live.mjs";
+import { runTests, until } from "./support/runner.mjs";
+import { evaluate, press, screenshot } from "./support/shell.mjs";
+
+const [WIDTH, HEIGHT] = [1280, 720];
+const onScreen = (x, y) => ({ x: x / WIDTH, y: y / HEIGHT });
+const lastOutcome = () => live.seen.outcomes.at(-2);
+const title = (page) => page.evaluate("document.title");
+const volume = async () => (await promisify(execFile)("wpctl", ["get-volume", "@DEFAULT_AUDIO_SINK@"])).stdout.trim();
+
+/** Where a place on the page is on the screen. The page fills the window's bottom. */
+async function fromPage(x, y) {
+  const [left, bottom] = await evaluate(`
+    const f = global.display.get_tab_list(0, null).find((w) => /brave/i.test(w.get_wm_class())).get_frame_rect();
+    globalThis.at = [f.x, f.y + f.height]; globalThis.at`);
+  const worker = await assistant.worker();
+  const height = await worker.evaluate("chrome.tabs.query({ active: true }).then(([tab]) => tab.height)");
+  return [left + x, bottom - height + y];
+}
+
+/** Puts something into an otherwise empty corner of the page. */
+const put = (page, html) => page.evaluate(`(() => {
+  document.title = "Temiz";
+  document.querySelector("#extra")?.remove();
+  const box = document.createElement("div");
+  box.id = "extra";
+  box.style = "position: fixed; left: 500px; top: 250px; width: 420px; height: 200px; background: white; z-index: 9";
+  // The page reports every click in its title, which would hide what was hit here.
+  box.addEventListener("click", (event) => event.stopPropagation());
+  box.innerHTML = ${JSON.stringify(html)};
+  document.body.append(box);
+})()`);
+
+const small = (name, left) =>
+  `<button aria-label="${name}" onclick="document.title = '${name}'"
+    style="position: absolute; left: ${left}px; top: 20px; width: 16px; height: 16px; padding: 0"></button>`;
+
+/** Starts a dialog and waits for its window. Returns the window's place and what it says in the end. */
+async function openDialog(...args) {
+  const dialog = spawn("zenity", args, { env: { ...process.env, GSK_RENDERER: "cairo" }, stdio: ["ignore", "pipe", "ignore"] });
+  let output = "";
+  dialog.stdout.on("data", (data) => (output += data));
+  const ended = once(dialog, "exit").then(([code]) => ({ code, output: output.trim() }));
+  const area = await until(() => evaluate(`
+    const w = global.display.focus_window;
+    const f = w?.get_wm_class() === "zenity" ? w.get_frame_rect() : null;
+    globalThis.area = f && [f.x, f.y, f.width, f.height]; globalThis.area`), "the dialog");
+  await sleep(400);
+  return { area, ended };
+}
+
+const tests = {
+  "a click beside a small button goes to the one that was meant": async ({ ask, page }) => {
+    await put(page, small("Geri", 100) + small("Ayarlar", 122) + small("Profil", 144));
+    // Right on the wrong neighbour.
+    const place = onScreen(...(await fromPage(500 + 111, 250 + 30)));
+    live.replies["ayarları aç"] = [click(place, "Ayarlar simgesi"), finish("Açtım.")];
+    await ask("ayarları aç");
+    assert.equal(await title(page), "Ayarlar");
+  },
+  "a button with a risky name is asked about, however the model got there": async ({ ask, page }) => {
+    await put(page, small("Hesabı sil", 100));
+    const place = onScreen(...(await fromPage(500 + 96, 250 + 28)));
+    live.replies["kapat şunu"] = [click(place, "küçük kare"), finish("Vazgeçtim.")];
+    const running = ask("kapat şunu");
+    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question");
+    await evaluate("ext._bubble._view._replies.get_last_child().emit('clicked', 0);");
+    await running;
+    assert.equal(await title(page), "Temiz");
+  },
+  "a slider on a page goes to its value": async ({ ask, page }) => {
+    await put(page, `<input type="range" aria-label="Ses" min="0" max="200" value="20" style="position: absolute; left: 60px; top: 40px; width: 240px">
+      <button aria-label="Aygıtlar" onclick="document.title = 'Yanlış'" style="position: absolute; left: 304px; top: 36px">&gt;</button>`);
+    const value = () => page.evaluate("Number(document.querySelector('#extra input').value) / 2");
+    // The model takes the arrow beside it for the end of the slider.
+    const place = onScreen(...(await fromPage(500 + 312, 250 + 48)));
+    const reached = [];
+    for (const percent of [100, 0, 35]) {
+      live.replies["ses"] = [setSlider(place, "ses çubuğu", percent), finish("Tamam.")];
+      await ask("ses");
+      reached.push(await value());
+      assert.ok(Math.abs(reached.at(-1) - percent) <= 2, `${reached.at(-1)} instead of ${percent}`);
+    }
+    assert.equal(await title(page), "Temiz");
+    return `100, 0 and 35 became ${reached.join(", ")}`;
+  },
+  "where nobody tells what is there, a closer look helps": async ({ ask, page }) => {
+    await put(page, `<canvas width="420" height="200"></canvas>`);
+    await page.evaluate(`document.querySelector("canvas").addEventListener("click", (event) => {
+      document.title = event.offsetX + "," + event.offsetY;
+    })`);
+    const [x, y] = await fromPage(500 + 200, 250 + 100);
+    // 20 pixels off. The enlarged picture shows a fifth of the screen around it.
+    const [guessX, guessY] = [x + 20, y - 12];
+    const [width, height] = [WIDTH / 5, HEIGHT / 5];
+    const inside = { x: (x - Math.round(guessX - width / 2)) / width, y: (y - Math.round(guessY - height / 2)) / height };
+    live.replies["noktaya bas"] = [clickSmall(onScreen(guessX, guessY), "nokta"), aim(inside), finish("Bastım.")];
+    await ask("noktaya bas");
+    const [hitX, hitY] = (await title(page)).split(",").map(Number);
+    assert.ok(Math.abs(hitX - 200) <= 2 && Math.abs(hitY - 100) <= 2, `hit ${hitX}, ${hitY}`);
+    assert.match(live.seen.requests.at(-2), /Aranan: nokta/);
+    // Large things are clicked right away.
+    live.replies["alana bas"] = [click(onScreen(x, y), "alan"), finish("Bastım.")];
+    const before = live.seen.requests.length;
+    await ask("alana bas");
+    assert.equal(live.seen.requests.length, before + 2);
+  },
+  "a click in an application finds its button": async ({ ask }) => {
+    const { area: [x, y, width, height], ended } = await openDialog(
+      "--question", "--text=Deneme", "--ok-label=Kaydet", "--cancel-label=Vazgeç", "--width=360");
+    if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-dialog.png`);
+    // On the left button, but near the right one that is meant.
+    const place = onScreen(x + width / 2 - 12, y + height - 45);
+    live.replies["kaydet"] = [click(place, "Kaydet düğmesi"), finish("Kaydettim.")];
+    await ask("kaydet");
+    assert.equal((await ended).code, 0);
+  },
+  "a slider in an application goes to its value": async ({ ask }) => {
+    const { area: [x, y, width], ended } = await openDialog("--scale", "--text=Parlaklık", "--value=30", "--ok-label=Tamam");
+    const [middle, line] = [x + width / 2, y + 127];
+    live.replies["parlaklık"] = [setSlider(onScreen(middle + 80, line + 20), "Parlaklık", 100), finish("Oldu.")];
+    await ask("parlaklık");
+    assert.equal(lastOutcome().done, "çubuk şimdi %100");
+    await press("Tab");
+    live.replies["tamam de"] = [click(onScreen(x + width - 60, y + 190), "Tamam"), finish("Oldu.")];
+    await ask("tamam de");
+    assert.deepEqual(await ended, { code: 0, output: "100" });
+  },
+  "system settings need no mouse": async ({ ask }) => {
+    const set = async (setting, value) => {
+      live.replies["ayar"] = [setSystem(setting, value), finish("Tamam.")];
+      await ask("ayar");
+      return lastOutcome();
+    };
+    assert.equal((await set("volume", "40")).done, "Ses: %40");
+    assert.equal((await set("volume", "-15")).done, "Ses: %25");
+    assert.equal((await set("volume", "off")).done, "Ses: %25, kapalı");
+    assert.equal((await set("volume", "100")).done, "Ses: %100");
+    assert.equal((await set("volume", "+20")).done, "Ses: %100");
+    assert.equal(await volume(), "Volume: 1.00");
+    assert.equal((await set("dark_mode", "on")).done, "Karanlık mod: açık");
+    assert.equal((await set("dark_mode", "off")).done, "Karanlık mod: kapalı");
+    assert.match((await set("dark_mode", "50")).error, /on ya da off/);
+  },
+  "the volume slider of the desktop is told from the arrow beside it": async ({ ask }) => {
+    await evaluate("Main.panel.statusArea.quickSettings.menu.open();");
+    await sleep(600);
+    const [x, y, width, height] = await until(() => evaluate(`
+      const find = (a) => a.accessible_name === "Volume" && a.mapped ? a : a.get_children().map(find).find(Boolean);
+      const slider = find(Main.panel.statusArea.quickSettings.menu.actor);
+      const [left, top] = slider?.get_transformed_position() ?? [];
+      globalThis.area = slider ? [left, top, slider.width, slider.height] : null; globalThis.area`), "the slider");
+    if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-volume.png`);
+    // On the arrow, as it really happened.
+    const place = onScreen(x + width + 22, y + height / 2);
+    const reached = [];
+    for (const percent of [30, 100, 65]) {
+      live.replies["ses çubuğu"] = [setSlider(place, "ses çubuğu", percent), finish("Tamam.")];
+      await ask("ses çubuğu");
+      reached.push(Number((await volume()).split(" ")[1]) * 100);
+      assert.ok(Math.abs(reached.at(-1) - percent) <= 3, `${reached.at(-1)} instead of ${percent}`);
+    }
+    await press("Escape");
+    return `30, 100 and 65 became ${reached.join(", ")}`;
+  },
+};
+
+const live = await startFakeLive({});
+const assistant = await startAssistant({ braveArgs: ["--ozone-platform=wayland"], live: live.url });
+await until(async () => {
+  await evaluate("const [w] = global.display.get_tab_list(0, null); w?.maximize(); if (w) Main.activateWindow(w);");
+  return assistant.page.evaluate("document.hasFocus()");
+}, "the window to be in front");
+await sleep(400);
+const passed = await runTests(tests, assistant).finally(assistant.close);
+process.exit(passed ? 0 : 1);

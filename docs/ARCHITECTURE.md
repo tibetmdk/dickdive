@@ -23,7 +23,9 @@ gerçek fare ve klavye             |   |                        sekmeler, müzik
 |---|---|
 | `command/` | İstekler. Canlı oturum `watch.rs`, sıradaki işler `queue.rs`, yapılışları `doer.rs`, konuşma `talk.rs`, önceki istekler `notes.rs`, onay kuralları `caution.rs` |
 | `live/` | Ekranı izleyen modelle bağlantı ve ona verilen araçlar |
-| `senses/` | Ekran görüntüsü ve mikrofon |
+| `aim/` | Hedefin gerçek yerini bulur: masaüstünün menüleri, sayfalar, uygulamalar |
+| `system.rs` | Ses, karanlık mod gibi ayarları menü açmadan değiştirir |
+| `senses/` | Ekran görüntüsü, yakın görüntü ve mikrofon |
 | `model/` | Canlı bağlantı yokken kullanılan eski yol |
 | `browser/`, `shell/` | İki eklentiyle konuşur |
 | `voice.rs` | Ses programını başlatır ve dinler |
@@ -46,6 +48,22 @@ gerçek fare ve klavye             |   |                        sekmeler, müzik
 - Wayland'de tek imleç vardır ve sanal bir fareyle oynatılır. Gösterilen neyse
   tıklayan odur; ayrıca çizilmiş bir imleç yoktur.
 - Kişi fareyi oynatırsa el durur, fare yarım saniye kıpırdamayınca yeniden dener.
+
+**Nişan almak**
+
+Model yeri küçültülmüş bir görüntüden tahmin eder. Her tıklamada sırayla:
+
+1. Sistem ayarıysa (`set_system`) fare kullanılmaz.
+2. Hedefin yerini bilen varsa ona sorulur. GNOME menüleri ve Brave sayfaları kesin
+   yer verir. Ad uyuyorsa yandaki doğru düğmeye gidilir.
+3. Kimse bilmiyorsa ve hedef küçükse o bölgenin büyütülmüş görüntüsü modele
+   gösterilir, tıklama ondan sonra yapılır.
+
+- Uygulamaların bildirdiği yerler 24 piksele kadar kayıktır, "burada ne var"
+  sorusuna da aynı kayık yerlerle cevap verirler. Bu yüzden düğmeye uygulamanın
+  kendisi basar, imleç yalnızca gösterir. Aynı addan iki tane varsa basmaz.
+- Çubuklarda ulaşılan değer geri okunur, tutmadıysa bir kez düzeltilir.
+- Onay, tahmin edilene değil gerçekten tıklanacak olana göre sorulur.
 
 **Görmek**
 

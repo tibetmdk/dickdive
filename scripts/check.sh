@@ -51,6 +51,10 @@ watch() {
     SECOND_MONITOR=1024x768 isolated tests/support/shell-session.sh node tests/watch.mjs
 }
 
+aiming() {
+    SOUND=1 isolated tests/support/shell-session.sh node tests/aiming.mjs
+}
+
 status=0
 
 # Runs the given checks at the same time, then prints their output in order.
@@ -64,7 +68,7 @@ together() {
 }
 
 together lint core
-[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight shell watch
+[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight shell watch aiming
 
 [ "$status" = 0 ] && echo "All checks passed" || echo "Checks failed"
 exit "$status"

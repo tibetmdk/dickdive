@@ -9,6 +9,7 @@
 - [x] **Onay:** gönderme, silme, ödeme ve terminal komutları için
 - [x] **Hız:** her istek taze bağlantıyla başlar, öncekileri kısa nottan bilir
 - [x] **İsabet:** model her adımda net görüntüyü bekler
+- [x] **Nişan:** sistem ayarları faresiz, düğmeler gerçek yerinden, küçük hedefler büyütülerek
 - [x] **İki ekran:** iş hangi ekrandaysa orası izlenir
 - [x] **Refleksler:** yazılan günlük istekler yapay zekâsız ve anında
 
@@ -17,6 +18,7 @@
 - [x] Yeni imleç ve ekran izleme
 - [ ] Yeni hız ve isabet
 - [ ] Yeni balon ve topun sesi izlemesi
+- [ ] Yeni nişan alma; kayıtta `found it` satırındaki `off` kaç piksel düzelttiğidir
 - [ ] Sesle onay verme
 - [ ] Discord, VS Code, Steam gibi uygulamalar
 - [ ] Ücretsiz hakkın gün içinde ne kadar yettiği
@@ -35,6 +37,8 @@
 | Açık bir pencereye geçme | 4 sn |
 | Vikipedi'den bir bilgi bulma | 6 sn |
 | Tıklamadan sonra ekranın durulması | 0,37 sn; eski balonla 0,74 sn |
+| Sesi sonuna kadar açma | 3,6 sn, tek adım |
+| Küçük hedefe yakınlaştırarak tıklama | yaklaşık 1,2 sn fazladan |
 | Refleks ("şarkıyı durdur") | 10 ms civarı |
 
 `gemini-3.8-live` adım başına daha hızlı ama hesap makinesinde döngüye girdi.
@@ -43,12 +47,19 @@ Yavaş bir adımın neyi beklediği kayıtta yazar: `model` yapay zekâ, `person
 `work` fare ve klavye, `screen` ekranın durulması.
 
 ```bash
-journalctl --user --since today | grep -E "doing|did it"
+journalctl --user --since today | grep -E "doing|did it|found it|nobody knows"
 ```
+
+Yakınlaştırma 1920x1080 ekranda, 10 piksellik kutularda denendi: doğru bölgeye
+bakılan 5 hedefin 5'i de vuruldu (en çok 1 piksel sapma). 3 hedefte kutunun 9
+piksellik harfi okunamadı ve yanlış yere basmak yerine "yok" dendi.
 
 ## Bilinen eksikler
 
 - Art arda çok sayıda küçük düğmeye basılan işlerde bazen başa dönüp duruyor.
+- Uygulamaların açılır menüleri düğmelerinin yerini söylemez; orada tahmin ve
+  yakınlaştırma kullanılır.
+- Discord ve benzerleri düğmelerinin yerini bildirmez.
 - Model bazen yapmadığı işe yaptım diyebilir. Pencere ve yazı denetimleri bunu
   azaltır, bitirmez.
 - "Müzik durunca bana söyle" gibi beklemeli işleri yapamıyor.
