@@ -9,6 +9,7 @@ use tokio::sync::Notify;
 use super::approval::Pending;
 use super::matching;
 use super::parse::{Command, parse};
+use super::reflex;
 use super::task::Memory;
 use crate::browser::{BrowserLink, Element, Snapshot};
 use crate::model::Model;
@@ -52,12 +53,23 @@ impl Commander {
         let result = match parse(text) {
             _ if text.trim().is_empty() => Ok(GREETING.to_owned()),
             Some(command) => self.run(command).await,
-            None => self.converse(text).await,
+            None => self.respond(text).await,
         };
         let answer = result.unwrap_or_else(|error| format!("Olmadı: {error:#}"));
         tracing::info!(elapsed = ?started.elapsed(), "done");
         self.overlay.show_bubble(&answer);
         answer
+    }
+
+    /// Reacts at once where possible, and thinks about everything else.
+    async fn respond(&self, request: &str) -> Result<String> {
+        if let Some(reflex) = reflex::recognise(request) {
+            match self.react(&reflex).await {
+                Ok(done) => return Ok(done),
+                Err(error) => tracing::info!("left to the model: {error:#}"),
+            }
+        }
+        self.converse(request).await
     }
 
     async fn run(&self, command: Command) -> Result<String> {

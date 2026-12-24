@@ -1,6 +1,7 @@
 //! Commands simple enough to need no model. Everything else goes to the model.
 
 use super::matching::fold;
+use super::phrase::without_full_stop;
 
 #[derive(Debug, PartialEq)]
 pub enum Command {
@@ -15,14 +16,15 @@ pub enum Command {
 
 /// Reads commands such as "tıkla Giriş yap", "göster Sepet", "listele" and "çık".
 pub fn parse(text: &str) -> Option<Command> {
-    let (verb, target) = text.trim().split_once(' ').unwrap_or((text.trim(), ""));
+    let text = without_full_stop(text);
+    let (verb, target) = text.split_once(' ').unwrap_or((text, ""));
     let target = target.trim().to_owned();
     match (fold(verb).as_str(), target.is_empty()) {
         ("tikla", false) => Some(Command::Click(target)),
         ("goster", false) => Some(Command::Show(target)),
         ("listele", true) => Some(Command::List),
-        ("evet", true) => Some(Command::Approve),
-        ("hayir", true) => Some(Command::Decline),
+        ("evet" | "onayla" | "olur", true) => Some(Command::Approve),
+        ("hayir" | "iptal" | "vazgec", true) => Some(Command::Decline),
         ("dur", true) => Some(Command::Stop),
         ("cik", true) => Some(Command::Quit),
         _ => None,
@@ -42,6 +44,7 @@ mod tests {
         assert_eq!(parse("goster Sepet"), Some(Command::Show("Sepet".into())));
         assert_eq!(parse(" listele "), Some(Command::List));
         assert_eq!(parse("Çık"), Some(Command::Quit));
+        assert_eq!(parse("Evet."), Some(Command::Approve));
     }
 
     #[test]

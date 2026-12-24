@@ -13,12 +13,14 @@ import { until } from "./runner.mjs";
 const root = resolve(import.meta.dirname, "../..");
 const binary = join(root, "target/debug/dickdive");
 
+const hasElements = (list) => /^(link|button) /m.test(list);
+
 /**
  * `model` is the address of a stand-in for Gemini and `codex` the path of one
  * for Codex. Without `model` the real ones are used, with the person's own
  * accounts; ONLY=gemini or ONLY=codex then leaves the other one out.
  */
-export async function startAssistant({ braveArgs, model, codex, fixtureFile = "fixture.html" }) {
+export async function startAssistant({ braveArgs, model, codex, fixtureFile = "fixture.html", isReady = hasElements }) {
   const work = mkdtempSync(join(tmpdir(), "dickdive-test-"));
   const config = join(work, "config");
   const env = { ...process.env, XDG_RUNTIME_DIR: work, XDG_CONFIG_HOME: config };
@@ -62,8 +64,7 @@ export async function startAssistant({ braveArgs, model, codex, fixtureFile = "f
     const page = await brave.attach("page");
     const address = `http://127.0.0.1:${server.address().port}/`;
     await page.navigate(address);
-    const connected = async () => /^(link|button) /m.test(await ask("listele"));
-    await until(connected, "the extension to connect");
+    await until(async () => isReady(await ask("listele")), "the extension to connect");
     return { ask, page, address, coreExited, titles: brave.titles, worker: () => brave.attach("service_worker"), close };
   } catch (error) {
     await close();

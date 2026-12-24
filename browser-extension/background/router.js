@@ -1,10 +1,13 @@
+import { controlMedia } from "./media.js";
 import { goBack, openAddress, settle } from "./navigation.js";
 import { callPage } from "./page.js";
 import { takeScreenshot } from "./screenshot.js";
+import { closeTab, goForward, newTab, reload, switchTab } from "./tabs.js";
 
 const handlers = {
   "page.snapshot": (params) => callPage("snapshot", params),
   "page.scroll": (params) => callPage("scroll", params),
+  "page.edge": (params) => callPage("scrollToEdge", params),
   "page.back": goBack,
   "page.settle": settle,
   "page.screenshot": takeScreenshot,
@@ -14,6 +17,12 @@ const handlers = {
   "element.click": (params) => callPage("click", params),
   "element.type": (params) => callPage("type", params),
   "tabs.open": openAddress,
+  "tabs.new": newTab,
+  "tabs.close": closeTab,
+  "tabs.reload": reload,
+  "tabs.forward": goForward,
+  "tabs.switch": switchTab,
+  "media.control": controlMedia,
 };
 
 export async function handleRequest(method, params) {

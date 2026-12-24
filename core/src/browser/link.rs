@@ -75,6 +75,11 @@ impl BrowserLink {
             .await
     }
 
+    /// Does something the extension knows by name and answers nothing to.
+    pub async fn perform(&self, method: &str, params: Value) -> Result<()> {
+        self.tell(method, params).await
+    }
+
     pub async fn scroll(&self, down: bool) -> Result<()> {
         self.tell("page.scroll", json!({ "down": down })).await
     }

@@ -24,13 +24,13 @@ const otherAddress = `http://localhost:${otherSite.address().port}/`;
 const model = await startFakeModel({
   "öteki siteyi aç ve başlat": turns([open(otherAddress, false)], [click("Başlat")]),
   "lofi ara": [type("Sitede ara", "lofi", { submit: true })],
-  "geri dön": [back()],
+  "eskiye götür": [back()],
   "not al": [type("Not defteri", "süt al")],
   "e-postamı yaz ve gir": [type("E-posta", "ben@ornek.com", { done: false }), click("Giriş yap")],
   "selam yolla": turns([type("Mesaj yaz", "selam", { submit: true, done: false })], [say("Gönderdim.")]),
   "şifremi yaz": turns(...Array(3).fill([type("Şifre", "1234")])),
   "en alttakine bas": [click("Uzak düğme")],
-  "aşağı in": [scroll(true)],
+  "biraz ilerle": [scroll(true)],
   "yanlışını düzelt": turns([click("Örtülü düğme")], [click("Giriş yap")]),
   "bitmeyen iş": turns(...Array(20).fill([scroll(true, false)]), [say("")]),
   "adresi yaz": turns([say("https://localhost:1/")], [say("Açtım.")]),
@@ -50,7 +50,7 @@ const tests = {
     await until(async () => (await title(page)) === "Sonuçlar: lofi", "the results");
   },
   "goes back": async ({ ask, page }) => {
-    assert.match(await ask("geri dön"), /Önceki sayfaya dönüldü/);
+    assert.match(await ask("eskiye götür"), /Önceki sayfaya dönüldü/);
     await until(async () => (await title(page)) === "Deneme sayfası", "the previous page");
   },
   "replaces text in rich editors": async ({ ask, page }) => {
@@ -84,7 +84,7 @@ const tests = {
     assert.match(await ask("üşenme"), /^“Giriş yap” tıklandı/);
   },
   "scrolls": async ({ ask, page }) => {
-    await ask("aşağı in");
+    await ask("biraz ilerle");
     assert.ok((await page.evaluate("scrollY")) > 100);
     await page.evaluate("scrollTo(0, 0)");
   },
@@ -96,7 +96,7 @@ const tests = {
     assert.equal(await title(page), "Tıklandı: Giriş yap");
   },
   "remembers the conversation": async () => {
-    assert.match(lastMessage(), /ÖNCEKİ KONUŞMA:[^]*Kullanıcı: aşağı in\n\(İşlem yapıldı: Sayfa aşağı kaydırıldı\)/);
+    assert.match(lastMessage(), /ÖNCEKİ KONUŞMA:[^]*Kullanıcı: biraz ilerle\n\(İşlem yapıldı: Sayfa aşağı kaydırıldı\)/);
   },
   "asks before sending a message, then goes on": async ({ ask, page }) => {
     assert.match(await ask("selam yolla"), /“selam” yazıp göndereyim mi/);
@@ -115,7 +115,7 @@ const tests = {
   "opens an address the model only wrote down": async ({ ask }) => {
     assert.equal(await ask("adresi yaz"), "Açtım.");
     assert.match(lastMessage(), /localhost:1 açıldı/);
-    await ask("geri dön");
+    await ask("eskiye götür");
   },
   "stops when told to": async ({ ask, page }) => {
     const running = ask("bitmeyen iş");
@@ -133,7 +133,7 @@ const tests = {
     return `${elapsed} ms, the site needs 500 and is given 900 to add more`;
   },
   "goes back to the tab it came from": async ({ ask, page }) => {
-    await ask("geri dön");
+    await ask("eskiye götür");
     assert.equal(await page.evaluate("document.visibilityState"), "visible");
     assert.match(await ask("listele"), /Gönder/);
   },

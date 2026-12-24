@@ -44,15 +44,26 @@
     return element.scrollHeight > element.clientHeight + 1 && /auto|scroll/.test(overflowY);
   }
 
-  /** Scrolls whatever is in the middle of the screen by most of its height. */
-  function scroll({ down }) {
+  /** Whatever scrolls in the middle of the screen, which may not be the page. */
+  function scroller() {
     let target = deepElementFromPoint({ x: innerWidth / 2, y: innerHeight / 2 });
     while (target && !canScroll(target)) target = target.parentElement;
-    target ??= document.scrollingElement;
+    return target ?? document.scrollingElement;
+  }
+
+  /** Scrolls by most of a screen. */
+  function scroll({ down }) {
+    const target = scroller();
     const before = target.scrollTop;
     const step = Math.min(target.clientHeight, innerHeight) * 0.85;
     target.scrollBy({ top: down ? step : -step, behavior: "instant" });
     if (target.scrollTop === before) throw new Error("sayfa bu yönde daha fazla kaymıyor");
+    return {};
+  }
+
+  function scrollToEdge({ down }) {
+    const target = scroller();
+    target.scrollTo({ top: down ? target.scrollHeight : 0, behavior: "instant" });
     return {};
   }
 
@@ -75,5 +86,5 @@
     pressAt(element, point);
   }
 
-  Object.assign(globalThis.dickdive, { reveal, click, scroll, back, pressAt });
+  Object.assign(globalThis.dickdive, { reveal, click, scroll, scrollToEdge, back, pressAt });
 })();
