@@ -1,8 +1,8 @@
 # dickdive
 
-Linux için hızlı bir masaüstü asistanı. Yazarak ya da konuşarak ne istediğini
-söylersin; Brave'de senin yerine tıklar, yazar, arar ve soruları cevaplar. Ne
-yaptığını ekranın üstündeki balonda ve kendi imleciyle gösterir.
+Linux için, ekranı canlı gören bir masaüstü asistanı. Yazarak ya da konuşarak ne
+istediğini söylersin; gerçek fare ve klavyeyle, açık olan her uygulamada senin
+yerine yapar. Ne yaptığını ekranın üstündeki balonda gösterir.
 
 Ubuntu'da (GNOME 50, Wayland) çalışır.
 
@@ -13,22 +13,22 @@ Uygulamalar menüsünden **dickdive**'ı aç. Kendiliğinden başlamaz.
 | Kısayol | Ne yapar |
 |---|---|
 | `Ctrl+Alt+Boşluk` | Yazmak için balonu açar. Yukarı ok önceki istekleri getirir |
-| `Ctrl+Alt+V` | Dinler ve söylediğini yapar. Susunca kendisi başlar |
+| `Ctrl+Alt+V` | Konuşmayı başlatır: dinler, yapar, yine dinler. Tekrar basınca ya da 15 saniye sessizlikte biter |
 | `Ctrl+Alt+Y` | Dinler ve söylediğini açık olan uygulamaya yazar |
 | `Esc` | Balonu kapatır, dinlemeyi ve yapılan işi durdurur |
 
 Normal cümleyle konuş:
 
-- `youtube'dan lofi çal`, `şarkıyı durdur`, `sesi kapat`
-- `github'da whisper.cpp ara`, ardından `ilk depoyu aç`
-- `bu sayfa ne hakkında`, `arama kutusu nerede`, `bu resimde ne yazıyor`
-- `geri dön`, `sekmeyi kapat`, `en alta in`
+- `hesap makinesini aç ve 27 çarpı 14 hesapla`
+- `wikipedia'da Ankara maddesini aç`, ardından `tarihçe bölümüne in`
+- `bu ekranda ne var`, `ses ayarı nerede, göster`
+- `youtube'dan lofi çal`, `şarkıyı durdur`, `geri dön`, `sekmeyi kapat`
 
-Aynı isteğe iki kez aynı şeyi yaptıysa üçüncüsünde düşünmeden yapar. Yanlış
-öğrendiyse `yanlış` de, unutur.
+Fare tektir ve önce senindir: sen oynatırken asistan bekler. Çalışırken imlecin
+çevresinde mor bir halka olur.
 
 Silme, gönderme, ödeme ve tanımadığı karmaşık adresleri açma öncesinde onay
-ister. Şifre alanlarına hiç yazmaz.
+ister. Tanıdığı şifre alanlarına yazmaz.
 
 Kapatmak için simgesine sağ tıklayıp **Kapat**'ı seç ya da `çık` yaz.
 Uçbirimden de çalışır: `dickdive ask bu sayfa ne hakkında`
@@ -47,26 +47,22 @@ adımları ekrana yazar. Kaldırmak için: `./scripts/uninstall.sh`
 
 ### Yapay zekâ
 
-İkisinden biri yeter, ikisi birlikte en iyisi:
-
-- **Gemini**, hızlı cevaplar için.
+- **Gemini** ekranı izler ve seni dinler.
   [Ücretsiz bir anahtar](https://aistudio.google.com/apikey) alıp
   `~/.config/dickdive/gemini.key` dosyasına koy.
-- **Codex**, zor işler için ve Gemini'nin hakkı bitince. Kurulu ve giriş yapılmış
-  olması yeter; ChatGPT aboneliğinin Codex hakkını kullanır.
+- **Codex** isteğe bağlıdır. Canlı bağlantı kurulamazsa Brave'deki işleri Gemini
+  ile birlikte eski yöntemle yapar; ChatGPT aboneliğinin Codex hakkını kullanır.
 
 ### Gizlilik
 
-Sesin ve öğrendikleri bilgisayarından çıkmaz. Günlük komutlar da yapay zekâya
-gitmez. Geri kalan isteklerde Google'a veya OpenAI'a şunlar gönderilir:
+Ekranın ve sesin yalnızca bir istek sürerken Google'a gider. O sırada GNOME üst
+çubukta turuncu paylaşım simgesini gösterir.
 
-- sayfanın adresi (`?` sonrası hariç), başlığı, yazıları ve öğe adları
-- son dört isteğin ve cevapları
-- görüntü gerektiğinde sayfanın ekran görüntüsü; şifre veya kart alanı varsa
-  alınmaz
-
-Ücretsiz Gemini'de Google bu verileri ürünlerini geliştirmek için kullanabilir.
-Özel sayfalarda kullanma.
+- Çalıştığın ekranda görünen **her şey** gönderilir, bildirimler de.
+- Ücretsiz Gemini'de Google bunları ürünlerini geliştirmek için kullanır. Özel
+  bir şey açıkken kullanma.
+- Dikte (`Ctrl+Alt+Y`) ve günlük komutların yazıyla verileni bilgisayarından
+  çıkmaz.
 
 ## Geliştirme
 

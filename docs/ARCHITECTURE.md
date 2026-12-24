@@ -2,18 +2,18 @@
 
 ```
 GNOME eklentisi  <-- D-Bus -->  çekirdek  <-- Unix soketi -->  Brave eklentisi
-balon, imleç,                   kararlar                       sayfayı okuma,
-çizim, kısayol                    |   |                        tıklama, yazma
-                                  |   +-- Gemini, Codex
-                                  +------ ses programı
+balon, çizim, kısayol,          kararlar                       sayfa bilgisi,
+gerçek fare ve klavye             |   |                        sekmeler, müzik
+                                  |   +-- Gemini Live: ekran ve ses
+                                  +------ dikte programı
 ```
 
 | Klasör | Görevi |
 |---|---|
 | `core/` | İsteği anlar, yerine getirir, parçaları bağlar |
-| `voice/` | Konuşmayı yazıya çevirir; yalnızca gerektiğinde çalışır |
+| `voice/` | Dikteyi bilgisayarda yazıya çevirir; yalnızca gerektiğinde çalışır |
 | `browser-extension/` | Sayfayı okur ve üzerinde işlem yapar |
-| `shell-extension/` | Gösterir ve kısayolları yakalar |
+| `shell-extension/` | Gösterir, kısayolları yakalar, fareyi ve klavyeyi kullanır |
 | `desktop/`, `scripts/` | Menü simgesi, kurulum ve kontroller |
 | `tests/` | Uçtan uca testler; ortak kısımlar `support/` içinde |
 
@@ -21,53 +21,57 @@ balon, imleç,                   kararlar                       sayfayı okuma,
 
 | Modül | Görevi |
 |---|---|
-| `command/` | İstekler: refleksler, alışkanlıklar, çok adımlı işler, onay, ses |
-| `model/` | Yapay zekâ. Kime sorulacağını `router.rs` seçer |
+| `command/` | İstekler. Canlı oturum `watch.rs`, yapılan işler `doer.rs`, onay kuralları `caution.rs` |
+| `live/` | Ekranı izleyen modelle bağlantı ve ona verilen araçlar |
+| `senses/` | Ekran görüntüsü ve mikrofon |
+| `model/` | Canlı bağlantı yokken kullanılan eski yol |
 | `browser/`, `shell/` | İki eklentiyle konuşur |
 | `voice.rs` | Ses programını başlatır ve dinler |
 
 ## Bir istek nasıl işlenir
 
-1. **Komut:** `tıkla`, `göster`, `evet`, `dur` gibi sözler doğrudan çalışır.
-2. **Refleks:** "şarkıyı durdur", "youtube'dan lofi çal" gibi günlük istekler
-   kalıbından tanınır. Yapay zekâya gitmez, kota harcamaz.
-3. **Alışkanlık:** Model aynı isteğe aynı sitede iki kez aynı cevabı verdiyse
-   üçüncüsünde sorulmaz. "İlk", "bu" gibi anlamı değişen istekler ve onay gerektiren
-   işlemler öğrenilmez.
-4. **Model:** Geri kalan her şey sayfanın içeriğiyle birlikte modele sorulur.
-   Gemini hızlı olduğu için önce ona. Gemini susarsa, hakkı biterse ya da bir adım
-   başarısız olursa Codex'e.
-
-Model her işlemde geriye ne kaldığını söyler. Bir şey kaldıysa sayfa durulunca
-yeniden okunur ve sorulur, kalmadıysa iş biter.
+1. **Komut:** `evet`, `dur`, `çık` gibi sözler doğrudan çalışır.
+2. **Refleks:** "şarkıyı durdur", "youtube'dan lofi çal" gibi yazılan günlük
+   istekler kalıbından tanınır ve yapay zekâya gitmez.
+3. **Canlı oturum:** Geri kalan her şey ve bütün konuşmalar. Ekran görüntüsü
+   istekle birlikte gider, model tek adım söyler, adım yapılır, yeni görüntü
+   sonuçla birlikte döner. Model `finish` deyince biter.
+4. **Eski yol:** Canlı bağlantı kurulamazsa istek Brave sayfasının içeriğiyle
+   Gemini'ye ya da Codex'e sorulur. Yalnızca Brave'de çalışır, imleci kullanmaz.
 
 ## Kararlar
 
-**Hız**
+**Gerçek imleç**
 
-- Öğeler sayfadan okunur, ekran görüntüsü yalnızca model isterse alınır.
-- Adımlar, cevabın bitmesi beklenmeden geldikçe uygulanır.
-- İmleç yalnızca gösteridir; tıklama onu beklemez.
-- Boş sayfa modele sorulmaz, dolması beklenir. Sonuçsuz işlem tekrarlanmaz.
+- Wayland'de tek imleç vardır ve sanal bir fareyle oynatılır. Gösterilen neyse
+  tıklayan odur; ayrıca çizilmiş bir imleç yoktur.
+- Kişi fareyi oynatırsa el durur, fare yarım saniye kıpırdamayınca yeniden dener.
+
+**Görmek**
+
+- Görüntü, işlemin sonucunun içinde gönderilir. Ayrı gönderildiğinde model yeni
+  görüntüyü 5 denemenin 5'inde kaçırdı, sonucun içinde 6'da 6 gördü.
+- Bir işlemden sonra ekranın durulması beklenir, en çok 1,2 saniye.
+- Penceresi gelmeyen uygulama açılmış sayılmaz. Modelin sesli söylediği değil,
+  yalnızca `finish` ile verdiği cevap gösterilir.
+- Çalışılan pencere hangi ekrandaysa o izlenir.
 
 **Güvenlik**
 
 - Onay kuralını program uygular, model değil: model sayfadaki bir yazıya kanabilir.
-- Öğe numaraları sayfaya bağlıdır. Sayfa değiştiyse eski numarayla tıklanmaz.
+- Düğmenin adı Brave'e de sorulur; modelin zararsız bir ad vermesi yetmez.
+- Enter mesaj gönderebilir, komut çalıştırabilir. Arama kutusu ve adres çubuğu
+  gibi bilinen yerler dışında sorulur.
+- Fareyi ve klavyeyi eklentiden yalnızca dickdive isteyebilir.
 - Codex'in araçları kapalıdır; dosyalara ve komutlara erişemez, yalnızca cevap verir.
 - Brave çekirdeğe native messaging ile bağlanır, web sayfaları ulaşamaz.
 
 **Hafiflik**
 
 - Hiçbir şey kendiliğinden başlamaz.
-- Ses ayrı bir programdır: 1 GB'tan fazla ekran kartı belleği ister ve üç dakika
+- Dikte ayrı bir programdır: 1 GB'tan fazla ekran kartı belleği ister ve üç dakika
   kullanılmayınca kapanıp hepsini geri verir.
 - GNOME eklentisinde karar mantığı yoktur, çünkü oradaki hata masaüstünü dondurur.
-
-**Ekrandaki yer**
-
-- Pencerenin yeri GNOME'dan, sayfanın yüksekliği Brave'in eklenti arayüzünden gelir.
-  Sayfanın bildirdiği boyut kullanılmaz; Brave onu gizlilik için değiştirir.
 
 ## Neden AGY yok
 

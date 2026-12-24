@@ -2,54 +2,47 @@
 
 ## Bitenler
 
-- [x] **Görünen kısım:** balon, kendi imleci, çerçeve ve notlar
-- [x] **Brave:** tıklama, yazma, kaydırma, sekmeler, gizli ve yazısız düğmeler
-- [x] **Yapay zekâ:** Gemini ile hızlı cevaplar, Codex ile zor işler
-- [x] **Çok adımlı işler:** yap, sonucu gör, devam et; son dört isteği hatırla
-- [x] **Göz:** gerektiğinde ekran görüntüsüne bakma ve gördüğüne tıklama
-- [x] **Refleksler:** günlük istekler yapay zekâsız ve anında
-- [x] **Alışkanlıklar:** iki kez aynı yapılan işi üçüncüsünde sormadan yapma
+- [x] **Canlı göz:** ekranı Gemini Live ile izleme, bütün uygulamalarda çalışma
+- [x] **Gerçek imleç:** hareket, tıklama, sürükleme, kaydırma, klavye
+- [x] **Konuşma:** dinle, yap, yine dinle; dikte bilgisayarda
+- [x] **Onay:** gönderme, silme, ödeme ve terminal komutları için
+- [x] **İki ekran:** iş hangi ekrandaysa orası izlenir
+- [x] **Refleksler:** yazılan günlük istekler yapay zekâsız ve anında
 
 ## Gerçek oturumda denenecekler
 
-- [ ] Sesle istek ve dikte
-- [ ] Konuşurken müziğin susması
-- [ ] Yeni balon
-- [ ] Alışkanlıklar
+- [ ] Yeni imleç ve ekran izleme
+- [ ] Gerçek sesle konuşma
+- [ ] Discord, VS Code, Steam gibi uygulamalar
+- [ ] Ücretsiz hakkın gün içinde ne kadar yettiği
 
 ## Ölçümler
 
-24 Aralık 2026, test ortamı:
+24 Aralık 2026, test ortamı, `gemini-4-live`, ücretsiz hesap:
 
 | Ne | Süre |
 |---|---|
-| Balonun açılması | 30 ms altı |
+| Bağlanma ve ekranı izlemeye başlama | yaklaşık 1 sn; balon açılınca önceden yapılır |
+| İstekten ilk tıklamaya | 1,2-2 sn |
+| Her ek adım | 1-2 sn |
+| Söz bitince tıklama kararı | yaklaşık 1 sn |
+| Hesap makinesini açıp hesaplama | 10,5 sn |
+| Vikipedi'den bir bilgi bulma | 6 sn |
 | Refleks ("şarkıyı durdur") | 10 ms civarı |
-| "lofi çal", video açılana kadar | 1-2,5 sn |
-| Gemini ile tek adımlık istek | ortanca 0,6-0,8 sn, ara sıra 6 sn |
-| Codex (Terra, düşük) ile tek adımlık istek | 2-3 sn |
-| Codex ile görsel istek | 3-4 sn |
-| Cümle bitince yazıya dökülmesi | yaklaşık 0,9 sn |
 
-Doğruluk:
-
-- Gemini, Vikipedi benzeri sayfada tek adımlık istekler: 24/24
-- Codex, Vikipedi'de art arda işler: 6/6; GitHub, Hacker News, DuckDuckGo: 8/9
-- Türkçe konuşma tanıma, 40 FLEURS kaydı: %8,4 kelime hatası
-
-Sınırlar: Gemini 3.5 Flash-Lite dakikada 15, günde 500 istek.
+`gemini-3.8-live` adım başına daha hızlı ama hesap makinesinde döngüye girdi.
 
 ## Bilinen eksikler
 
-- Sayfaya gömülü çerçevelerin (iframe) içi okunmuyor.
-- Brave'in kenar çubuğu soldaysa çizimler kayar.
-- Asistanın geçtiği sayfaları Brave'in kendi geri düğmesi atlayabilir. `geri dön`
-  bundan etkilenmez.
-- Codex bazen müzik açmayı reddediyor. Refleksler bu yüzden modele sormadan çalar.
-- Codex bağlantısı deneysel bir arayüz kullanıyor, bir güncellemede bozulabilir.
+- Model bazen yapmadığı işe yaptım diyebilir. Pencere ve yazı denetimleri bunu
+  azaltır, bitirmez.
+- "Müzik durunca bana söyle" gibi beklemeli işleri yapamıyor.
+- Şifre alanını Brave'de ve bunu bildiren uygulamalarda tanır, hepsinde değil.
+- Oyunlar için uygun değil.
+- Eski yolda Brave'in kenar çubuğu soldaysa çizimler kayar.
 
 ## Sırada
 
-1. Gömülü çerçeveler
-2. Çok adımlı işleri de öğrenmek
-3. Brave dışındaki uygulamalar ve ekrana daha sık bakma (daha güçlü model gerekir)
+1. Gerçek kullanımda çıkan hatalar
+2. Canlı yol yeterli bulunursa eski yolu kaldırmak
+3. Uygulama açma ve geçme için refleksler
