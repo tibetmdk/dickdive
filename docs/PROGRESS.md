@@ -1,6 +1,6 @@
 # İlerleme
 
-## 1. Görünen kısım (sürüyor)
+## 1. Görünen kısım (bitti)
 
 - [x] Proje iskeleti
 - [x] Brave eklentisi: sayfayı okuma ve tıklama
@@ -8,7 +8,7 @@
 - [x] GNOME eklentisi: balon, imleç, çizim
 - [x] Kurulum ve kaldırma betikleri
 - [x] Uygulama menüsünden açma ve kapatma
-- [ ] Gerçek oturumda deneme
+- [x] Gerçek oturumda deneme
 
 Test ortamında ölçülen süreler: balonun açılması 30 ms altı, küçük bir sayfada
 adıyla bulup tıklama ortanca 2 ms.
