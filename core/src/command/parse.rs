@@ -1,7 +1,7 @@
 //! Commands simple enough to need no model. Everything else goes to the model.
 
 use super::matching::fold;
-use super::phrase::without_full_stop;
+use super::phrase::{Phrase, without_full_stop};
 
 #[derive(Debug, PartialEq)]
 pub enum Command {
@@ -16,17 +16,26 @@ pub enum Command {
 
 /// Reads commands such as "tıkla Giriş yap", "göster Sepet", "listele" and "çık".
 pub fn parse(text: &str) -> Option<Command> {
-    let text = without_full_stop(text);
-    let (verb, target) = text.split_once(' ').unwrap_or((text, ""));
+    alone(&Phrase::new(text).words().join(" ")).or_else(|| with_target(without_full_stop(text)))
+}
+
+fn alone(words: &str) -> Option<Command> {
+    Some(match words {
+        "listele" => Command::List,
+        "evet" | "onayla" | "olur" | "tamam" | "tamam yap" | "evet yap" => Command::Approve,
+        "hayir" | "iptal" | "vazgec" | "yapma" | "hayir yapma" => Command::Decline,
+        "dur" => Command::Stop,
+        "cik" => Command::Quit,
+        _ => return None,
+    })
+}
+
+fn with_target(text: &str) -> Option<Command> {
+    let (verb, target) = text.split_once(' ')?;
     let target = target.trim().to_owned();
-    match (fold(verb).as_str(), target.is_empty()) {
-        ("tikla", false) => Some(Command::Click(target)),
-        ("goster", false) => Some(Command::Show(target)),
-        ("listele", true) => Some(Command::List),
-        ("evet" | "onayla" | "olur", true) => Some(Command::Approve),
-        ("hayir" | "iptal" | "vazgec", true) => Some(Command::Decline),
-        ("dur", true) => Some(Command::Stop),
-        ("cik", true) => Some(Command::Quit),
+    match fold(verb).as_str() {
+        "tikla" => Some(Command::Click(target)),
+        "goster" => Some(Command::Show(target)),
         _ => None,
     }
 }
@@ -44,7 +53,7 @@ mod tests {
         assert_eq!(parse("goster Sepet"), Some(Command::Show("Sepet".into())));
         assert_eq!(parse(" listele "), Some(Command::List));
         assert_eq!(parse("Çık"), Some(Command::Quit));
-        assert_eq!(parse("Evet."), Some(Command::Approve));
+        assert_eq!(parse("Evet, lütfen."), Some(Command::Approve));
     }
 
     #[test]

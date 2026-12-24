@@ -34,7 +34,7 @@ export async function startFakeModel(replies) {
     response.end();
   }).listen(0, "127.0.0.1");
   await once(server, "listening");
-  return { url: `http://127.0.0.1:${server.address().port}`, seen, close: () => server.close() };
+  return { replies, url: `http://127.0.0.1:${server.address().port}`, seen, close: () => server.close() };
 }
 
 const refOf = (message, name) => Number(message.match(new RegExp(`^(\\d+) \\S+ ${name}( \\((ekran dışı|gizli)\\))?$`, "m"))?.[1] ?? 0);

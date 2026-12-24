@@ -20,6 +20,25 @@ export async function controlMedia({ command }) {
   throw new Error("çalan bir şey bulamadım");
 }
 
+// Tabs silenced while the person speaks.
+let hushed = [];
+
+/** Silences everything that plays, so that it does not drown out the person. */
+export async function hush() {
+  const tabs = await chrome.tabs.query({ audible: true, muted: false });
+  hushed = [...hushed, ...tabs.map((tab) => tab.id)];
+  await setMuted(hushed, true);
+}
+
+export async function unhush() {
+  await setMuted(hushed, false);
+  hushed = [];
+}
+
+// A tab may have been closed in the meantime.
+const setMuted = (ids, muted) =>
+  Promise.all(ids.map((id) => chrome.tabs.update(id, { muted }).catch(() => {})));
+
 /** Opens the first video once the results of a search have loaded. */
 export async function playFirst({ results }) {
   const deadline = Date.now() + RESULTS_LIMIT_MS;

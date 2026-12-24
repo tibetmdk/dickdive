@@ -1,10 +1,12 @@
 //! Takes requests and dictation by voice.
 
 use anyhow::{Result, bail};
+use serde_json::json;
 
+use super::reply::Reply;
 use super::run::Commander;
 use crate::shell::Bubble;
-use crate::voice::Heard;
+use crate::voice::{Heard, Listening};
 
 /// What to do with the words.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,13 +25,21 @@ impl Commander {
             return;
         }
         self.prepare();
-        match self.hear().await {
+        match self.hear("").await {
             Ok(Some(words)) if purpose == Purpose::Dictation => {
                 self.overlay.insert_text(&words);
                 self.overlay.hide_bubble();
             }
             Ok(Some(words)) => {
-                self.execute(&words).await;
+                let mut reply = self.execute(&words).await;
+                // Asked aloud, so the answer may be given aloud as well.
+                while let Reply::Question(question) = &reply {
+                    let Ok(Some(words)) = self.hear(question).await else {
+                        self.overlay.show(reply.into_bubble());
+                        return;
+                    };
+                    reply = self.execute(&words).await;
+                }
             }
             Ok(None) => self.overlay.hide_bubble(),
             Err(error) => {
@@ -40,31 +50,49 @@ impl Commander {
         }
     }
 
-    /// Returns nothing when nobody spoke or listening was stopped.
-    async fn hear(&self) -> Result<Option<String>> {
+    /// Shows `question` until somebody speaks. Returns nothing when nobody does,
+    /// or when listening is stopped.
+    async fn hear(&self, question: &str) -> Result<Option<String>> {
         let mut listening = self.voice.listen().await?;
         *self.speaking.lock().unwrap() = Some(listening.finisher()?);
         let _busy = self.overlay.busy();
-        let mut words = String::new();
+        self.tell_browser("media.hush");
+        let heard = self.follow_speech(&mut listening, question).await;
+        self.tell_browser("media.unhush");
+        self.speaking.lock().unwrap().take();
+        heard
+    }
+
+    /// Shows the words while they are spoken.
+    async fn follow_speech(
+        &self,
+        listening: &mut Listening,
+        question: &str,
+    ) -> Result<Option<String>> {
+        let mut words = question.to_owned();
         let mut level = 0.0;
-        let heard = loop {
+        loop {
             self.overlay.show(Bubble::Listening {
                 words: words.clone(),
                 level,
             });
             let heard = tokio::select! {
                 heard = listening.next() => heard?,
-                () = self.stop_requested() => break None,
+                () = self.stop_requested() => return Ok(None),
             };
             match heard {
                 Heard::Level(loudness) => level = loudness,
                 Heard::Partial(text) => words = text,
-                Heard::Final(text) => break Some(text),
-                Heard::Nothing => break None,
+                Heard::Final(text) => return Ok(Some(text)),
+                Heard::Nothing => return Ok(None),
                 Heard::Failed(reason) => bail!(reason),
             }
-        };
-        self.speaking.lock().unwrap().take();
-        Ok(heard)
+        }
+    }
+
+    /// Listening works just as well without a browser, so nothing waits for it.
+    fn tell_browser(&self, method: &'static str) {
+        let browser = self.browser.clone();
+        tokio::spawn(async move { browser.perform(method, json!({})).await });
     }
 }

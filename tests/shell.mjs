@@ -109,6 +109,17 @@ const tests = {
     await until(async () => (await words()) === "Duydum.", "the answer", 80);
     assert.match(model.seen.at(-1).message, /İSTEK: Güreşçi arkadaşları da/);
   },
+  "a spoken question can be answered aloud": async ({ page }) => {
+    await page.evaluate("document.title = 'Temiz'");
+    // The recording is no yes or no, so it counts as a new request.
+    const before = model.seen.length;
+    model.replies["*"] = turns([click("Gönder")], [say("Peki.")]);
+    await press("Control_L", "Alt_L", "v");
+    await until(() => evaluate("ext._bubble._view.text === 'Peki.'"), "the second answer", 200);
+    assert.equal(model.seen.length - before, 2);
+    assert.notEqual(await page.evaluate("document.title"), "Tıklandı: Gönder");
+    model.replies["*"] = [say("Duydum.")];
+  },
   "dictation is typed into the page": async ({ page }) => {
     await page.evaluate("document.querySelector('#mail').value = ''; document.querySelector('#mail').focus()");
     await until(async () => {

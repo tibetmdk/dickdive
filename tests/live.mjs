@@ -1,7 +1,7 @@
 // Whole tasks on real sites with the real model. Like accuracy.mjs this needs
 // the network and a key, and sites change, so check.sh does not run it. Set
 // FIRST_VISIT=1 to also meet YouTube's cookie dialog:
-//   dbus-run-session --config-file=tests/support/dbus.conf -- node tests/live.mjs [video] [sight] [reading]
+//   dbus-run-session --config-file=tests/support/dbus.conf -- node tests/live.mjs [video] [sight] [reading] [elsewhere]
 // Takes about 40 of the 500 free requests a day.
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -32,6 +32,17 @@ const journeys = {
     { ask: "nüfusu kaç kişi", answer: /15[.,]\d{3}[.,]\d{3}|15[.,]\d+ milyon/ },
     { ask: "peki ankara'nınki kaç", answer: /5[.,]\d{3}[.,]\d{3}|5[.,]\d+ milyon|[56] milyon/ },
     { ask: "burada ankara'yı ara ve maddesini aç", address: /tr\.wikipedia\.org\/wiki\/Ankara/ },
+  ],
+  elsewhere: [
+    { ask: "github'da whisper.cpp ara", address: /github\.com\/search/, pause: 2500 },
+    { ask: "ilk depoyu aç", address: /github\.com\/[\w.-]+\/whisper/i, pause: 2000 },
+    { ask: "bu projenin lisansı ne", answer: /MIT/ },
+    { ask: "issues sekmesine geç", address: /\/issues/, pause: 2000 },
+    { ask: "hacker news'i aç", address: /news\.ycombinator\.com/ },
+    { ask: "en çok puan alan haberi söyle", answer: /\d+/ },
+    { ask: "ilk haberin yorumlarını aç", address: /item\?id=/ },
+    { ask: "duckduckgo'da istanbul hava durumu ara", address: /duckduckgo\.com\/\?.*q=/, pause: 2500 },
+    { ask: "ilk sonucu aç", address: /^(?!.*duckduckgo\.com)/ },
   ],
 };
 const chosen = process.argv.slice(2);
