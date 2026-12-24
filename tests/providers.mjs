@@ -26,13 +26,13 @@ const tests = {
     assert.equal(await ask("merhaba"), "Ben Gemini.");
     assert.equal(asked("turn/start").length, 0);
   },
-  "falls back on Codex when the quota is used up": async ({ ask }) => {
-    assert.equal(await ask("kota bitti konuş"), "Ben Codex.");
-  },
   "has Codex sort out a failed step": async ({ ask, page }) => {
     assert.match(await ask("önce yanlış"), /^“Giriş yap” tıklandı/);
     assert.equal(await page.evaluate("document.title"), "Tıklandı: Giriş yap");
     assert.match(asked("turn/start").at(-1).params.input.at(-1).text, /Başarısız/);
+  },
+  "falls back on Codex when the quota is used up": async ({ ask }) => {
+    assert.equal(await ask("kota bitti konuş"), "Ben Codex.");
   },
   "gives Codex no way to act by itself": async () => {
     const { params, args } = asked("thread/start")[0];

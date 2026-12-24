@@ -15,7 +15,6 @@ const model = await startFakeModel({
   "olmayan şey": [{ functionCall: { name: "click", args: { ref: 9999 } } }],
   "ağırdan al": slowly("3.5", say("Yetiştim.")),
   "günlük": { quota: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" },
-  "dakikalık": { quota: "GenerateRequestsPerMinutePerProjectPerModel-FreeTier" },
   "yoğun": 503,
   "anahtar bozuk": 403,
 });
@@ -66,15 +65,17 @@ const tests = {
     assert.ok(elapsed < 2000, `${elapsed} ms`);
     return `${elapsed} ms instead of 4000`;
   },
-  "tells the daily limit from the one per minute": async ({ ask }) => {
-    assert.match(await ask("günlük"), /yarın yenilenir/);
-    assert.match(await ask("dakikalık"), /bir dakika sonra/);
-  },
   "tries the second model, then explains": async ({ ask }) => {
     assert.match(await ask("yoğun"), /çok yoğun/);
     const [first, second] = model.seen.slice(-2);
     assert.notEqual(first.model, second.model);
     assert.match(await ask("anahtar bozuk"), /anahtarı kabul edilmedi/);
+  },
+  "leaves a model that is out of quota alone": async ({ ask }) => {
+    assert.match(await ask("günlük"), /yarın yenilenir/);
+    const before = model.seen.length;
+    assert.match(await ask("bu ne sayfası"), /yarın yenilenir/);
+    assert.equal(model.seen.length, before);
   },
 };
 

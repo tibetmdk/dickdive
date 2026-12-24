@@ -2,6 +2,7 @@
 
 mod decoder;
 mod request;
+mod rest;
 
 use std::time::Duration;
 
@@ -15,6 +16,7 @@ use super::provider::{Refusal, Steps, first_answer};
 use super::{Effort, Prompt};
 use crate::settings;
 use decoder::Decoder;
+use rest::{Limit, Rest};
 
 const BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -31,6 +33,7 @@ const SILENCE_TIMEOUT: Duration = Duration::from_secs(8);
 pub struct Gemini {
     http: Client,
     base_url: String,
+    rest: Rest,
 }
 
 impl Gemini {
@@ -48,6 +51,7 @@ impl Gemini {
         Ok(Self {
             http,
             base_url: settings::model_url().unwrap_or_else(|| BASE_URL.to_owned()),
+            rest: Rest::default(),
         })
     }
 
@@ -68,7 +72,10 @@ impl Gemini {
         Ok(read(response))
     }
 
-    async fn ask(&self, model: &str, body: &Value) -> Result<Response, Refusal> {
+    async fn ask(&self, model: &'static str, body: &Value) -> Result<Response, Refusal> {
+        if let Some(limit) = self.rest.of(model) {
+            return Err(Refusal::temporary(explain_limit(limit)));
+        }
         let url = format!(
             "{}/models/{model}:streamGenerateContent?alt=sse",
             self.base_url
@@ -84,10 +91,18 @@ impl Gemini {
             return Ok(response);
         }
         tracing::warn!(model, %status, "the model refused");
-        let details = response.text().await.unwrap_or_default();
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            let details = response.text().await.unwrap_or_default();
+            let limit = match details.contains("PerDay") {
+                true => Limit::Day,
+                false => Limit::Minute,
+            };
+            self.rest.begin(model, limit);
+            return Err(Refusal::temporary(explain_limit(limit)));
+        }
         Err(Refusal {
-            reason: explain(status, &details),
-            is_temporary: is_temporary(status),
+            reason: explain(status),
+            is_temporary: status.is_server_error(),
         })
     }
 }
@@ -108,18 +123,15 @@ fn read(response: Response) -> Steps {
         .boxed()
 }
 
-fn is_temporary(status: StatusCode) -> bool {
-    status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error()
+fn explain_limit(limit: Limit) -> anyhow::Error {
+    match limit {
+        Limit::Day => anyhow!("bugünkü ücretsiz kullanım hakkı bitti, yarın yenilenir"),
+        Limit::Minute => anyhow!("ücretsiz kullanım sınırı doldu, bir dakika sonra tekrar dene"),
+    }
 }
 
-fn explain(status: StatusCode, details: &str) -> anyhow::Error {
+fn explain(status: StatusCode) -> anyhow::Error {
     match status {
-        StatusCode::TOO_MANY_REQUESTS if details.contains("PerDay") => {
-            anyhow!("bugünkü ücretsiz kullanım hakkı bitti, yarın yenilenir")
-        }
-        StatusCode::TOO_MANY_REQUESTS => {
-            anyhow!("ücretsiz kullanım sınırı doldu, bir dakika sonra tekrar dene")
-        }
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => anyhow!("API anahtarı kabul edilmedi"),
         status if status.is_server_error() => anyhow!("model şu an çok yoğun, tekrar dene"),
         status => anyhow!("model isteği reddetti ({status})"),
