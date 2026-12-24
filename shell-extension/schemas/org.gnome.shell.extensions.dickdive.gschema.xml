@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.dickdive" path="/org/gnome/shell/extensions/dickdive/">
+    <key name="toggle-bubble" type="as">
+      <default><![CDATA[['<Control><Alt>space']]]></default>
+      <summary>Open or close the command bubble</summary>
+    </key>
+  </schema>
+</schemalist>

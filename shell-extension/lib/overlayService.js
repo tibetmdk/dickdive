@@ -1,0 +1,72 @@
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+
+import {findWindow} from './windows.js';
+
+const OBJECT_PATH = '/io/github/tibetmdk/Dickdive/Overlay';
+
+const INTERFACE = `
+<node>
+  <interface name="io.github.tibetmdk.Dickdive.Overlay">
+    <method name="ShowBubble">
+      <arg type="s" direction="in" name="text"/>
+    </method>
+    <method name="MoveCursor">
+      <arg type="d" direction="in" name="x"/>
+      <arg type="d" direction="in" name="y"/>
+    </method>
+    <method name="Highlight">
+      <arg type="d" direction="in" name="x"/>
+      <arg type="d" direction="in" name="y"/>
+      <arg type="d" direction="in" name="width"/>
+      <arg type="d" direction="in" name="height"/>
+      <arg type="s" direction="in" name="note"/>
+    </method>
+    <method name="FindWindow">
+      <arg type="s" direction="in" name="wm_class"/>
+      <arg type="d" direction="out" name="x"/>
+      <arg type="d" direction="out" name="y"/>
+      <arg type="d" direction="out" name="width"/>
+      <arg type="d" direction="out" name="height"/>
+    </method>
+    <signal name="Submitted">
+      <arg type="s" name="text"/>
+    </signal>
+  </interface>
+</node>`;
+
+/** The D-Bus door through which the assistant draws on the screen. */
+export class OverlayService {
+    constructor({bubble, cursor, highlight}) {
+        this._bubble = bubble;
+        this._cursor = cursor;
+        this._highlight = highlight;
+        this._object = Gio.DBusExportedObject.wrapJSObject(INTERFACE, this);
+        this._object.export(Gio.DBus.session, OBJECT_PATH);
+    }
+
+    ShowBubble(text) {
+        this._bubble.showAnswer(text);
+    }
+
+    MoveCursor(x, y) {
+        this._cursor.moveTo(x, y);
+    }
+
+    Highlight(x, y, width, height, note) {
+        this._highlight.show({x, y, width, height}, note);
+    }
+
+    FindWindow(wmClass) {
+        const {x, y, width, height} = findWindow(wmClass);
+        return [x, y, width, height];
+    }
+
+    emitSubmitted(text) {
+        this._object.emit_signal('Submitted', new GLib.Variant('(s)', [text]));
+    }
+
+    destroy() {
+        this._object.unexport();
+    }
+}
