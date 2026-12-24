@@ -7,10 +7,10 @@ use anyhow::{Result, anyhow};
 use serde_json::json;
 use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until};
 
-use super::doer::Doer;
+use super::doer::{Doer, Done};
 use super::notes::Notes;
-use super::queue::{Outcome, Queue};
-use super::talk::Talk;
+use super::queue::{Outcome, Queue, told};
+use super::talk::{Talk, clean};
 use crate::browser::BrowserLink;
 use crate::live::{Call, Deed, Event, Link};
 use crate::senses::{Microphone, Picture, Screen, loudness};
@@ -29,6 +29,8 @@ const NEXT: &str = "Ekranın şimdiki hâli bu. Sıradaki adımı at, istek tama
 const REMINDER: &str =
     "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at.";
 const MAX_REMINDERS: u32 = 3;
+/// Sent with an enlarged picture.
+const CLOSER: &str = "Hedefin tam ortasının bu büyütülmüş görüntüdeki yerini aim ile ver. Hedef burada değilse aim çağırma, başka bir adım at.";
 
 /// How the person takes part.
 pub enum Wish<'a> {
@@ -43,6 +45,8 @@ pub struct Watch {
     microphone: Option<Microphone>,
     queue: Queue,
     shown: Picture,
+    /// The last picture was an enlarged one, and no other may come between.
+    is_close: bool,
     talk: Talk,
     reminders: u32,
     active_at: Instant,
@@ -63,6 +67,7 @@ impl Watch {
             microphone: None,
             queue: Queue::default(),
             shown: Picture::default(),
+            is_close: false,
             reminders: 0,
             active_at: Instant::now(),
             asked_at: Instant::now(),
@@ -137,14 +142,22 @@ impl Watch {
     /// Tells the model how it went, and shows what it looks like now.
     fn report(&mut self, call: &Call, outcome: &Outcome) {
         self.active_at = Instant::now();
-        self.link.answer(call, outcome);
         if let Err(reason) = outcome {
             tracing::warn!("deed failed: {reason}");
+        }
+        self.link.answer(call, &told(outcome));
+        if !matches!(outcome, Ok(Done::Said(_))) {
             // They were planned for a step that did not happen.
             let skipped = Err("önceki adım olmadığı için yapılmadı".to_owned());
             for call in self.queue.clear() {
                 self.link.answer(&call, &skipped);
             }
+        }
+        if let Ok(Done::Closeup { what, jpeg }) = outcome {
+            self.link.ask(&format!("Aranan: {what}\n{CLOSER}"), jpeg);
+            self.is_close = true;
+            self.asked_at = Instant::now();
+            return;
         }
         if !self.queue.is_busy() {
             // Repeated, because the model forgets the beginning of long tasks.
@@ -155,6 +168,7 @@ impl Watch {
     /// Returns the answer when a typed request ends with this event.
     fn take_in(&mut self, event: Event) -> Result<Option<String>> {
         self.active_at = Instant::now();
+        self.is_close = false;
         match event {
             Event::Call(call) if call.name == "finish" => return self.finish(&call),
             Event::Call(call) => self.queue.add(call),
@@ -237,7 +251,7 @@ impl Watch {
 
     fn show_screen(&mut self) {
         let latest = self.screen.latest();
-        if latest != self.shown {
+        if latest != self.shown && !self.is_close {
             self.link.show(&latest);
             self.shown = latest;
         }
@@ -254,17 +268,6 @@ impl Watch {
     fn overlay(&self) -> &Overlay {
         &self.doer.overlay
     }
-}
-
-/// Now and then marks meant for the model itself slip into an answer, and what
-/// follows them makes no sense.
-fn clean(answer: &str) -> String {
-    answer
-        .split("<ctrl")
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .to_owned()
 }
 
 /// Waits forever when there is no such moment.

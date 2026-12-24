@@ -86,6 +86,7 @@ impl Surroundings {
 pub fn question(deed: &Deed, place: &Surroundings) -> Option<String> {
     match deed {
         Deed::Click { what, .. } => question_at(what, place.found.as_deref()),
+        Deed::SetSlider { what, .. } => question_at(what, place.found.as_deref()),
         Deed::Drag { what, .. } => question_at(what, None),
         Deed::Type { text } => (place.in_terminal() && text.contains(['\n', '\r']))
             .then(|| format!("Terminalde şu komutlar çalıştırılsın mı? {text}")),
@@ -94,6 +95,8 @@ pub fn question(deed: &Deed, place: &Surroundings) -> Option<String> {
             is_risky_address(address).then(|| format!("Şu adres açılsın mı? {address}"))
         }
         Deed::Scroll { .. }
+        | Deed::Aim { .. }
+        | Deed::SetSystem { .. }
         | Deed::OpenApp { .. }
         | Deed::Draw { .. }
         | Deed::Wait { .. }
@@ -262,6 +265,7 @@ mod tests {
             what: "mavi düğme".into(),
             button: crate::live::Button::Left,
             times: 1,
+            small: false,
         };
         let mut place = place(BROWSER_CLASS, None, None);
         assert_eq!(question(&click, &place), None);

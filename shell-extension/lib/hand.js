@@ -48,6 +48,14 @@ export class Hand {
         });
     }
 
+    /** Goes there and shows a click, while the application presses the button itself. */
+    point(x, y) {
+        return this._act(async () => {
+            await this._reach(x, y);
+            this._halo.pulse();
+        });
+    }
+
     drag(fromX, fromY, toX, toY) {
         return this._act(async () => {
             await this._reach(fromX, fromY);

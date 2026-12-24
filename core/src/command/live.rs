@@ -12,6 +12,7 @@ use super::notes::Notes;
 use super::reply::Reply;
 use super::run::Commander;
 use super::watch::{Watch, Wish};
+use crate::aim::Finder;
 use crate::live::Link;
 use crate::senses::Screen;
 use crate::settings;
@@ -126,6 +127,8 @@ impl Commander {
         let (link, screen) = tokio::try_join!(self.live.link(), Screen::watch(&work_screen))?;
         tracing::info!(elapsed = ?started.elapsed(), "watching the screen");
         let doer = Doer {
+            finder: Finder::new(hand.clone(), self.browser.clone()),
+            waiting: Arc::default(),
             browser: self.browser.clone(),
             overlay: self.overlay.clone(),
             hand,

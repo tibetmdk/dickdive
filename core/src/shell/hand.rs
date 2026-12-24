@@ -1,9 +1,10 @@
 //! Works the real mouse and keyboard of the desktop.
 
 use anyhow::{Result, anyhow};
+use serde::Deserialize;
 
 use super::proxy::OverlayProxy;
-use crate::browser::Rect;
+use crate::browser::{Rect, Target};
 
 #[derive(Clone)]
 pub struct Hand(OverlayProxy<'static>);
@@ -25,6 +26,23 @@ pub struct WorkScreen {
     pub orb: Rect,
 }
 
+/// What is at a place on the screen: a window, or the desktop's own menus and
+/// panels with everything that can be operated there.
+#[derive(Debug, Default, Deserialize)]
+pub struct View {
+    pub window: Option<Window>,
+    pub targets: Option<Vec<Target>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Window {
+    pub class: String,
+    pub pid: u32,
+    pub area: Rect,
+    /// Menus of applications do not tell what is in them.
+    pub opaque: bool,
+}
+
 impl Hand {
     pub(super) fn new(proxy: OverlayProxy<'static>) -> Self {
         Self(proxy)
@@ -33,6 +51,11 @@ impl Hand {
     /// Buttons are numbered as usual: 1 left, 2 middle, 3 right.
     pub async fn click(&self, (x, y): (f64, f64), button: u32, times: u32) -> Result<()> {
         self.0.click(x, y, button, times).await.map_err(plain)
+    }
+
+    /// Shows a click without pressing anything.
+    pub async fn point(&self, (x, y): (f64, f64)) -> Result<()> {
+        self.0.point(x, y).await.map_err(plain)
     }
 
     pub async fn drag(&self, from: (f64, f64), to: (f64, f64)) -> Result<()> {
@@ -54,6 +77,21 @@ impl Hand {
 
     pub async fn open_app(&self, name: &str) -> Result<String> {
         self.0.open_app(name).await.map_err(plain)
+    }
+
+    pub async fn look_at(&self, (x, y): (f64, f64)) -> Result<View> {
+        let view = self.0.look_at(x, y).await.map_err(plain)?;
+        Ok(serde_json::from_str(&view)?)
+    }
+
+    pub async fn closeup(&self, area: Rect) -> Result<Vec<u8>> {
+        let Rect {
+            x,
+            y,
+            width,
+            height,
+        } = area;
+        self.0.closeup(x, y, width, height).await.map_err(plain)
     }
 
     pub async fn front_window(&self) -> Result<FrontWindow> {

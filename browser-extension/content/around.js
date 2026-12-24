@@ -1,0 +1,60 @@
+// Tells what can be operated around a place, for aiming the real mouse.
+(() => {
+  const { INTERACTIVE, interactiveElements, deepElementFromPoint, nameOf } = globalThis.dickdive;
+  const { isRendered, hasSize } = globalThis.dickdive;
+
+  /** In pixels of the page. What is further away is not what was aimed at. */
+  const REACH = 130;
+  const MOST = 60;
+
+  function distance({ x, y, width, height }, point) {
+    return Math.hypot(
+      Math.max(x - point.x, 0, point.x - x - width),
+      Math.max(y - point.y, 0, point.y - y - height),
+    );
+  }
+
+  /** A link over two lines has a hole in the middle, so its lines count one by one. */
+  function areasOf(element) {
+    return [...element.getClientRects()].filter(hasSize);
+  }
+
+  /** Whether a click in the middle would really get there. */
+  function isOnTop(element, { x, y, width, height }) {
+    const hit = deepElementFromPoint({ x: x + width / 2, y: y + height / 2 });
+    return hit && (element.contains(hit) || hit.closest(INTERACTIVE) === element);
+  }
+
+  /** How far a slider is, from 0 to 1. Nothing for everything else. */
+  function trackOf(element) {
+    if (element.matches("input[type=range]")) {
+      const [min, max] = [Number(element.min || 0), Number(element.max || 100)];
+      // The knob does not reach the very ends.
+      const inset = Math.min(element.offsetHeight, 16) / 2;
+      return { value: (Number(element.value) - min) / (max - min || 1), inset };
+    }
+    if (element.getAttribute("role") !== "slider") return null;
+    const read = (name, otherwise) => Number(element.getAttribute(name) ?? otherwise);
+    const [min, max] = [read("aria-valuemin", 0), read("aria-valuemax", 100)];
+    const value = (read("aria-valuenow", min) - min) / (max - min || 1);
+    return { value: Number.isFinite(value) ? value : 0, inset: 0 };
+  }
+
+  /** The place is given in fractions of the visible page. */
+  function around(place) {
+    const point = { x: place.x * innerWidth, y: place.y * innerHeight };
+    const targets = [];
+    for (const element of interactiveElements(document)) {
+      const near = areasOf(element).filter((area) => distance(area, point) <= REACH);
+      if (!near.length || !isRendered(element)) continue;
+      const area = near.sort((a, b) => distance(a, point) - distance(b, point))[0];
+      if (!isOnTop(element, area)) continue;
+      const { x, y, width, height } = area;
+      targets.push({ name: nameOf(element), area: { x, y, width, height }, track: trackOf(element) });
+    }
+    targets.sort((a, b) => distance(a.area, point) - distance(b.area, point));
+    return { targets: targets.slice(0, MOST) };
+  }
+
+  Object.assign(globalThis.dickdive, { around });
+})();

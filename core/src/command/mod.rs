@@ -1,6 +1,7 @@
 //! Understands typed commands and carries them out.
 
 mod act;
+mod aiming;
 mod approval;
 mod caution;
 mod consent;
@@ -28,4 +29,5 @@ mod watch;
 
 pub use habits::Habits;
 pub use listen::Purpose;
+pub use matching::fold;
 pub use run::Commander;

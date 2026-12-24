@@ -21,6 +21,7 @@
         "content/snapshot.js",
         "content/actions.js",
         "content/sight.js",
+        "content/around.js",
         "content/media.js",
         "content/videos.js",
         "content/settle.js",

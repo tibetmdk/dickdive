@@ -1,0 +1,207 @@
+//! Asks whoever draws a place on the screen what is there.
+
+use std::time::Duration;
+
+use anyhow::{Context, Result};
+use tokio::time::{sleep, timeout};
+
+use super::a11y::Node;
+use super::apps::Apps;
+use super::choose::{choose, choose_slider, is_called, is_unmistakable, pins_down, spot_on};
+use crate::browser::{BrowserLink, Rect, Target, Track};
+use crate::shell::{BROWSER_CLASS, Hand, Window, to_page, to_screen};
+
+type Spot = (f64, f64);
+
+/// Whoever takes longer is acted on without their opinion.
+const ANSWERS: Duration = Duration::from_millis(400);
+/// A slider that was clicked shows its new value after this long.
+const SLIDES: Duration = Duration::from_millis(120);
+const CLOSE_ENOUGH: f64 = 0.015;
+
+#[derive(Clone)]
+pub struct Finder {
+    hand: Hand,
+    browser: BrowserLink,
+    apps: Apps,
+}
+
+/// Where a click belongs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Found {
+    pub spot: Spot,
+    /// What it is really called.
+    pub name: Option<String>,
+    /// Applications press their buttons themselves.
+    pub node: Option<Node>,
+}
+
+impl Found {
+    /// The place as it was guessed.
+    pub fn guess(spot: Spot) -> Self {
+        Self {
+            spot,
+            name: None,
+            node: None,
+        }
+    }
+}
+
+pub struct Slider {
+    pub target: Target,
+    /// Only applications move their sliders themselves.
+    node: Option<Node>,
+}
+
+impl Finder {
+    pub fn new(hand: Hand, browser: BrowserLink) -> Self {
+        Self {
+            hand,
+            browser,
+            apps: Apps::default(),
+        }
+    }
+
+    /// Returns nothing when nobody knows what is there.
+    pub async fn find(&self, at: Spot, what: &str, small: bool) -> Option<Found> {
+        let (targets, nodes): (Vec<_>, Vec<_>) = self.around(at).await.into_iter().unzip();
+        let target = choose(&targets, at, what).filter(|it| !small || pins_down(it, what))?;
+        let node = nodes[index_of(&targets, target)].clone();
+        if let Some(node) = &node
+            && !(is_called(target, what)
+                && is_unmistakable(&targets, target, at)
+                && self.apps.can_press(node).await)
+        {
+            return None;
+        }
+        Some(Found {
+            // Applications do not know their places well enough to go by them.
+            spot: if node.is_some() {
+                at
+            } else {
+                spot_on(target, at)
+            },
+            name: Some(target.name.clone()).filter(|name| !name.is_empty()),
+            node,
+        })
+    }
+
+    pub async fn find_slider(&self, at: Spot, what: &str) -> Result<Slider> {
+        let (targets, nodes): (Vec<_>, Vec<_>) = self.around(at).await.into_iter().unzip();
+        let target = choose_slider(&targets, at, what)
+            .context("burada yerini bildiren bir çubuk yok, click ya da drag ile dene")?;
+        Ok(Slider {
+            target: target.clone(),
+            node: nodes[index_of(&targets, target)].clone(),
+        })
+    }
+
+    pub async fn press(&self, node: &Node) -> Result<()> {
+        self.apps.press(node).await
+    }
+
+    /// Moves a slider with the real mouse where possible. Returns where it is then.
+    pub async fn slide(&self, slider: &Slider, fraction: f64) -> Result<f64> {
+        if let Some(node) = &slider.node {
+            return self.apps.slide(node, fraction).await;
+        }
+        let mut aim = fraction;
+        self.hand.click(on_track(&slider.target, aim), 1, 1).await?;
+        let mut reached = self.value_of(slider).await;
+        if let Some(value) = reached.filter(|value| (value - fraction).abs() > CLOSE_ENOUGH) {
+            // The ends are not always where they seem to be.
+            aim = (aim + fraction - value).clamp(0.0, 1.0);
+            self.hand.click(on_track(&slider.target, aim), 1, 1).await?;
+            reached = self.value_of(slider).await;
+        }
+        reached.context("çubuğun yeni değeri okunamadı, görüntüye bak")
+    }
+
+    async fn value_of(&self, slider: &Slider) -> Option<f64> {
+        sleep(SLIDES).await;
+        let Rect {
+            x,
+            y,
+            width,
+            height,
+        } = slider.target.area;
+        let middle = (x + width / 2.0, y + height / 2.0);
+        let around = self.around(middle).await;
+        let targets: Vec<Target> = around.into_iter().map(|(target, _)| target).collect();
+        let same = choose_slider(&targets, middle, &slider.target.name)?;
+        same.track.map(|track| track.value)
+    }
+
+    async fn around(&self, at: Spot) -> Vec<(Target, Option<Node>)> {
+        match timeout(ANSWERS, self.ask(at)).await {
+            Ok(Ok(around)) => around,
+            Ok(Err(error)) => {
+                tracing::debug!("nobody knows this place: {error:#}");
+                Vec::new()
+            }
+            Err(_) => {
+                tracing::debug!("nobody told about this place in time");
+                Vec::new()
+            }
+        }
+    }
+
+    async fn ask(&self, at: Spot) -> Result<Vec<(Target, Option<Node>)>> {
+        let view = self.hand.look_at(at).await?;
+        if let Some(targets) = view.targets {
+            return Ok(targets.into_iter().map(|it| (it, None)).collect());
+        }
+        let window = view.window.context("orada bir pencere yok")?;
+        if window.opaque {
+            return Ok(Vec::new());
+        }
+        if window.class == BROWSER_CLASS {
+            let targets = self.ask_page(&window, at).await?;
+            return Ok(targets.into_iter().map(|it| (it, None)).collect());
+        }
+        let targets = self.apps.around(&window, at).await?;
+        Ok(targets
+            .into_iter()
+            .map(|(target, node)| (target, Some(node)))
+            .collect())
+    }
+
+    async fn ask_page(&self, window: &Window, at: Spot) -> Result<Vec<Target>> {
+        let layout = self.browser.focus().await?.layout;
+        let place = to_page(layout, window.area, at).context("orası sayfada değil")?;
+        let around = self.browser.around(place).await?;
+        let on_screen = |target: Target| Target {
+            area: to_screen(around.layout, window.area, target.area),
+            track: target.track.map(|track| Track {
+                inset: track.inset * around.layout.zoom,
+                ..track
+            }),
+            ..target
+        };
+        Ok(around.targets.into_iter().map(on_screen).collect())
+    }
+}
+
+fn index_of(targets: &[Target], target: &Target) -> usize {
+    targets.iter().position(|it| it == target).unwrap_or(0)
+}
+
+/// The place on a slider for a value. Upright ones are full at the top.
+fn on_track(target: &Target, fraction: f64) -> Spot {
+    let Rect {
+        x,
+        y,
+        width,
+        height,
+    } = target.area;
+    let inset = target.track.map_or(0.0, |track| track.inset);
+    let along = |length: f64, fraction: f64| {
+        let place = inset + fraction * (length - 2.0 * inset);
+        // The very edge already belongs to the neighbour.
+        place.clamp(1.0, (length - 1.0).max(1.0))
+    };
+    match height > width {
+        true => (x + width / 2.0, y + along(height, 1.0 - fraction)),
+        false => (x + along(width, fraction), y + height / 2.0),
+    }
+}

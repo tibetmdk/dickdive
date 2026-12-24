@@ -1,3 +1,4 @@
+mod aim;
 mod browser;
 mod command;
 mod control;
@@ -8,6 +9,7 @@ mod paths;
 mod senses;
 mod settings;
 mod shell;
+mod system;
 mod voice;
 
 use clap::{Parser, Subcommand};

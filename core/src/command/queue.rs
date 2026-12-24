@@ -6,14 +6,23 @@ use anyhow::bail;
 use futures_util::future::BoxFuture;
 use tokio::time::Instant;
 
-use super::doer::Doer;
+use super::doer::{Doer, Done};
 use crate::live::{Call, Deed};
 use crate::senses::Screen;
 
 /// More than any sensible request takes.
 const MAX_DEEDS: u32 = 40;
 
-pub type Outcome = Result<String, String>;
+pub type Outcome = Result<Done, String>;
+
+/// How it is put to the model.
+pub fn told(outcome: &Outcome) -> Result<String, String> {
+    match outcome {
+        Ok(Done::Said(done)) => Ok(done.clone()),
+        Ok(Done::Closeup { .. }) => Ok("henüz tıklanmadı".to_owned()),
+        Err(reason) => Err(reason.clone()),
+    }
+}
 
 #[derive(Default)]
 pub struct Queue {

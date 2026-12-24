@@ -6,8 +6,10 @@ use std::time::Duration;
 use anyhow::{Result, bail, ensure};
 use tokio::time::{Instant, timeout};
 
+use super::aiming::{Aimed, Target, Waiting};
 use super::caution::{Surroundings, question};
 use super::consent::Consent;
+use crate::aim::{Finder, Found};
 use crate::browser::{BrowserLink, Rect};
 use crate::live::{Button, Deed, Point};
 use crate::senses::Settling;
@@ -17,8 +19,21 @@ use crate::shell::{BROWSER_CLASS, Bubble, Hand, Overlay, WorkScreen};
 const PAGE_ANSWERS: Duration = Duration::from_millis(400);
 const APP_FILLS: Duration = Duration::from_millis(400);
 
+/// What came of a deed.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Done {
+    Said(String),
+    /// Nothing yet: the model has to tell where in this picture its target is.
+    Closeup {
+        what: String,
+        jpeg: Vec<u8>,
+    },
+}
+
 #[derive(Clone)]
 pub struct Doer {
+    pub finder: Finder,
+    pub waiting: Arc<Mutex<Option<Waiting>>>,
     pub browser: BrowserLink,
     pub overlay: Overlay,
     pub hand: Hand,
@@ -32,8 +47,12 @@ pub struct Doer {
 
 impl Doer {
     /// Does one thing and waits until its effect can be seen.
-    pub async fn perform(self, deed: Deed, settling: Settling) -> Result<String> {
-        let place = self.look_around(&deed).await;
+    pub async fn perform(self, deed: Deed, settling: Settling) -> Result<Done> {
+        let (deed, target) = match self.take_aim(deed).await? {
+            Aimed::At(deed, target) => (deed, target),
+            Aimed::Unsure(done) => return Ok(done),
+        };
+        let place = self.look_around(&deed, &target).await;
         if let Deed::Type { .. } = deed {
             // The model is quick to try again before the first try can be seen.
             ensure!(
@@ -57,28 +76,43 @@ impl Doer {
         let person = asked_at.elapsed();
         self.overlay.show(Bubble::Working(describe(&deed)));
         let started = Instant::now();
-        let done = self.carry_out(deed.clone()).await?;
+        let done = self.carry_out(deed.clone(), target).await?;
         let work = started.elapsed();
         *self.previous.lock().unwrap() = Some(deed);
         settling.wait().await;
         let screen = started.elapsed() - work;
         // Tells what a slow step was waiting for.
         tracing::info!(?person, ?work, ?screen, "did it");
-        Ok(done)
+        Ok(Done::Said(done))
     }
 
-    async fn carry_out(&self, deed: Deed) -> Result<String> {
+    async fn carry_out(&self, deed: Deed, target: Target) -> Result<String> {
         match deed {
-            Deed::Click {
-                at, button, times, ..
-            } => {
+            Deed::Click { button, times, .. } => {
                 let button = match button {
                     Button::Left => 1,
                     Button::Middle => 2,
                     Button::Right => 3,
                 };
-                self.hand.click(self.on_screen(at), button, times).await?;
+                let Target::Spot(Found { spot, node, .. }) = target else {
+                    bail!("yer belli değil");
+                };
+                match node {
+                    Some(node) if (button, times) == (1, 1) => {
+                        self.hand.point(spot).await?;
+                        self.finder.press(&node).await?;
+                    }
+                    _ => self.hand.click(spot, button, times).await?,
+                }
             }
+            Deed::SetSlider { value, .. } => {
+                let Target::Slider(slider) = target else {
+                    bail!("çubuk belli değil");
+                };
+                let reached = self.finder.slide(&slider, value).await?;
+                return Ok(format!("çubuk şimdi %{:.0}", reached * 100.0));
+            }
+            Deed::SetSystem { setting, change } => return setting.change(change).await,
             Deed::Drag { from, to, .. } => {
                 let (from, to) = (self.on_screen(from), self.on_screen(to));
                 self.hand.drag(from, to).await?;
@@ -121,24 +155,25 @@ impl Doer {
             Deed::Wait { seconds } => {
                 tokio::time::sleep(Duration::from_secs_f64(seconds)).await;
             }
-            Deed::Finish { .. } => bail!("yapılacak bir şey değil"),
+            Deed::Aim { .. } | Deed::Finish { .. } => bail!("yapılacak bir şey değil"),
         }
         Ok("yapıldı".to_owned())
     }
 
     /// Finds out where the deed will land, as far as that matters for it.
-    async fn look_around(&self, deed: &Deed) -> Surroundings {
+    async fn look_around(&self, deed: &Deed, target: &Target) -> Surroundings {
         let mut place = Surroundings::default();
         if !matches!(
             deed,
-            Deed::Click { .. } | Deed::Type { .. } | Deed::Press { .. }
+            Deed::Click { .. } | Deed::SetSlider { .. } | Deed::Type { .. } | Deed::Press { .. }
         ) {
             return place;
         }
         place.front = self.hand.front_window().await.unwrap_or_default();
         place.typed = self.typed.lock().unwrap().clone();
+        place.found = target.name();
         if place.front.class == BROWSER_CLASS {
-            let asked = timeout(PAGE_ANSWERS, self.ask_page(deed, &mut place)).await;
+            let asked = timeout(PAGE_ANSWERS, self.ask_page(target, &mut place)).await;
             if asked.is_err() {
                 tracing::debug!("the page did not answer in time");
             }
@@ -146,18 +181,18 @@ impl Doer {
         place
     }
 
-    async fn ask_page(&self, deed: &Deed, place: &mut Surroundings) {
+    async fn ask_page(&self, target: &Target, place: &mut Surroundings) {
         place.focus = self.browser.focus().await.ok();
-        let (Deed::Click { at, .. }, Some(focus)) = (deed, place.focus) else {
+        let (Target::Spot(Found { spot, .. }), Some(focus)) = (target, place.focus) else {
             return;
         };
-        let at = self.on_screen(*at);
-        if let Some(spot) = self.overlay.page_at(focus.layout, at).await {
+        // Judged by what is really there, whatever it was taken for.
+        if let Some(spot) = self.overlay.page_at(focus.layout, *spot).await {
             place.found = self.browser.name_at(spot).await.ok().flatten();
         }
     }
 
-    fn on_screen(&self, at: Point) -> (f64, f64) {
+    pub(super) fn on_screen(&self, at: Point) -> (f64, f64) {
         let (width, height) = self.sized(at);
         (self.screen.area.x + width, self.screen.area.y + height)
     }
@@ -174,6 +209,8 @@ impl Doer {
 fn describe(deed: &Deed) -> String {
     match deed {
         Deed::Click { what, .. } => format!("Tıklıyorum: {what}"),
+        Deed::SetSlider { what, value, .. } => format!("{what}: %{:.0}", value * 100.0),
+        Deed::SetSystem { setting, .. } => format!("{} ayarlanıyor", setting.name()),
         Deed::Drag { what, .. } => format!("Sürüklüyorum: {what}"),
         Deed::Scroll { down: true, .. } => "Aşağı kaydırıyorum".to_owned(),
         Deed::Scroll { .. } => "Yukarı kaydırıyorum".to_owned(),
@@ -182,6 +219,6 @@ fn describe(deed: &Deed) -> String {
         Deed::OpenApp { name } => format!("{name} açılıyor"),
         Deed::OpenAddress { address } => format!("Açıyorum: {address}"),
         Deed::Draw { note, .. } => note.clone(),
-        Deed::Wait { .. } | Deed::Finish { .. } => "Bekliyorum…".to_owned(),
+        Deed::Aim { .. } | Deed::Wait { .. } | Deed::Finish { .. } => "Bekliyorum…".to_owned(),
     }
 }

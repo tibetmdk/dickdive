@@ -13,8 +13,8 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
 use super::protocol::{
-    Focus, Inspected, Named, Page, Place, Rect, Request, Response, Revealed, Screenshot, Snapshot,
-    Stale,
+    Around, Focus, Inspected, Named, Page, Place, Rect, Request, Response, Revealed, Screenshot,
+    Snapshot, Stale,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -81,6 +81,12 @@ impl BrowserLink {
             .request("place.name", json!({ "x": x, "y": y }))
             .await?;
         Ok(named.name)
+    }
+
+    /// What can be operated around a place on the page in front.
+    pub async fn around(&self, Place { x, y }: Place) -> Result<Around> {
+        self.request("place.around", json!({ "x": x, "y": y }))
+            .await
     }
 
     pub async fn click_at(&self, page: &Page, Place { x, y }: Place) -> Result<()> {

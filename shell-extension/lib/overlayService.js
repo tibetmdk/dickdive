@@ -2,8 +2,10 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {frontWindow, openApp, workScreen} from './apps.js';
+import {takeCloseup} from './closeup.js';
 import {insertText} from './dictation.js';
 import {pressKeys} from './keyboard.js';
+import {lookAt} from './targets.js';
 import {findWindow} from './windows.js';
 
 const ASSISTANT = 'io.github.tibetmdk.Dickdive';
@@ -40,6 +42,10 @@ const INTERFACE = `
       <arg type="u" direction="in" name="button"/>
       <arg type="u" direction="in" name="times"/>
     </method>
+    <method name="Point">
+      <arg type="d" direction="in" name="x"/>
+      <arg type="d" direction="in" name="y"/>
+    </method>
     <method name="Drag">
       <arg type="d" direction="in" name="from_x"/>
       <arg type="d" direction="in" name="from_y"/>
@@ -51,6 +57,18 @@ const INTERFACE = `
       <arg type="d" direction="in" name="y"/>
       <arg type="b" direction="in" name="down"/>
       <arg type="u" direction="in" name="steps"/>
+    </method>
+    <method name="LookAt">
+      <arg type="d" direction="in" name="x"/>
+      <arg type="d" direction="in" name="y"/>
+      <arg type="s" direction="out" name="json"/>
+    </method>
+    <method name="Closeup">
+      <arg type="d" direction="in" name="x"/>
+      <arg type="d" direction="in" name="y"/>
+      <arg type="d" direction="in" name="width"/>
+      <arg type="d" direction="in" name="height"/>
+      <arg type="ay" direction="out" name="png"/>
     </method>
     <method name="PressKeys">
       <arg type="as" direction="in" name="names"/>
@@ -153,12 +171,32 @@ export class OverlayService {
         this._serve(invocation, () => this._hand.click(x, y, button, times));
     }
 
+    PointAsync([x, y], invocation) {
+        this._serve(invocation, () => this._hand.point(x, y));
+    }
+
     DragAsync(places, invocation) {
         this._serve(invocation, () => this._hand.drag(...places));
     }
 
     ScrollAsync([x, y, down, steps], invocation) {
         this._serve(invocation, () => this._hand.scroll(x, y, down, steps));
+    }
+
+    LookAtAsync([x, y], invocation) {
+        this._serve(invocation, () => {
+            // The bubble is not what the assistant aims at.
+            this._bubble.stepAside(true);
+            try {
+                return JSON.stringify(lookAt(x, y));
+            } finally {
+                this._bubble.stepAside(false);
+            }
+        }, 's');
+    }
+
+    CloseupAsync([x, y, width, height], invocation) {
+        this._serve(invocation, () => takeCloseup(x, y, width, height), 'ay');
     }
 
     PressKeysAsync([names], invocation) {

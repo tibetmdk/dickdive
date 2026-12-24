@@ -8,6 +8,7 @@ mod overlay;
 mod proxy;
 
 pub use bubble::Bubble;
-pub use hand::{FrontWindow, Hand, WorkScreen};
+pub use geometry::{to_page, to_screen};
+pub use hand::{FrontWindow, Hand, Window, WorkScreen};
 pub use input::Input;
 pub use overlay::{BROWSER_CLASS, Overlay};

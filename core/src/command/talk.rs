@@ -90,6 +90,17 @@ impl Drop for Talk {
     }
 }
 
+/// Now and then marks meant for the model itself slip into an answer, and what
+/// follows them makes no sense.
+pub fn clean(answer: &str) -> String {
+    answer
+        .split("<ctrl")
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

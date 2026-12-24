@@ -107,6 +107,30 @@ pub struct Focus {
     pub layout: Layout,
 }
 
+/// Something that can be operated. `area` is in pixels of whoever reports it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Target {
+    pub name: String,
+    pub area: Rect,
+    /// Only sliders have one.
+    pub track: Option<Track>,
+}
+
+/// How far a slider is.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Track {
+    /// From 0 to 1.
+    pub value: f64,
+    /// How far from the ends the middle of the knob stays.
+    pub inset: f64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Around {
+    pub targets: Vec<Target>,
+    pub layout: Layout,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Named {
     pub name: Option<String>,

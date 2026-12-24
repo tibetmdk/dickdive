@@ -15,12 +15,38 @@ pub fn declarations() -> Value {
                 "what": text("Tıklanan öğenin üzerinde yazan ad, yoksa ne olduğu"),
                 "button": { "type": "STRING", "enum": ["left", "middle", "right"] },
                 "times": { "type": "INTEGER", "description": "Çift tıklama için 2" },
+                "small": { "type": "BOOLEAN", "description": "Hedef küçükse true: simge, ok, kutucuk, ince çubuk, küçük yazı" },
             }),
-            &["x", "y", "what"]
+            &["x", "y", "what", "small"]
+        ),
+        tool(
+            "aim",
+            "Yalnızca büyütülmüş görüntü geldiğinde: istenen hedefin o görüntüdeki yerini söyler, program oraya tıklar.",
+            json!({ "x": x, "y": y }),
+            &["x", "y"]
+        ),
+        tool(
+            "set_slider",
+            "Kaydırıcıyı istenen değere getirir: ses, parlaklık, video çubuğu, ayar çubukları.",
+            json!({
+                "x": x, "y": y,
+                "what": text("Çubuğun adı ya da neyi ayarladığı"),
+                "percent": { "type": "NUMBER", "description": "0 en az, 100 en çok" },
+            }),
+            &["x", "y", "what", "percent"]
+        ),
+        tool(
+            "set_system",
+            "Bilgisayarın kendi ayarını menü açmadan değiştirir. Sistem sesi için hep bunu kullan.",
+            json!({
+                "setting": { "type": "STRING", "enum": ["volume", "microphone", "dark_mode", "night_light", "do_not_disturb"] },
+                "value": text("Düzey için 0-100, göreli değişim için +10 ya da -10, açıp kapamak için on ya da off"),
+            }),
+            &["setting", "value"]
         ),
         tool(
             "drag",
-            "Basılı tutup sürükler: taşıma, seçme, kaydırıcı.",
+            "Basılı tutup sürükler: taşıma, seçme. Kaydırıcı için set_slider kullan.",
             json!({
                 "from_x": x, "from_y": y, "to_x": x, "to_y": y,
                 "what": text("Sürüklenen şey ve amacı"),
@@ -49,7 +75,7 @@ pub fn declarations() -> Value {
             "press_keys",
             "Tuşlara birlikte basar. Metin ve sayılar için type_text kullan.",
             json!({
-                "keys": text("Artı ile ayrılmış: enter, escape, ctrl+l, alt+tab, super"),
+                "keys": text("Artı ile ayrılmış: enter, escape, ctrl+l, alt+tab, super, playpause, next, previous"),
                 "effect": text("Bunun ne yapacağı, örneğin: aramayı başlatır, mesajı gönderir"),
             }),
             &["keys", "effect"]
