@@ -40,6 +40,6 @@ function toKey(name) {
         ? Clutter[`KEY_${known}`]
         : name.length === 1 && Clutter.unicode_to_keysym(lower.codePointAt(0));
     if (!key)
-        throw new Error(`“${name}” diye bir tuş yok`);
+        throw new Error(`“${name}” bir tuş değil, metinse type_text ile yaz`);
     return key;
 }

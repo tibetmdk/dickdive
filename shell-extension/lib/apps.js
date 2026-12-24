@@ -12,30 +12,47 @@ const CHECK_MS = 50;
  */
 export async function openApp(name) {
     const system = Shell.AppSystem.get_default();
-    const app = Shell.AppSystem.search(name).flat()
+    // Some know an application by what the system calls it.
+    const app = [`${name}.desktop`, ...Shell.AppSystem.search(name).flat()]
         .map(id => system.lookup_app(id))
         .find(found => found?.get_app_info().should_show());
     if (!app)
         throw new Error(`“${name}” adında bir uygulama yok, İngilizce adıyla dene`);
     Main.overview.hide();
-    app.activate();
-    if (!await inFront(app))
+    if (!app.get_windows().length)
+        app.activate();
+    if (!await bringToFront(app))
         throw new Error(`${app.get_name()} başlatıldı ama penceresi açılmadı`);
     return app.get_name();
 }
 
-function inFront(app) {
-    const tracker = Shell.WindowTracker.get_default();
+function bringToFront(app) {
     const deadline = GLib.get_monotonic_time() + OPENING_MS * 1000;
     return new Promise(resolve => {
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, CHECK_MS, () => {
-            const isThere = tracker.focus_app === app;
-            if (!isThere && GLib.get_monotonic_time() < deadline)
+            const isThere = isInFront(app);
+            if (!isThere && GLib.get_monotonic_time() < deadline) {
+                const [latest] = app.get_windows();
+                // Without the time of right now, a click made earlier in another
+                // window counts as newer, and this one is kept in the back.
+                if (latest)
+                    Main.activateWindow(latest, global.display.get_current_time_roundtrip());
                 return GLib.SOURCE_CONTINUE;
+            }
             resolve(isThere);
             return GLib.SOURCE_REMOVE;
         });
     });
+}
+
+/** Also true for a dialog of the application, whoever draws it. */
+function isInFront(app) {
+    const tracker = Shell.WindowTracker.get_default();
+    for (let window = global.display.focus_window; window; window = window.get_transient_for()) {
+        if (tracker.get_window_app(window) === app)
+            return true;
+    }
+    return false;
 }
 
 /** What the keyboard is talking to right now. The class is empty for nothing. */
