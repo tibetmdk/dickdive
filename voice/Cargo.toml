@@ -1,0 +1,19 @@
+[package]
+name = "dickdive-voice"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["cuda"]
+# Recognises speech on an Nvidia card. Without it the processor does, slowly.
+cuda = ["whisper-rs/cuda"]
+
+[dependencies]
+anyhow = "1.0.105"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+whisper-rs = "0.16.0"

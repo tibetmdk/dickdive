@@ -1,5 +1,5 @@
 [workspace]
-members = ["core"]
+members = ["core", "voice"]
 resolver = "3"
 
 [workspace.lints.clippy]
@@ -7,3 +7,7 @@ all = "warn"
 
 [profile.release]
 lto = "thin"
+
+# Far too slow without optimisation, and never debugged here.
+[profile.dev.package.whisper-rs-sys]
+opt-level = 3

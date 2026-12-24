@@ -5,8 +5,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/paths.sh
 
-nice cargo build --release --quiet
+# The part that uses the graphics card needs Nvidia's compiler.
+features=()
+command -v nvcc >/dev/null || features=(--no-default-features)
+nice cargo build --release --quiet -p dickdive
+nice cargo build --release --quiet -p dickdive-voice "${features[@]}"
+scripts/voice-models.sh "$models"
 install -D target/release/dickdive "$binary"
+install -D target/release/dickdive-voice "$binary-voice"
 
 rm -rf "$shell_extension"
 mkdir -p "$(dirname "$shell_extension")"
@@ -32,5 +38,6 @@ Kuruldu. Son iki adım:
   1. Brave'de brave://extensions sayfasını aç, "Geliştirici modu"nu aç,
      "Paketlenmemiş öğe yükle" ile şu klasörü seç: $PWD/browser-extension
   2. Oturumu kapatıp yeniden aç.
-Sonra uygulamalar menüsünden dickdive'ı aç ve Ctrl+Alt+Boşluk'a bas.
+Sonra uygulamalar menüsünden dickdive'ı aç. Ctrl+Alt+Boşluk ile yaz,
+Ctrl+Alt+V ile konuş.
 NEXT

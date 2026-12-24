@@ -6,6 +6,6 @@ source scripts/paths.sh
 
 "$binary" ask çık 2>/dev/null || true
 gnome-extensions disable "$uuid" || true
-rm -rf "$shell_extension"
-rm -f "$launcher" "$icon" "$binary" "$brave"/NativeMessagingHosts/io.github.tibetmdk.dickdive.{json,sh}
+rm -rf "$shell_extension" "$models"
+rm -f "$launcher" "$icon" "$binary" "$binary-voice" "$brave"/NativeMessagingHosts/io.github.tibetmdk.dickdive.{json,sh}
 echo "Kaldırıldı."
