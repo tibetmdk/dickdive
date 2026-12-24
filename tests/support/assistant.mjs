@@ -23,7 +23,7 @@ const hasElements = (list) => /^(link|button) /m.test(list);
 export async function startAssistant({ braveArgs, model, codex, fixtureFile = "fixture.html", isReady = hasElements }) {
   const work = mkdtempSync(join(tmpdir(), "dickdive-test-"));
   const config = join(work, "config");
-  const env = { ...process.env, XDG_RUNTIME_DIR: work, XDG_CONFIG_HOME: config };
+  const env = { ...process.env, XDG_RUNTIME_DIR: work, XDG_CONFIG_HOME: config, XDG_STATE_HOME: join(work, "state") };
   // The speech models are large, so the installed ones are used.
   env.XDG_DATA_HOME = join(homedir(), ".local/share");
   const only = process.env.ONLY;

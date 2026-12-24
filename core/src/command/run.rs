@@ -7,6 +7,8 @@ use anyhow::{Context, Result, anyhow};
 use tokio::sync::Notify;
 
 use super::approval::Pending;
+use super::habits::Habits;
+use super::learn::Followed;
 use super::matching;
 use super::parse::{Command, parse};
 use super::reflex;
@@ -27,6 +29,9 @@ pub struct Commander {
     model: Result<Model, Arc<anyhow::Error>>,
     pub(super) pending: Arc<Mutex<Option<Pending>>>,
     pub(super) memory: Arc<Mutex<Memory>>,
+    pub(super) habits: Arc<Mutex<Habits>>,
+    /// The habit followed last, until something else happens.
+    pub(super) followed: Arc<Mutex<Option<Followed>>>,
     pub(super) voice: Voice,
     /// Ends the sentence being spoken.
     pub(super) speaking: Arc<Mutex<Option<Finish>>>,
@@ -35,13 +40,20 @@ pub struct Commander {
 }
 
 impl Commander {
-    pub fn new(browser: BrowserLink, overlay: Overlay, model: Result<Model>) -> Self {
+    pub fn new(
+        browser: BrowserLink,
+        overlay: Overlay,
+        model: Result<Model>,
+        habits: Habits,
+    ) -> Self {
         Self {
             browser,
             overlay,
             model: model.map_err(Arc::new),
             pending: Arc::default(),
             memory: Arc::default(),
+            habits: Arc::new(Mutex::new(habits)),
+            followed: Arc::default(),
             voice: Voice::default(),
             speaking: Arc::default(),
             stop: Arc::default(),
@@ -76,6 +88,10 @@ impl Commander {
                 Err(error) => tracing::info!("left to the model: {error:#}"),
             }
         }
+        if let Some(done) = self.follow_habit(request).await {
+            return Ok(done.into());
+        }
+        self.followed.lock().unwrap().take();
         self.overlay.show(Bubble::Working(request.to_owned()));
         self.converse(request).await
     }
@@ -87,6 +103,7 @@ impl Commander {
             Command::Show(name) => self.show(&name).await?,
             Command::List => self.list().await?,
             Command::Decline => self.decline(),
+            Command::Wrong => self.unlearn(),
             Command::Stop => {
                 self.stop();
                 "Durdum.".to_owned()

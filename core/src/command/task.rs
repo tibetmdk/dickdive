@@ -77,6 +77,11 @@ impl Task {
         })
     }
 
+    /// Whether everything so far took one action, without any detour.
+    pub fn is_single_step(&self) -> bool {
+        self.log.len() == 1 && self.done.len() == 1
+    }
+
     /// Whether the model asked to see the page.
     pub fn wants_look(&self) -> bool {
         self.wants_look

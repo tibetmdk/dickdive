@@ -10,6 +10,8 @@ pub enum Command {
     List,
     Approve,
     Decline,
+    /// The last thing done was not what was meant.
+    Wrong,
     Stop,
     Quit,
 }
@@ -24,6 +26,7 @@ fn alone(words: &str) -> Option<Command> {
         "listele" => Command::List,
         "evet" | "onayla" | "olur" | "tamam" | "tamam yap" | "evet yap" => Command::Approve,
         "hayir" | "iptal" | "vazgec" | "yapma" | "hayir yapma" => Command::Decline,
+        "yanlis" | "yanlis yaptin" | "oyle degil" | "hayir yanlis" => Command::Wrong,
         "dur" => Command::Stop,
         "cik" => Command::Quit,
         _ => return None,

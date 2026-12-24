@@ -216,6 +216,9 @@ impl Commander {
         }
         // Opening a menu is rarely all that was wanted, whatever the model says.
         let is_done = last && !opens_menu(&action, snapshot) && action != Action::Look;
+        if is_done && task.is_single_step() {
+            self.learn(&task.request, &action, snapshot);
+        }
         Ok(match is_done {
             true => Some(Outcome::Achieved),
             false => action.changes_page().then_some(Outcome::Continue),

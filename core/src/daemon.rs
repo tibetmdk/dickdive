@@ -6,10 +6,10 @@ use anyhow::Result;
 use tokio::sync::mpsc;
 
 use crate::browser::BrowserLink;
-use crate::command::{Commander, Purpose};
+use crate::command::{Commander, Habits, Purpose};
 use crate::model::Model;
 use crate::shell::{Input, Overlay};
-use crate::{control, paths};
+use crate::{control, paths, settings};
 
 /// Time for the last answer to reach the person before the process ends.
 const FAREWELL: Duration = Duration::from_millis(100);
@@ -30,7 +30,8 @@ pub async fn run() -> Result<()> {
     if let Err(error) = &model {
         tracing::warn!("no model: {error:#}");
     }
-    let commander = Commander::new(browser.clone(), overlay.clone(), model);
+    let habits = Habits::load(settings::habits_file()?);
+    let commander = Commander::new(browser.clone(), overlay.clone(), model, habits);
     let (sender, inputs) = mpsc::channel(8);
 
     let host = commander.clone();

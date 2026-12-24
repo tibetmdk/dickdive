@@ -78,15 +78,16 @@ pub struct VoiceModels {
 }
 
 pub fn voice_models() -> Result<VoiceModels> {
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")))
-        .context("ev klasörü bulunamadı")?;
-    let folder = base.join("dickdive/models");
+    let folder = data_dir()?.join("models");
     Ok(VoiceModels {
         speech: folder.join("whisper.bin"),
         detector: folder.join("voice-detector.bin"),
     })
+}
+
+/// Where learned habits are kept.
+pub fn habits_file() -> Result<PathBuf> {
+    Ok(state_dir()?.join("habits.json"))
 }
 
 /// Lets tests talk to a stand-in instead of the real model.
@@ -95,9 +96,22 @@ pub fn model_url() -> Option<String> {
 }
 
 fn config_dir() -> Result<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
+    folder("XDG_CONFIG_HOME", ".config")
+}
+
+fn data_dir() -> Result<PathBuf> {
+    folder("XDG_DATA_HOME", ".local/share")
+}
+
+fn state_dir() -> Result<PathBuf> {
+    folder("XDG_STATE_HOME", ".local/state")
+}
+
+/// Our part of one of the standard folders.
+fn folder(variable: &str, default: &str) -> Result<PathBuf> {
+    let base = std::env::var_os(variable)
         .map(PathBuf::from)
-        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(default)))
         .context("ev klasörü bulunamadı")?;
     Ok(base.join("dickdive"))
 }

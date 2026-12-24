@@ -24,6 +24,20 @@ const tests = {
     assert.match(await ask("beni içeri al"), /“Giriş yap” tıklandı/);
     assert.equal(await title(page), "Tıklandı: Giriş yap");
   },
+  "learns what it was told twice": async ({ ask, page }) => {
+    await ask("beni içeri al");
+    const before = model.seen.length;
+    await page.evaluate("document.title = 'Temiz'");
+    assert.match(await ask("Beni içeri al!"), /“Giriş yap” tıklandı/);
+    assert.equal(await title(page), "Tıklandı: Giriş yap");
+    assert.equal(model.seen.length, before);
+  },
+  "forgets it when told that it was wrong": async ({ ask }) => {
+    assert.match(await ask("yanlış"), /Unuttum/);
+    const before = model.seen.length;
+    await ask("beni içeri al");
+    assert.equal(model.seen.length, before + 1);
+  },
   "shows where something is": async ({ ask }) => {
     assert.match(await ask("nereye yazacağım"), /^Adresini buraya yaz \(“E-posta”\) \(\d+ ms\)$/);
   },
