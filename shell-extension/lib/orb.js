@@ -1,61 +1,83 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
-const SIZE = 22;
-const BREATH_MS = 650;
-const FOLLOW_MS = 90;
+import {OrbEffect} from './orbEffect.js';
+
+/** Includes the glow around it. */
+export const ORB_SIZE = 124;
+const APPEAR_MS = 320;
+/** The voice is followed at once and let go of slowly. */
+const RISE_MS = 45;
+const FALL_MS = 220;
+const WARM_MS = 180;
+/** Quieter than this is the room, not the person. */
+const ROOM = 0.04;
+/** How fast it moves by itself. */
+const PACE = {listening: 1, working: 2.4, question: 1.3};
 
 /**
- * The dot at the start of the bubble. It breathes while the assistant works and
- * grows with the voice while it listens.
+ * The face of the assistant. It floats while it waits, hurries while it works,
+ * waves with the voice of the person and turns golden when it has a question.
  */
 export class Orb {
     constructor() {
+        this._effect = new OrbEffect();
         this.actor = new St.Widget({
-            styleClass: 'dickdive-orb',
-            width: SIZE,
-            height: SIZE,
-            yAlign: Clutter.ActorAlign.CENTER,
+            width: ORB_SIZE,
+            height: ORB_SIZE,
+            xAlign: Clutter.ActorAlign.CENTER,
+            yAlign: Clutter.ActorAlign.START,
+            // Without this it would slide down as the texts below get longer.
+            yExpand: true,
         });
         this.actor.set_pivot_point(0.5, 0.5);
+        this.actor.add_effect(this._effect);
+        this._timeline = new Clutter.Timeline({actor: this.actor, duration: 1000, repeatCount: -1});
+        this._timeline.connect('new-frame', () => this._move(this._timeline.get_delta()));
         this._kind = '';
+        this._phase = 0;
+        this._level = 0;
+        this._warmth = 0;
+        this._loudness = 0;
     }
 
-    show(kind, level) {
-        if (kind !== this._kind) {
-            this._kind = kind;
-            this.actor.styleClass = `dickdive-orb dickdive-orb-${kind}`;
-            this.rest();
-            if (kind === 'working')
-                this._breathe();
-        }
-        if (kind === 'listening')
-            this._follow(level);
+    show(kind) {
+        if (kind !== 'listening' && kind !== 'working')
+            this._loudness = 0;
+        this._kind = kind;
+        if (!this._timeline.is_playing())
+            this._timeline.start();
+    }
+
+    /** How loud the person is, from 0 to 1. */
+    hear(loudness) {
+        this._loudness = Math.max(0, (loudness - ROOM) / (1 - ROOM)) ** 0.6;
+    }
+
+    pop() {
+        this.actor.set_scale(0.5, 0.5);
+        this.actor.ease({
+            scaleX: 1, scaleY: 1,
+            duration: APPEAR_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_BACK,
+        });
     }
 
     rest() {
-        this.actor.remove_all_transitions();
-        this.actor.set_scale(1, 1);
+        this._timeline.stop();
+        this._loudness = this._level = 0;
     }
 
-    _follow(level) {
-        const scale = 0.55 + 0.75 * level;
-        this.actor.ease({
-            scaleX: scale, scaleY: scale,
-            duration: FOLLOW_MS,
-            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-        });
+    _move(ms) {
+        this._level = approach(this._level, this._loudness, ms, this._loudness > this._level ? RISE_MS : FALL_MS);
+        this._warmth = approach(this._warmth, this._kind === 'question' ? 1 : 0, ms, WARM_MS);
+        // Whoever turned animations off still sees that they are heard.
+        if (St.Settings.get().enableAnimations)
+            this._phase += ms / 1000 * ((PACE[this._kind] ?? 0.8) + 2 * this._level);
+        this._effect.paintWith({phase: this._phase, level: this._level, warmth: this._warmth});
     }
+}
 
-    // Repeated by the shell itself. Starting the next breath when one ends would
-    // never return where animations are off, because then each ends at once.
-    _breathe() {
-        this.actor.ease({
-            scaleX: 0.6, scaleY: 0.6,
-            duration: BREATH_MS,
-            mode: Clutter.AnimationMode.EASE_IN_OUT_SINE,
-            repeatCount: -1,
-            autoReverse: true,
-        });
-    }
+function approach(value, goal, ms, time) {
+    return goal + (value - goal) * Math.exp(-ms / time);
 }

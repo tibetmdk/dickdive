@@ -15,7 +15,7 @@ const QUESTION_SECONDS = 60;
  * and then the answer. This part decides what happens; the view draws it.
  */
 export class Bubble {
-    constructor({onOpen, onSubmit, onListen, onDismiss}) {
+    constructor({onOpen, onSubmit, onListen, onStop, onDismiss}) {
         this._onOpen = onOpen;
         this._onSubmit = onSubmit;
         this._onListen = onListen;
@@ -28,6 +28,7 @@ export class Bubble {
             onKeyPress: event => this._onKeyPress(event),
             onMicrophone: () => this._listen(),
             onReply: reply => this._submit(reply),
+            onStop,
         });
     }
 
@@ -42,17 +43,35 @@ export class Bubble {
             this._open();
     }
 
-    /** Shows what the assistant has to say. `kind` is what it is about. */
-    show(kind, text, level) {
+    /** Where the orb is, which never stands still. */
+    get orbArea() {
+        return this._view.orbArea;
+    }
+
+    /**
+     * Shows what the person asked for and what the assistant says to it. `kind`
+     * is what is going on: "listening", "working", "question" or "answer".
+     */
+    show(kind, asked, text) {
         // The person is typing the next request; do not disturb them.
         if (this._grab)
             return;
         this._cancelHide();
-        this._view.show(kind, text, level);
+        this._view.show(kind, asked, text);
         if (kind === 'answer')
             this._hideAfter(Math.max(MIN_ANSWER_SECONDS, Math.ceil(text.length / LETTERS_READ_PER_SECOND)));
         else if (kind === 'question')
             this._hideAfter(QUESTION_SECONDS);
+    }
+
+    /** How loud the person is, from 0 to 1. */
+    hear(loudness) {
+        this._view.hear(loudness);
+    }
+
+    /** Lets the clicks of the assistant itself through. */
+    stepAside(aside) {
+        this._view.stepAside(aside);
     }
 
     dismiss() {
@@ -71,7 +90,8 @@ export class Bubble {
     _open() {
         this._cancelHide();
         this._history.rewind();
-        this._view.show('entry', '');
+        this._view.request = '';
+        this._view.show('entry', '', '');
         this._grab = Main.pushModal(this._view.actor, {actionMode: Shell.ActionMode.POPUP});
         this._view.focusEntry();
         this._onOpen();
@@ -84,7 +104,7 @@ export class Bubble {
         // Give the keyboard back first, so the person can go on working.
         this._release();
         this._history.add(text);
-        this.show('working', text);
+        this.show('working', text, '');
         this._onSubmit(text);
     }
 

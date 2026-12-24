@@ -69,7 +69,7 @@ impl Watch {
         }
     }
 
-    /// Returns the answer to a typed request, or nothing after a conversation.
+    /// Returns the answer to a typed request, or the one that ended a conversation.
     pub async fn run(&mut self, wish: Wish<'_>) -> Result<Option<String>> {
         match wish {
             Wish::Typed(request) => {
@@ -79,10 +79,7 @@ impl Watch {
             Wish::Spoken => {
                 self.show_screen();
                 self.microphone = Some(Microphone::open()?);
-                self.overlay().show(Bubble::Listening {
-                    words: String::new(),
-                    level: 0.0,
-                });
+                self.show_listening();
                 tell(&self.doer.browser, "media.hush");
             }
         }
@@ -115,7 +112,7 @@ impl Watch {
                 () = until(self.talk.reply_ends()) => self.talk.take_reply(),
                 () = sleep_until(patience), if !self.queue.is_running() => {
                     return match self.microphone {
-                        Some(_) => Ok(None),
+                        Some(_) => Ok(self.talk.take_answer()),
                         None => Err(anyhow!("yapay zekâ sustu, bir daha dener misin?")),
                     };
                 }
@@ -165,6 +162,11 @@ impl Watch {
             Event::Heard(words) => {
                 self.talk.hear(&words);
                 self.asked_at = Instant::now();
+                if self.queue.is_busy() {
+                    self.overlay().update_asked(&self.talk.request);
+                } else {
+                    self.show_listening();
+                }
             }
             Event::Said(words) => self.talk.say(&words),
             Event::TurnOver if self.queue.is_busy() => {}
@@ -218,19 +220,19 @@ impl Watch {
         }
         // The person may want to hear what they asked for.
         tell(&self.doer.browser, "media.unhush");
-        self.overlay().show(Bubble::Answer(answer));
+        self.overlay().show(Bubble::Listening { said: answer });
         None
     }
 
-    fn hear(&mut self, sound: &[u8]) {
+    fn hear(&self, sound: &[u8]) {
         self.link.play(sound);
-        if self.queue.is_busy() || self.talk.is_reading() {
-            return;
-        }
-        self.overlay().show(Bubble::Listening {
-            words: self.talk.request.trim().to_owned(),
-            level: loudness(sound),
-        });
+        self.overlay().hear(loudness(sound));
+    }
+
+    fn show_listening(&self) {
+        let said = String::new();
+        self.overlay()
+            .show_asked(&self.talk.request, Bubble::Listening { said });
     }
 
     fn show_screen(&mut self) {

@@ -103,10 +103,10 @@ const tests = {
   },
   "a spoken request is heard, shown and answered": async () => {
     await press("Control_L", "Alt_L", "v");
-    const words = () => evaluate("ext._bubble._view.text");
-    await until(async () => (await words()).includes("Güreşçi"), "the words", 80);
+    await until(() => evaluate("ext._bubble._view.asked.includes('Güreşçi')"), "the words", 80);
     if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-listening.png`);
-    await until(async () => (await words()) === "Duydum.", "the answer", 80);
+    await until(() => evaluate("ext._bubble._view.text === 'Duydum.'"), "the answer", 80);
+    assert.match(await evaluate("ext._bubble._view.asked"), /Güreşçi/);
     assert.match(model.seen.at(-1).message, /İSTEK: Güreşçi arkadaşları da/);
   },
   "a spoken question can be answered aloud": async ({ page }) => {

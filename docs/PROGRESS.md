@@ -4,6 +4,7 @@
 
 - [x] **Canlı göz:** ekranı Gemini Live ile izleme, bütün uygulamalarda çalışma
 - [x] **Gerçek imleç:** hareket, tıklama, sürükleme, kaydırma, klavye
+- [x] **Balon:** sesle dalgalanan top, durdurma düğmesi, söz ve cevap ayrı yerde
 - [x] **Konuşma:** dinle, yap, yine dinle; dikte bilgisayarda
 - [x] **Onay:** gönderme, silme, ödeme ve terminal komutları için
 - [x] **Hız:** her istek taze bağlantıyla başlar, öncekileri kısa nottan bilir
@@ -15,6 +16,7 @@
 
 - [x] Yeni imleç ve ekran izleme
 - [ ] Yeni hız ve isabet
+- [ ] Yeni balon ve topun sesi izlemesi
 - [ ] Sesle onay verme
 - [ ] Discord, VS Code, Steam gibi uygulamalar
 - [ ] Ücretsiz hakkın gün içinde ne kadar yettiği
@@ -32,6 +34,7 @@
 | Hesap makinesini açıp hesaplama | 11,7 sn |
 | Açık bir pencereye geçme | 4 sn |
 | Vikipedi'den bir bilgi bulma | 6 sn |
+| Tıklamadan sonra ekranın durulması | 0,37 sn; eski balonla 0,74 sn |
 | Refleks ("şarkıyı durdur") | 10 ms civarı |
 
 `gemini-3.8-live` adım başına daha hızlı ama hesap makinesinde döngüye girdi.

@@ -92,7 +92,7 @@ impl Commander {
         };
         let reply = result.unwrap_or_else(|error| format!("Olmadı: {error:#}").into());
         tracing::info!(elapsed = ?started.elapsed(), "done");
-        self.overlay.show(reply.clone().into_bubble());
+        self.overlay.show_asked(text, reply.clone().into_bubble());
         reply
     }
 
@@ -105,7 +105,8 @@ impl Commander {
             }
         }
         if settings::uses_live() {
-            self.overlay.show(Bubble::Working(request.to_owned()));
+            self.overlay
+                .show_asked(request, Bubble::Working(String::new()));
             match self.watch_for(request).await {
                 Ok(reply) => return Ok(reply),
                 Err(error) => tracing::warn!("cannot watch the screen: {error:#}"),
@@ -115,7 +116,8 @@ impl Commander {
             return Ok(done.into());
         }
         self.followed.lock().unwrap().take();
-        self.overlay.show(Bubble::Working(request.to_owned()));
+        self.overlay
+            .show_asked(request, Bubble::Working(String::new()));
         self.converse(request).await
     }
 

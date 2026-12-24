@@ -15,6 +15,7 @@ use tokio::time::{Instant, sleep_until, timeout};
 use zbus::{OwnedObjectPath, Variant};
 
 use crate::browser::Rect;
+use crate::paths;
 use crate::shell::WorkScreen;
 
 /// Wide enough to read small print, and no wider: larger pictures only take longer.
@@ -22,6 +23,7 @@ const WIDTH: u32 = 1366;
 const PICTURES_PER_SECOND: u32 = 10;
 const FIRST_PICTURE: Duration = Duration::from_secs(5);
 const POINTER_IN_PICTURE: u32 = 1;
+const ORB_COVER: &[u8] = include_bytes!("orb-cover.png");
 const END_OF_JPEG: [u8; 2] = [0xff, 0xd9];
 
 /// An action shows its effect after this long, if it has one.
@@ -43,13 +45,14 @@ pub struct Screen {
 impl Screen {
     pub async fn watch(screen: &WorkScreen) -> Result<Self> {
         let Rect { width, height, .. } = screen.area;
+        let cover = cover(screen)?;
         let connection = zbus::Connection::session().await?;
         let (session, node) = Session::start(&connection, &screen.name)
             .await
             .context("ekran görüntüsü alınamıyor")?;
         // Encoders want even sizes.
         let picture_height = (f64::from(WIDTH) * height / width / 2.0).round() as u32 * 2;
-        let mut encoder = encode(node, picture_height)?;
+        let mut encoder = encode(node, picture_height, &cover)?;
         let output = encoder.stdout.take().context("ekran okunamıyor")?;
         let (sender, mut pictures) = watch::channel(Picture::default());
         tokio::spawn(read_pictures(output, sender));
@@ -143,12 +146,35 @@ impl Drop for Session {
     }
 }
 
-/// Turns the stream into small pictures, only when something has changed.
-fn encode(node: u32, height: u32) -> Result<Child> {
+/// The orb never stands still. Covered, it neither looks like a change of the
+/// screen nor costs a picture a second.
+fn cover(screen: &WorkScreen) -> Result<String> {
+    let WorkScreen { area, orb, .. } = screen;
+    let (left, top) = (orb.x - area.x, orb.y - area.y);
+    let is_here = (0.0..=area.width - orb.width).contains(&left)
+        && (0.0..=area.height - orb.height).contains(&top);
+    if !is_here {
+        return Ok(String::new());
+    }
+    let image = paths::orb_cover()?;
+    std::fs::write(&image, ORB_COVER)?;
+    let scale = f64::from(WIDTH) / area.width;
+    Ok(format!(
+        "! gdkpixbufoverlay location={} offset-x={} offset-y={} overlay-width={} overlay-height={}",
+        image.display(),
+        (left * scale).floor(),
+        (top * scale).floor(),
+        (orb.width * scale).ceil() + 1.0,
+        (orb.height * scale).ceil() + 1.0,
+    ))
+}
+
+/// Turns the stream into small pictures.
+fn encode(node: u32, height: u32, cover: &str) -> Result<Child> {
     let pipeline = format!(
         "pipewiresrc path={node} always-copy=true do-timestamp=true \
          ! videorate drop-only=true max-rate={PICTURES_PER_SECOND} \
-         ! videoconvertscale ! video/x-raw,format=I420,width={WIDTH},height={height} \
+         ! videoconvertscale ! video/x-raw,format=I420,width={WIDTH},height={height} {cover} \
          ! jpegenc quality=80 ! fdsink fd=1 sync=false"
     );
     Command::new("gst-launch-1.0")
@@ -168,7 +194,15 @@ async fn read_pictures(mut output: ChildStdout, pictures: watch::Sender<Picture>
     while output.read_buf(&mut bytes).await.is_ok_and(|read| read > 0) {
         while let Some(at) = find(&bytes[searched..], END_OF_JPEG) {
             let rest = bytes.split_off(searched + at + END_OF_JPEG.len());
-            pictures.send_replace(Arc::new(std::mem::replace(&mut bytes, rest)));
+            let picture = std::mem::replace(&mut bytes, rest);
+            // The same bytes mean that nothing has changed.
+            pictures.send_if_modified(|latest| {
+                let is_new = **latest != picture;
+                if is_new {
+                    *latest = Arc::new(picture);
+                }
+                is_new
+            });
             searched = 0;
         }
         // The mark may be cut in half.

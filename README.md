@@ -2,7 +2,8 @@
 
 Linux için, ekranı canlı gören bir masaüstü asistanı. Yazarak ya da konuşarak ne
 istediğini söylersin; gerçek fare ve klavyeyle, açık olan her uygulamada senin
-yerine yapar. Ne yaptığını ekranın üstündeki balonda gösterir.
+yerine yapar. Ekranın üstünde yüzen mavi top seni dinlerken sesinle dalgalanır,
+altında ne yaptığı yazar. Senin sözün mavi, onun cevabı beyaz balonda çıkar.
 
 Ubuntu'da (GNOME 50, Wayland) çalışır.
 
@@ -15,7 +16,7 @@ Uygulamalar menüsünden **dickdive**'ı aç. Kendiliğinden başlamaz.
 | `Ctrl+Alt+Boşluk` | Yazmak için balonu açar. Yukarı ok önceki istekleri getirir |
 | `Ctrl+Alt+V` | Konuşmayı başlatır: dinler, yapar, yine dinler. Tekrar basınca ya da 15 saniye sessizlikte biter |
 | `Ctrl+Alt+Y` | Dinler ve söylediğini açık olan uygulamaya yazar |
-| `Esc` | Balonu kapatır, dinlemeyi ve yapılan işi durdurur |
+| `Esc` ya da ■ | Balonu kapatır, dinlemeyi ve yapılan işi durdurur |
 
 Normal cümleyle konuş:
 
@@ -25,7 +26,7 @@ Normal cümleyle konuş:
 - `youtube'dan lofi çal`, `şarkıyı durdur`, `geri dön`, `sekmeyi kapat`
 
 Fare tektir ve önce senindir: sen oynatırken asistan bekler. Çalışırken imlecin
-çevresinde mor bir halka olur.
+çevresinde mavi bir halka olur.
 
 Silme, gönderme, ödeme ve tanımadığı karmaşık adresleri açma öncesinde onay
 ister. Tanıdığı şifre alanlarına yazmaz.

@@ -15,6 +15,11 @@ pub fn control_socket() -> Result<PathBuf> {
     Ok(runtime_dir()?.join("control.sock"))
 }
 
+/// A picture to put over the orb.
+pub fn orb_cover() -> Result<PathBuf> {
+    Ok(runtime_dir()?.join("orb-cover.png"))
+}
+
 /// Binds a socket, replacing the file a previous run may have left behind.
 pub fn bind(path: PathBuf) -> Result<UnixListener> {
     if std::os::unix::net::UnixStream::connect(&path).is_ok() {

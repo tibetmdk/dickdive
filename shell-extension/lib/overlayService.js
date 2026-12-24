@@ -15,8 +15,17 @@ const INTERFACE = `
   <interface name="io.github.tibetmdk.Dickdive.Overlay">
     <method name="ShowBubble">
       <arg type="s" direction="in" name="kind"/>
+      <arg type="s" direction="in" name="asked"/>
       <arg type="s" direction="in" name="text"/>
-      <arg type="d" direction="in" name="level"/>
+    </method>
+    <method name="HearVoice">
+      <arg type="d" direction="in" name="loudness"/>
+    </method>
+    <method name="OrbArea">
+      <arg type="d" direction="out" name="x"/>
+      <arg type="d" direction="out" name="y"/>
+      <arg type="d" direction="out" name="width"/>
+      <arg type="d" direction="out" name="height"/>
     </method>
     <method name="HideBubble"/>
     <method name="InsertText">
@@ -112,8 +121,17 @@ export class OverlayService {
         return this._assistant !== null;
     }
 
-    ShowBubble(kind, text, level) {
-        this._bubble.show(kind, text, level);
+    ShowBubble(kind, asked, text) {
+        this._bubble.show(kind, asked, text);
+    }
+
+    HearVoice(loudness) {
+        this._bubble.hear(loudness);
+    }
+
+    OrbArea() {
+        const {x, y, width, height} = this._bubble.orbArea;
+        return [x, y, width, height];
     }
 
     HideBubble() {

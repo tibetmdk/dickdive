@@ -10,6 +10,7 @@ for program in gst-launch-1.0 pw-record; do
     command -v "$program" >/dev/null || { echo "Eksik program: $program"; exit 1; }
 done
 gst-inspect-1.0 --exists pipewiresrc || { echo "Eksik paket: gstreamer1.0-pipewire"; exit 1; }
+gst-inspect-1.0 --exists gdkpixbufoverlay || { echo "Eksik paket: gstreamer1.0-plugins-good"; exit 1; }
 
 # The part that uses the graphics card needs Nvidia's compiler.
 features=()

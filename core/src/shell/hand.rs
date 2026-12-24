@@ -21,6 +21,8 @@ pub struct WorkScreen {
     /// What the system calls it, such as "DP-1".
     pub name: String,
     pub area: Rect,
+    /// Where the orb moves all the time, maybe on another screen.
+    pub orb: Rect,
 }
 
 impl Hand {
@@ -70,7 +72,14 @@ impl Hand {
             width,
             height,
         };
-        Ok(WorkScreen { name, area })
+        let (x, y, width, height) = self.0.orb_area().await.map_err(plain)?;
+        let orb = Rect {
+            x,
+            y,
+            width,
+            height,
+        };
+        Ok(WorkScreen { name, area, orb })
     }
 }
 

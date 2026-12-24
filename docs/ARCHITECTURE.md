@@ -60,6 +60,15 @@ gerçek fare ve klavye             |   |                        sekmeler, müzik
   yalnızca `finish` ile verdiği cevap gösterilir.
 - Çalışılan pencere hangi ekrandaysa o izlenir.
 
+**Balon**
+
+- Kişinin sözü, yapılan adım ve cevap ayrı alanlardır ve hep birlikte gönderilir;
+  biri ötekinin yerine yazılamaz.
+- Top (`orbEffect.js`) ekran kartında çizilir ve hiç durmaz. Modele giden görüntüde
+  üstü sabit bir kareyle örtülür. Yoksa ekran hiç durulmamış görünür: her adım
+  0,4 saniye uzar ve her saniye boşuna bir görüntü gider.
+- El tıklarken durdurma düğmesi tıklamayı alttaki pencereye geçirir.
+
 **Hatırlamak**
 
 - Her istek yeni bir bağlantıyla başlar. Eskisini sürdürmek her adımı 1 saniyeden

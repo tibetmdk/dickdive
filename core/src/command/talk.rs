@@ -7,8 +7,6 @@ use tokio::time::Instant;
 use super::consent::Consent;
 use super::notes::Notes;
 
-/// An answer stays in the bubble at least this long.
-const READING: Duration = Duration::from_secs(5);
 /// Words come in pieces, and "evet" may go on with "yapma".
 const PAUSE: Duration = Duration::from_millis(600);
 
@@ -20,7 +18,8 @@ pub struct Talk {
     /// What they say to a question of the assistant, and when they last did.
     reply: Option<(String, Instant)>,
     said: String,
-    answered_at: Option<Instant>,
+    /// The last answer, until the person goes on.
+    answer: Option<String>,
 }
 
 impl Talk {
@@ -31,7 +30,7 @@ impl Talk {
             request: String::new(),
             reply: None,
             said: String::new(),
-            answered_at: None,
+            answer: None,
         }
     }
 
@@ -44,7 +43,7 @@ impl Talk {
             *at = Instant::now();
             return;
         }
-        self.answered_at = None;
+        self.answer = None;
         self.request.push_str(words);
     }
 
@@ -72,11 +71,12 @@ impl Talk {
     pub fn answer(&mut self, answer: &str) {
         self.notes.add(&self.request, answer);
         self.request.clear();
-        self.answered_at = Some(Instant::now());
+        self.answer = Some(answer.to_owned());
     }
 
-    pub fn is_reading(&self) -> bool {
-        self.answered_at.is_some_and(|at| at.elapsed() < READING)
+    /// What the person may still be reading.
+    pub fn take_answer(&mut self) -> Option<String> {
+        self.answer.take()
     }
 }
 

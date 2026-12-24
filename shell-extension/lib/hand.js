@@ -20,7 +20,9 @@ const TOLERANCE = 3;
  * it whenever they move the mouse: the assistant waits until they are done.
  */
 export class Hand {
-    constructor() {
+    /** `onActing` hears when the pointer is on its way to do something, and when it is done. */
+    constructor(onActing) {
+        this._onActing = onActing;
         const seat = Clutter.get_default_backend().get_default_seat();
         this._pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
         this._halo = new Halo();
@@ -32,37 +34,39 @@ export class Hand {
         this._watch = this._tracker.connect('position-invalidated', () => this._onMoved());
     }
 
-    async click(x, y, button, times) {
-        await this._reach(x, y);
-        for (let i = 0; i < times; i++) {
-            if (i)
-                await this._sleep(BETWEEN_CLICKS_MS);
-            this._halo.pulse();
-            this._press(button);
-            await this._sleep(PRESS_MS);
-            this._release();
-        }
+    click(x, y, button, times) {
+        return this._act(async () => {
+            await this._reach(x, y);
+            for (let i = 0; i < times; i++) {
+                if (i)
+                    await this._sleep(BETWEEN_CLICKS_MS);
+                this._halo.pulse();
+                this._press(button);
+                await this._sleep(PRESS_MS);
+                this._release();
+            }
+        });
     }
 
-    async drag(fromX, fromY, toX, toY) {
-        await this._reach(fromX, fromY);
-        this._press(Clutter.BUTTON_PRIMARY);
-        try {
+    drag(fromX, fromY, toX, toY) {
+        return this._act(async () => {
+            await this._reach(fromX, fromY);
+            this._press(Clutter.BUTTON_PRIMARY);
             await this._sleep(PRESS_MS);
             await this._glide(toX, toY);
             await this._sleep(PRESS_MS);
-        } finally {
-            this._release();
-        }
+        });
     }
 
-    async scroll(x, y, down, steps) {
-        await this._reach(x, y);
-        const direction = down ? Clutter.ScrollDirection.DOWN : Clutter.ScrollDirection.UP;
-        for (let i = 0; i < steps; i++) {
-            this._pointer.notify_discrete_scroll(now(), direction, Clutter.ScrollSource.WHEEL);
-            await this._sleep(PRESS_MS);
-        }
+    scroll(x, y, down, steps) {
+        return this._act(async () => {
+            await this._reach(x, y);
+            const direction = down ? Clutter.ScrollDirection.DOWN : Clutter.ScrollDirection.UP;
+            for (let i = 0; i < steps; i++) {
+                this._pointer.notify_discrete_scroll(now(), direction, Clutter.ScrollSource.WHEEL);
+                await this._sleep(PRESS_MS);
+            }
+        });
     }
 
     /** Lets go of everything at once. What was going on fails. */
@@ -83,15 +87,26 @@ export class Hand {
         this._halo.destroy();
     }
 
+    async _act(work) {
+        try {
+            await work();
+        } finally {
+            this._release();
+            this._onActing(false);
+        }
+    }
+
     /** Moves to a place, and starts again when the person moves the mouse. */
     async _reach(x, y) {
         const deadline = nowMs() + MAX_WAIT_MS;
         while (nowMs() < deadline) {
             const stillFor = nowMs() - this._personMovedAt;
             if (stillFor < STILL_MS) {
+                this._onActing(false);
                 await this._sleep(STILL_MS - stillFor);
                 continue;
             }
+            this._onActing(true);
             await this._glide(x, y);
             if (isAt(x, y))
                 return;

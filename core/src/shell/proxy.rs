@@ -6,7 +6,14 @@
     default_path = "/io/github/tibetmdk/Dickdive/Overlay"
 )]
 pub trait Overlay {
-    fn show_bubble(&self, kind: &str, text: &str, level: f64) -> zbus::Result<()>;
+    /// `asked` is what the person wants, `text` what the assistant says or does.
+    fn show_bubble(&self, kind: &str, asked: &str, text: &str) -> zbus::Result<()>;
+
+    /// How loud the person is, from 0 to 1.
+    fn hear_voice(&self, loudness: f64) -> zbus::Result<()>;
+
+    /// The part of the screen where the bubble never stands still.
+    fn orb_area(&self) -> zbus::Result<(f64, f64, f64, f64)>;
     fn hide_bubble(&self) -> zbus::Result<()>;
 
     /// Types a text into the application in front.

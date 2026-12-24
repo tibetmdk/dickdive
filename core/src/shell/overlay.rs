@@ -5,7 +5,7 @@ use std::future::Future;
 use anyhow::Result;
 use tokio::sync::{mpsc, watch};
 
-use super::bubble::Bubble;
+use super::bubble::{Bubble, Shown, newest};
 use super::geometry::{to_page, to_screen};
 use super::hand::Hand;
 use super::input::{self, Input};
@@ -19,7 +19,8 @@ pub const BROWSER_CLASS: &str = "brave-browser";
 #[derive(Clone)]
 pub struct Overlay {
     proxy: OverlayProxy<'static>,
-    bubble: watch::Sender<Bubble>,
+    shown: watch::Sender<Shown>,
+    voice: watch::Sender<f64>,
     busy: watch::Sender<bool>,
 }
 
@@ -37,12 +38,19 @@ impl Overlay {
         let connection = zbus::Connection::session().await?;
         connection.request_name(BUS_NAME).await?;
         let proxy = OverlayProxy::new(&connection).await?;
-        let bubble = keep_current({
+        let shown = keep_current({
             let proxy = proxy.clone();
-            move |bubble: Bubble| {
+            move |Shown { asked, bubble }| {
                 let proxy = proxy.clone();
-                let (kind, text, level) = bubble.into_parts();
-                async move { proxy.show_bubble(kind, &text, level).await }
+                let (kind, text) = bubble.into_parts();
+                async move { proxy.show_bubble(kind, &asked, &text).await }
+            }
+        });
+        let voice = keep_current({
+            let proxy = proxy.clone();
+            move |loudness| {
+                let proxy = proxy.clone();
+                async move { proxy.hear_voice(loudness).await }
             }
         });
         let busy = keep_current({
@@ -54,13 +62,30 @@ impl Overlay {
         });
         Ok(Self {
             proxy,
-            bubble,
+            shown,
+            voice,
             busy,
         })
     }
 
     pub fn show(&self, bubble: Bubble) {
-        self.bubble.send_replace(bubble);
+        self.shown.send_modify(|shown| shown.bubble = bubble);
+    }
+
+    /// Shows together with what the person asked for, which stays from then on.
+    pub fn show_asked(&self, asked: &str, bubble: Bubble) {
+        let asked = newest(asked);
+        self.shown.send_replace(Shown { asked, bubble });
+    }
+
+    /// The person went on while something else is shown.
+    pub fn update_asked(&self, asked: &str) {
+        self.shown.send_modify(|shown| shown.asked = newest(asked));
+    }
+
+    /// Moves the orb with the voice of the person.
+    pub fn hear(&self, loudness: f64) {
+        self.voice.send_replace(loudness);
     }
 
     pub fn hide_bubble(&self) {

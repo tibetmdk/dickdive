@@ -55,7 +55,7 @@ impl Commander {
             Err(error) => {
                 tracing::warn!("cannot listen: {error:#}");
                 self.overlay
-                    .show(Bubble::Answer(format!("Dinleyemedim: {error:#}")));
+                    .show_asked("", Bubble::Answer(format!("Dinleyemedim: {error:#}")));
             }
         }
     }
@@ -79,20 +79,16 @@ impl Commander {
         listening: &mut Listening,
         question: &str,
     ) -> Result<Option<String>> {
-        let mut words = question.to_owned();
-        let mut level = 0.0;
+        let said = question.to_owned();
+        self.overlay.show_asked("", Bubble::Listening { said });
         loop {
-            self.overlay.show(Bubble::Listening {
-                words: words.clone(),
-                level,
-            });
             let heard = tokio::select! {
                 heard = listening.next() => heard?,
                 () = self.stop_requested() => return Ok(None),
             };
             match heard {
-                Heard::Level(loudness) => level = loudness,
-                Heard::Partial(text) => words = text,
+                Heard::Level(loudness) => self.overlay.hear(loudness),
+                Heard::Partial(words) => self.overlay.update_asked(&words),
                 Heard::Final(text) => return Ok(Some(text)),
                 Heard::Nothing => return Ok(None),
                 Heard::Failed(reason) => bail!(reason),

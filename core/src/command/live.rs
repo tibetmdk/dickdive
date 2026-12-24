@@ -107,7 +107,9 @@ impl Commander {
         };
         *self.live.is_conversing.lock().unwrap() = false;
         match result {
-            Ok(_) => self.overlay.hide_bubble(),
+            // Whoever fell silent may still be reading.
+            Ok(Some(answer)) => self.overlay.show(Bubble::Answer(answer)),
+            Ok(None) => self.overlay.hide_bubble(),
             Err(error) => {
                 tracing::warn!("the conversation broke off: {error:#}");
                 let sorry = format!("Konuşma kesildi: {error:#}");

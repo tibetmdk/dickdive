@@ -1,60 +1,45 @@
 import Clutter from 'gi://Clutter';
-import Pango from 'gi://Pango';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {addToScreen, removeFromScreen} from './layer.js';
-import {Orb} from './orb.js';
+import {Message} from './message.js';
+import {ORB_SIZE, Orb} from './orb.js';
+import {Pill} from './pill.js';
 
-const WIDTH = 520;
-const TOP_MARGIN = 14;
+const WIDTH = 460;
+/** The orb is drawn smaller than its square and rests on the pill. */
+const PILL_TOP = 84;
 const DROP = 14;
 const APPEAR_MS = 150;
 const LEAVE_MS = 180;
 
-/** Draws the bubble. Knows how things look, but not what they mean. */
+/**
+ * Draws the bubble: the orb, the pill with what is going on, then what the
+ * person said and what the assistant says. Knows how things look, but not what
+ * they mean.
+ */
 export class BubbleView {
-    constructor({onActivate, onKeyPress, onMicrophone, onReply}) {
+    constructor({onActivate, onKeyPress, onMicrophone, onReply, onStop}) {
         this._orb = new Orb();
-        this._entry = new St.Entry({
-            styleClass: 'dickdive-entry',
-            hintText: 'Ne yapayım?',
-            canFocus: true,
-            xExpand: true,
-        });
-        this._entry.clutterText.connect('activate', onActivate);
-        this._entry.clutterText.connect('key-press-event', (_text, event) => onKeyPress(event));
-        this._text = new St.Label({
-            styleClass: 'dickdive-text',
-            xExpand: true,
-            yAlign: Clutter.ActorAlign.CENTER,
-        });
-        this._text.clutterText.set({
-            lineWrap: true,
-            lineWrapMode: Pango.WrapMode.WORD_CHAR,
-            ellipsize: Pango.EllipsizeMode.NONE,
-        });
-        this._microphone = new St.Button({
-            styleClass: 'dickdive-microphone',
-            iconName: 'audio-input-microphone-symbolic',
-            yAlign: Clutter.ActorAlign.CENTER,
-        });
-        this._microphone.connect('clicked', onMicrophone);
-
-        const row = new St.BoxLayout({styleClass: 'dickdive-row', xExpand: true});
-        for (const child of [this._orb.actor, this._entry, this._text, this._microphone])
-            row.add_child(child);
+        this._pill = new Pill({onActivate, onKeyPress, onMicrophone, onStop});
+        this._mine = new Message('dickdive-mine', Clutter.ActorAlign.END);
+        this._theirs = new Message('dickdive-theirs', Clutter.ActorAlign.START);
         this._replies = makeReplies(onReply);
+        this._theirs.actor.add_child(this._replies);
 
-        this.actor = new St.BoxLayout({
-            styleClass: 'dickdive-bubble',
+        const column = new St.BoxLayout({
+            styleClass: 'dickdive-column',
             orientation: Clutter.Orientation.VERTICAL,
-            width: WIDTH,
-            visible: false,
-            trackHover: true,
+            xExpand: true,
         });
-        this.actor.add_child(row);
-        this.actor.add_child(this._replies);
+        const gap = new St.Widget({height: PILL_TOP});
+        for (const child of [gap, this._pill.actor, this._mine.actor, this._theirs.actor])
+            column.add_child(child);
+
+        this.actor = new St.Widget({layoutManager: new Clutter.BinLayout(), width: WIDTH, visible: false});
+        this.actor.add_child(column);
+        this.actor.add_child(this._orb.actor);
         addToScreen(this.actor);
         this._isLeaving = false;
     }
@@ -64,48 +49,62 @@ export class BubbleView {
     }
 
     get isHovered() {
-        return this.actor.hover;
+        return this._theirs.actor.hover;
     }
 
+    /** What is written into the pill. */
     get request() {
-        return this._entry.text;
+        return this._pill.request;
     }
 
     set request(text) {
-        this._entry.text = text;
-        this._entry.clutterText.set_cursor_position(-1);
+        this._pill.request = text;
     }
 
-    /** What is shown now, for tests and for screen readers. */
+    /** What the person asked for, as it is shown. */
+    get asked() {
+        return this._mine.text;
+    }
+
+    /** What the assistant says or does, as it is shown. */
     get text() {
-        return this._text.text;
+        return this._theirs.text || this._pill.text;
     }
 
-    show(kind, text, level = 0) {
-        const isEntry = kind === 'entry';
-        this._entry.visible = isEntry;
-        this._microphone.visible = isEntry;
-        this._text.visible = !isEntry;
-        this._replies.visible = kind === 'question';
+    /** Where the orb is, whether it is shown or not. */
+    get orbArea() {
+        const [x, y] = place();
+        return {x: x + (WIDTH - ORB_SIZE) / 2, y, width: ORB_SIZE, height: ORB_SIZE};
+    }
+
+    show(kind, asked, text) {
+        const isStep = kind === 'working';
+        this._pill.show(kind, isStep ? text : '');
+        this._mine.show(asked);
+        this._theirs.show(isStep ? '' : text);
         // While the assistant works, it can click through to what is behind.
-        this.actor.reactive = !['working', 'listening'].includes(kind);
-        if (isEntry)
-            this.request = text;
-        else
-            this._text.text = text || PLACEHOLDERS[kind] || '';
-        this._orb.show(kind, level);
+        this._theirs.actor.reactive = kind === 'answer' || kind === 'question';
+        this._replies.visible = kind === 'question';
+        this._orb.show(kind);
         this._appear();
     }
 
+    hear(loudness) {
+        this._orb.hear(loudness);
+    }
+
+    stepAside(aside) {
+        this._pill.stepAside(aside);
+    }
+
     focusEntry() {
-        this._entry.grab_key_focus();
+        this._pill.focus();
     }
 
     hide() {
         if (!this.isVisible)
             return;
         this._isLeaving = true;
-        this._orb.show('', 0);
         this.actor.ease({
             opacity: 0,
             translationY: -DROP,
@@ -113,6 +112,7 @@ export class BubbleView {
             mode: Clutter.AnimationMode.EASE_IN_QUAD,
             onComplete: () => {
                 this.actor.hide();
+                this._orb.rest();
                 this._isLeaving = false;
             },
         });
@@ -124,15 +124,14 @@ export class BubbleView {
     }
 
     _appear() {
-        const {x, y, width} = Main.layoutManager.primaryMonitor;
-        this.actor.set_position(
-            Math.round(x + (width - WIDTH) / 2), y + Main.panel.height + TOP_MARGIN);
+        this.actor.set_position(...place());
         if (this.isVisible)
             return;
         this.actor.remove_all_transitions();
         this._isLeaving = false;
         this.actor.set({opacity: 0, translationY: -DROP});
         this.actor.show();
+        this._orb.pop();
         this.actor.ease({
             opacity: 255,
             translationY: 0,
@@ -142,15 +141,15 @@ export class BubbleView {
     }
 }
 
-const PLACEHOLDERS = {
-    listening: 'Dinliyorum…',
-    working: 'Bakıyorum…',
-};
+function place() {
+    const {x, y, width} = Main.layoutManager.primaryMonitor;
+    return [Math.round(x + (width - WIDTH) / 2), y + Main.panel.height];
+}
 
 function makeReplies(onReply) {
     const box = new St.BoxLayout({styleClass: 'dickdive-replies', visible: false});
-    for (const [label, reply] of [['Evet', 'evet'], ['Hayır', 'hayır']]) {
-        const button = new St.Button({label, styleClass: `dickdive-reply dickdive-reply-${reply === 'evet' ? 'yes' : 'no'}`});
+    for (const [label, reply, look] of [['Evet', 'evet', 'yes'], ['Hayır', 'hayır', 'no']]) {
+        const button = new St.Button({label, styleClass: `dickdive-reply dickdive-reply-${look}`});
         button.connect('clicked', () => onReply(reply));
         box.add_child(button);
     }

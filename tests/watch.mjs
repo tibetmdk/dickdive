@@ -25,6 +25,12 @@ async function placeOf(page, selector) {
 }
 
 const bubble = () => evaluate("ext._bubble._view.text");
+const asked = () => evaluate("ext._bubble._view.asked");
+const isWorking = () => evaluate("ext._stopKey._action !== 0");
+const stopButton = () => evaluate(`
+  const stop = ext._bubble._view._pill._stop;
+  const [x, y] = stop.get_transformed_position();
+  globalThis.at = [x + stop.width / 2, y + stop.height / 2]; globalThis.at`);
 const title = (page) => page.evaluate("document.title");
 const mail = (page) => page.evaluate("document.querySelector('#mail').value");
 
@@ -108,9 +114,36 @@ const tests = {
     assert.equal(await ask("kapat"), "Kapattım.");
     live.replies["bekle"] = [{ name: "wait", args: { seconds: 10 } }];
     const running = ask("bekle");
-    await until(() => evaluate("ext._stopKey._action !== 0"), "the assistant to start working");
+    await until(isWorking, "the assistant to start working");
     await press("Escape");
     assert.equal(await running, "Durdum.");
+  },
+  "the button in the bubble stops the work, but only for the person": async ({ ask }) => {
+    live.replies["uzun iş"] = [{ name: "wait", args: { seconds: 10 } }];
+    const running = ask("uzun iş");
+    await until(isWorking, "the assistant to start working");
+    await until(async () => (await bubble()) === "Bekliyorum…", "the step to be shown");
+    assert.equal(await asked(), "uzun iş");
+    const [x, y] = await stopButton();
+    await clickPointer(x, y);
+    assert.equal(await running, "Durdum.");
+    await movePointer(640, 600);
+    await sleep(600);
+    live.replies["altına"] = [click({ x: x / 1280, y: y / 720 }, "boş yer"), finish("Tıkladım.")];
+    assert.equal(await ask("altına"), "Tıkladım.");
+  },
+  "the moving orb is no change of the screen": async ({ ask, page }) => {
+    await page.evaluate("document.activeElement.blur()");
+    live.replies["izle"] = [{ name: "wait", args: { seconds: 4 } }, finish("Bitti.")];
+    const running = ask("izle");
+    await until(async () => (await bubble()) === "Bekliyorum…", "the step to be shown");
+    await sleep(1500);
+    const phase = () => evaluate("ext._bubble._view._orb._phase");
+    const [{ pictures }, before] = [live.seen, await phase()];
+    await sleep(2000);
+    assert.equal(live.seen.pictures, pictures);
+    assert.ok((await phase()) > before + 1, "the orb stands still");
+    await running;
   },
   "an application is only open once its window is there": async ({ ask }) => {
     live.replies["olmayan"] = [openApp("böyle bir uygulama yok"), finish("Yok.")];
@@ -161,7 +194,10 @@ const tests = {
     await press("Control_L", "Alt_L", "v");
     await until(async () => (await title(page)) === "Tıklandı: Giriş yap", "the click", 80);
     await until(async () => (await bubble()) === "Tıkladım.", "the answer");
-    await until(async () => (await bubble()) === "Dinliyorum…", "listening to go on", 80);
+    assert.equal(await asked(), "Duyulan söz");
+    live.say("Başka söz");
+    await until(async () => (await asked()) === "Başka söz", "the new words");
+    assert.equal(await bubble(), "Dinliyorum");
     await press("Control_L", "Alt_L", "v");
     await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
     const { sounds } = live.seen;
