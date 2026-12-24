@@ -12,6 +12,9 @@ const INTERFACE = `
     <method name="ShowBubble">
       <arg type="s" direction="in" name="text"/>
     </method>
+    <method name="SetBusy">
+      <arg type="b" direction="in" name="busy"/>
+    </method>
     <method name="MoveCursor">
       <arg type="d" direction="in" name="x"/>
       <arg type="d" direction="in" name="y"/>
@@ -30,6 +33,8 @@ const INTERFACE = `
       <arg type="d" direction="out" name="width"/>
       <arg type="d" direction="out" name="height"/>
     </method>
+    <signal name="Opened"/>
+    <signal name="Stopped"/>
     <signal name="Submitted">
       <arg type="s" name="text"/>
     </signal>
@@ -38,10 +43,11 @@ const INTERFACE = `
 
 /** The D-Bus door through which the assistant draws on the screen. */
 export class OverlayService {
-    constructor({bubble, cursor, highlight}) {
+    constructor({bubble, cursor, highlight, stopKey}) {
         this._bubble = bubble;
         this._cursor = cursor;
         this._highlight = highlight;
+        this._stopKey = stopKey;
         this._object = Gio.DBusExportedObject.wrapJSObject(INTERFACE, this);
         this._object.export(Gio.DBus.session, OBJECT_PATH);
 
@@ -49,11 +55,18 @@ export class OverlayService {
         this._watch = Gio.bus_watch_name(
             Gio.BusType.SESSION, ASSISTANT, Gio.BusNameWatcherFlags.NONE,
             () => (this.assistantRunning = true),
-            () => (this.assistantRunning = false));
+            () => {
+                this.assistantRunning = false;
+                this._stopKey.setActive(false);
+            });
     }
 
     ShowBubble(text) {
         this._bubble.showAnswer(text);
+    }
+
+    SetBusy(busy) {
+        this._stopKey.setActive(busy);
     }
 
     MoveCursor(x, y) {
@@ -67,6 +80,14 @@ export class OverlayService {
     FindWindow(wmClass) {
         const {x, y, width, height} = findWindow(wmClass);
         return [x, y, width, height];
+    }
+
+    emitOpened() {
+        this._object.emit_signal('Opened', null);
+    }
+
+    emitStopped() {
+        this._object.emit_signal('Stopped', null);
     }
 
     emitSubmitted(text) {

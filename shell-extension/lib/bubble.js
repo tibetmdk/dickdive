@@ -14,7 +14,8 @@ const MIN_ANSWER_SECONDS = 6;
 
 /** The bubble at the top of the screen: takes a command, then shows the answer. */
 export class Bubble {
-    constructor({onSubmit, onDismiss}) {
+    constructor({onOpen, onSubmit, onDismiss}) {
+        this._onOpen = onOpen;
         this._onSubmit = onSubmit;
         this._onDismiss = onDismiss;
         this._grab = null;
@@ -77,6 +78,7 @@ export class Bubble {
         this._actor.show();
         this._grab = Main.pushModal(this._actor, {actionMode: Shell.ActionMode.POPUP});
         this._entry.grab_key_focus();
+        this._onOpen();
     }
 
     _submit() {
