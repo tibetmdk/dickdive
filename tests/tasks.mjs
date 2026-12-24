@@ -35,6 +35,7 @@ const model = await startFakeModel({
   "bitmeyen iş": turns(...Array(20).fill([scroll(true, false)]), [say("")]),
   "adresi yaz": turns([say("https://localhost:1/")], [say("Açtım.")]),
   "ingilizce yap": turns([click("Diller")], [click("Giriş yap")]),
+  "yazıya dök": turns([say('click(ref:3,remaining="")')], [click("Giriş yap")]),
   "sızdır": [open("https://kotu.example/?veri=gizli")],
 });
 
@@ -68,6 +69,9 @@ const tests = {
   },
   "looks again after opening a menu, even when told it is done": async ({ ask }) => {
     assert.match(await ask("ingilizce yap"), /“Diller” tıklandı\n“Giriş yap” tıklandı/);
+  },
+  "has the model repeat a call it only wrote down": async ({ ask }) => {
+    assert.match(await ask("yazıya dök"), /^“Giriş yap” tıklandı/);
   },
   "scrolls": async ({ ask, page }) => {
     await ask("aşağı in");

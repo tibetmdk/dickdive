@@ -1,6 +1,6 @@
 //! Works on a request together with the model: act, look at the result, go on.
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use tokio::sync::mpsc;
 
 use super::act::pick;
@@ -152,6 +152,10 @@ impl Commander {
             let outcome = self.carry_out(task, action, false, snapshot).await?;
             return Ok(outcome.unwrap_or(Outcome::Continue));
         }
+        if is_written_call(&said) {
+            task.stumble(anyhow!("işlemi yazıya döktün, aracı gerçekten çağır"))?;
+            return Ok(Outcome::Continue);
+        }
         if said.is_empty() {
             said.push_str("Buna bir cevap bulamadım.");
         }
@@ -166,6 +170,7 @@ impl Commander {
         last: bool,
         snapshot: Option<&Snapshot>,
     ) -> Result<Option<Outcome>> {
+        let action = task.reconsider(action);
         if let Some(question) = self.needs_approval(&action, snapshot).await? {
             *self.pending.lock().unwrap() = Some(Pending {
                 task: task.clone(),
@@ -225,6 +230,16 @@ fn opens_menu(action: &Action, snapshot: Option<&Snapshot>) -> bool {
         return false;
     };
     pick(snapshot, *reference).is_ok_and(|(_, element)| element.opens)
+}
+
+/// Whether the model wrote something like `open(url="…")` as its answer.
+fn is_written_call(text: &str) -> bool {
+    text.split_once('(').is_some_and(|(name, arguments)| {
+        name.trim()
+            .chars()
+            .all(|letter| letter.is_ascii_lowercase())
+            && arguments.contains("remaining")
+    })
 }
 
 /// The address, when a text consists of nothing else.

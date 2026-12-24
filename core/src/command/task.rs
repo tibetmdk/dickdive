@@ -21,6 +21,7 @@ pub struct Task {
     pub log: Vec<String>,
     /// What was achieved, for the person.
     done: Vec<String>,
+    latest: Option<Action>,
     turns: u32,
     failures: u32,
     stumbled: bool,
@@ -33,6 +34,7 @@ impl Task {
             request: request.to_owned(),
             log: Vec::new(),
             done: Vec::new(),
+            latest: None,
             turns: 0,
             failures: 0,
             stumbled: false,
@@ -54,9 +56,19 @@ impl Task {
         })
     }
 
+    /// Replaces an action that would only undo progress. Opening the same address
+    /// again means the model is impatient, and would start the loading over.
+    pub fn reconsider(&self, action: Action) -> Action {
+        match action {
+            Action::Open { .. } if self.latest.as_ref() == Some(&action) => Action::Wait,
+            other => other,
+        }
+    }
+
     /// Notes a step that worked.
     pub fn advance(&mut self, action: &Action, result: String) {
         if *action != Action::Wait {
+            self.latest = Some(action.clone());
             self.done.push(result.clone());
         }
         // Told plainly, or the model may open and close the same menu forever.
@@ -145,6 +157,25 @@ mod tests {
             assert_eq!(task.next_turn().unwrap(), Effort::Quick);
         }
         assert_eq!(task.next_turn().unwrap(), Effort::Careful);
+    }
+
+    #[test]
+    fn waits_instead_of_opening_the_same_address_again() {
+        let open = |address: &str| Action::Open {
+            address: address.into(),
+        };
+        let mut task = Task::new("aç");
+        assert_eq!(
+            task.reconsider(open("https://a.com")),
+            open("https://a.com")
+        );
+        task.advance(&open("https://a.com"), "a.com açıldı".into());
+        task.advance(&Action::Wait, "Sayfa bekleniyor".into());
+        assert_eq!(task.reconsider(open("https://a.com")), Action::Wait);
+        assert_eq!(
+            task.reconsider(open("https://b.com")),
+            open("https://b.com")
+        );
     }
 
     #[test]

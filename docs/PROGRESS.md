@@ -29,8 +29,28 @@ Gerçek modelle ölçüm (24 Aralık 2026): 24 istekten 24'ü doğru, ortanca 0,
 en yavaşı 2,3 sn. Test sayfası küçük bir Vikipedi benzeri.
 Ücretsiz sınır model başına dakikada 15 istek.
 
+## 3. Çok adımlı işler (deneniyor)
+
+- [x] Yazma, kaydırma, site açma, geri gitme
+- [x] Yap, sonucu gör, devam et; `Esc` ile durdurma
+- [x] Son dört isteği hatırlama
+- [x] Zorlanınca daha uzun düşünme
+- [ ] Gerçek oturumda deneme
+
+Ölçümler (24 Aralık 2026, gerçek model):
+
+- Tek adımlık 24 istek: 24 doğru, ortanca 0,8 sn.
+- YouTube ve Vikipedi'de art arda 7 iş: dört denemede 5, 7, 6 ve 6 doğru.
+- "youtube'u aç, lofi ara, ilk videoyu başlat": her seferinde başardı, 9-18 sn.
+  Görünmez test tarayıcısında ekran kartı kapalı olduğu için sayfalar yavaş açılıyor.
+
+Bilinen eksikler:
+
+- Daha büyük Gemini modelleri ücretsiz katmanda çok yavaş ve dakikada 5 istekle sınırlı.
+- Asistanın geçtiği sayfaları Brave'in kendi geri düğmesi atlayabilir.
+- `tests/shell.mjs` çizim testleri bir kez nedeni bulunamadan takıldı.
+
 ## Sonraki aşamalar
 
-3. Brave'i yazıyla kontrol
 4. Ses
-5. Zor işleri zeki modele devretme, öğrenilen akışlar
+5. Öğrenilen akışlar
