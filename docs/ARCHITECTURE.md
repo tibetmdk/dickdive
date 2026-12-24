@@ -21,7 +21,7 @@ balon, imleç,                   kararlar                       sayfayı okuma,
 
 | Modül | Görevi |
 |---|---|
-| `command/` | İstekler: refleksler, çok adımlı işler, onay, ses |
+| `command/` | İstekler: refleksler, alışkanlıklar, çok adımlı işler, onay, ses |
 | `model/` | Yapay zekâ. Kime sorulacağını `router.rs` seçer |
 | `browser/`, `shell/` | İki eklentiyle konuşur |
 | `voice.rs` | Ses programını başlatır ve dinler |
@@ -31,7 +31,10 @@ balon, imleç,                   kararlar                       sayfayı okuma,
 1. **Komut:** `tıkla`, `göster`, `evet`, `dur` gibi sözler doğrudan çalışır.
 2. **Refleks:** "şarkıyı durdur", "youtube'dan lofi çal" gibi günlük istekler
    kalıbından tanınır. Yapay zekâya gitmez, kota harcamaz.
-3. **Model:** Geri kalan her şey sayfanın içeriğiyle birlikte modele sorulur.
+3. **Alışkanlık:** Model aynı isteğe aynı sitede iki kez aynı cevabı verdiyse
+   üçüncüsünde sorulmaz. "İlk", "bu" gibi anlamı değişen istekler ve onay gerektiren
+   işlemler öğrenilmez.
+4. **Model:** Geri kalan her şey sayfanın içeriğiyle birlikte modele sorulur.
    Gemini hızlı olduğu için önce ona. Gemini susarsa, hakkı biterse ya da bir adım
    başarısız olursa Codex'e.
 

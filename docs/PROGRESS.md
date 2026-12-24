@@ -8,12 +8,14 @@
 - [x] **Çok adımlı işler:** yap, sonucu gör, devam et; son dört isteği hatırla
 - [x] **Göz:** gerektiğinde ekran görüntüsüne bakma ve gördüğüne tıklama
 - [x] **Refleksler:** günlük istekler yapay zekâsız ve anında
+- [x] **Alışkanlıklar:** iki kez aynı yapılan işi üçüncüsünde sormadan yapma
 
 ## Gerçek oturumda denenecekler
 
 - [ ] Sesle istek ve dikte
 - [ ] Konuşurken müziğin susması
 - [ ] Yeni balon
+- [ ] Alışkanlıklar
 
 ## Ölçümler
 
@@ -26,6 +28,7 @@
 | "lofi çal", video açılana kadar | 1-2,5 sn |
 | Gemini ile tek adımlık istek | ortanca 0,6-0,8 sn, ara sıra 6 sn |
 | Codex (Terra, düşük) ile tek adımlık istek | 2-3 sn |
+| Codex ile görsel istek | 3-4 sn |
 | Cümle bitince yazıya dökülmesi | yaklaşık 0,9 sn |
 
 Doğruluk:
@@ -47,6 +50,6 @@ Sınırlar: Gemini 3.5 Flash-Lite dakikada 15, günde 500 istek.
 
 ## Sırada
 
-1. Öğrenilen akışlar: başarılı bir işi kaydedip modelsiz tekrarlamak
-2. Gömülü çerçeveler
+1. Gömülü çerçeveler
+2. Çok adımlı işleri de öğrenmek
 3. Brave dışındaki uygulamalar ve ekrana daha sık bakma (daha güçlü model gerekir)

@@ -6,6 +6,7 @@ config=${XDG_CONFIG_HOME:-$HOME/.config}
 
 binary=$HOME/.local/bin/dickdive
 models=$data/dickdive/models
+habits=${XDG_STATE_HOME:-$HOME/.local/state}/dickdive
 shell_extension=$data/gnome-shell/extensions/$uuid
 brave=$config/BraveSoftware/Brave-Browser
 launcher=$data/applications/$app_id.desktop

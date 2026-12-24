@@ -24,6 +24,9 @@ Normal cümleyle konuş:
 - `bu sayfa ne hakkında`, `arama kutusu nerede`, `bu resimde ne yazıyor`
 - `geri dön`, `sekmeyi kapat`, `en alta in`
 
+Aynı isteğe iki kez aynı şeyi yaptıysa üçüncüsünde düşünmeden yapar. Yanlış
+öğrendiyse `yanlış` de, unutur.
+
 Silme, gönderme, ödeme ve tanımadığı karmaşık adresleri açma öncesinde onay
 ister. Şifre alanlarına hiç yazmaz.
 
@@ -54,8 +57,8 @@ adımları ekrana yazar. Kaldırmak için: `./scripts/uninstall.sh`
 
 ### Gizlilik
 
-Konuşman bilgisayarından çıkmaz. Günlük komutlar da yapay zekâya gitmez.
-Geri kalan isteklerde Google'a veya OpenAI'a şunlar gönderilir:
+Konuşman ve öğrendikleri bilgisayarından çıkmaz. Günlük komutlar da yapay zekâya
+gitmez. Geri kalan isteklerde Google'a veya OpenAI'a şunlar gönderilir:
 
 - sayfanın adresi (`?` sonrası hariç), başlığı, yazıları ve öğe adları
 - son dört isteğin ve cevapları
