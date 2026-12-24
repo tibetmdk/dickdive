@@ -10,6 +10,7 @@
 - [x] **Hız:** her istek taze bağlantıyla başlar, öncekileri kısa nottan bilir
 - [x] **İsabet:** model her adımda net görüntüyü bekler
 - [x] **Nişan:** sistem ayarları faresiz, düğmeler gerçek yerinden, küçük hedefler büyütülerek
+- [x] **Kayıt:** her adım ve modelin gördüğü görüntü 7 gün saklanır
 - [x] **İki ekran:** iş hangi ekrandaysa orası izlenir
 - [x] **Refleksler:** yazılan günlük istekler yapay zekâsız ve anında
 
@@ -47,8 +48,11 @@ Yavaş bir adımın neyi beklediği kayıtta yazar: `model` yapay zekâ, `person
 `work` fare ve klavye, `screen` ekranın durulması.
 
 ```bash
-journalctl --user --since today | grep -E "doing|did it|found it|nobody knows"
+less ~/.local/state/dickdive/journal/$(date +%F)/log.txt
 ```
+
+`asked` ve `shown` satırlarındaki `picture` modelin o an gördüğü görüntüdür.
+`around the place` mıknatısın çevrede ne bulduğunu ve neyi seçtiğini söyler.
 
 Yakınlaştırma 1920x1080 ekranda, 10 piksellik kutularda denendi: doğru bölgeye
 bakılan 5 hedefin 5'i de vuruldu (en çok 1 piksel sapma). 3 hedefte kutunun 9
@@ -56,6 +60,8 @@ piksellik harfi okunamadı ve yanlış yere basmak yerine "yok" dendi.
 
 ## Bilinen eksikler
 
+- Mıknatıs gerçek kullanımda 94 tıklamanın 1'inde devreye girdi. Nedeni yeni kayıtta
+  aranacak.
 - Art arda çok sayıda küçük düğmeye basılan işlerde bazen başa dönüp duruyor.
 - Uygulamaların açılır menüleri düğmelerinin yerini söylemez; orada tahmin ve
   yakınlaştırma kullanılır.

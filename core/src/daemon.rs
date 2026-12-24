@@ -24,6 +24,7 @@ pub async fn run() -> Result<()> {
     let control_listener = paths::bind(paths::control_socket()?)?;
     let browser_listener = paths::bind(paths::browser_socket()?)?;
 
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "started");
     let browser = BrowserLink::default();
     let overlay = Overlay::connect().await?;
     let model = Model::new();

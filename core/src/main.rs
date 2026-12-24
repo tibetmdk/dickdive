@@ -3,6 +3,7 @@ mod browser;
 mod command;
 mod control;
 mod daemon;
+mod journal;
 mod live;
 mod model;
 mod paths;
@@ -13,6 +14,8 @@ mod system;
 mod voice;
 
 use clap::{Parser, Subcommand};
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::prelude::*;
 
 #[derive(Parser)]
 #[command(version, about = "Fast desktop assistant for Linux")]
@@ -33,12 +36,21 @@ enum Action {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    let action = Cli::parse().action;
+    let journal = match action {
+        Action::Run => Some(journal::open(settings::journal_dir()?)),
+        _ => None,
+    };
     // Standard output belongs to the browser in host mode, so logs go to stderr.
-    tracing_subscriber::fmt()
+    let console = tracing_subscriber::fmt::layer()
         .with_writer(std::io::stderr)
+        .with_filter(LevelFilter::INFO);
+    tracing_subscriber::registry()
+        .with(journal)
+        .with(console)
         .init();
 
-    match Cli::parse().action {
+    match action {
         Action::Run => daemon::run().await,
         Action::Ask { words } => {
             println!("{}", control::ask(&words.join(" ")).await?);

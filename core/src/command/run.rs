@@ -81,6 +81,7 @@ impl Commander {
             return "Tamam.".to_owned().into();
         }
         let started = Instant::now();
+        tracing::debug!(text, "request");
         let result = match parse(text) {
             _ if text.trim().is_empty() => Ok(GREETING.to_owned().into()),
             // Done with the real mouse where possible, like everything else.
@@ -92,6 +93,7 @@ impl Commander {
         };
         let reply = result.unwrap_or_else(|error| format!("Olmadı: {error:#}").into());
         tracing::info!(elapsed = ?started.elapsed(), "done");
+        tracing::debug!(?reply, "reply");
         self.overlay.show_asked(text, reply.clone().into_bubble());
         reply
     }

@@ -76,7 +76,7 @@ export async function startAssistant({ braveArgs, model, codex, live, fixtureFil
     const address = `http://127.0.0.1:${server.address().port}/`;
     await page.navigate(address);
     await until(async () => isReady(await ask("listele")), "the extension to connect");
-    return { ask, page, address, coreExited, titles: brave.titles, worker: () => brave.attach("service_worker"), close };
+    return { ask, page, address, journal: join(work, "state/dickdive/journal"), coreExited, titles: brave.titles, worker: () => brave.attach("service_worker"), close };
   } catch (error) {
     await close();
     throw error;

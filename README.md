@@ -62,6 +62,10 @@ Ekranın ve sesin yalnızca bir istek sürerken Google'a gider. O sırada GNOME 
 - Çalıştığın ekranda görünen **her şey** gönderilir, bildirimler de.
 - Ücretsiz Gemini'de Google bunları ürünlerini geliştirmek için kullanır. Özel
   bir şey açıkken kullanma.
+- Hatalar sonradan bulunabilsin diye istekler, cevaplar, yazılanlar ve modele
+  giden görüntüler `~/.local/state/dickdive/journal` klasöründe saklanır. Bu
+  kayıt bilgisayarından çıkmaz ve 7 gün sonra silinir. İstediğin an
+  silebilirsin.
 - Dikte (`Ctrl+Alt+Y`) ve günlük komutların yazıyla verileni bilgisayarından
   çıkmaz.
 

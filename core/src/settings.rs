@@ -90,6 +90,11 @@ pub fn habits_file() -> Result<PathBuf> {
     Ok(state_dir()?.join("habits.json"))
 }
 
+/// Where it is kept what happened during the last days.
+pub fn journal_dir() -> Result<PathBuf> {
+    Ok(state_dir()?.join("journal"))
+}
+
 /// Lets tests talk to a stand-in instead of the real model.
 pub fn model_url() -> Option<String> {
     std::env::var("DICKDIVE_MODEL_URL").ok()

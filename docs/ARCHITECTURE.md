@@ -29,6 +29,7 @@ gerçek fare ve klavye             |   |                        sekmeler, müzik
 | `model/` | Canlı bağlantı yokken kullanılan eski yol |
 | `browser/`, `shell/` | İki eklentiyle konuşur |
 | `voice.rs` | Ses programını başlatır ve dinler |
+| `journal.rs` | Olan biteni ve modelin gördüğü görüntüleri sonradan bakmak için saklar |
 
 ## Bir istek nasıl işlenir
 
@@ -93,6 +94,15 @@ Model yeri küçültülmüş bir görüntüden tahmin eder. Her tıklamada sıra
   3 saniyeye çıkarıyordu.
 - Son beş istek ve sonucu kısa not olarak verilir, on dakika sonra unutulur.
   Notlar yalnızca bellekte durur.
+
+**Kayıt**
+
+- Programın kendi günlüğü (`tracing`) ayrıntılarıyla `~/.local/state/dickdive/journal`
+  altına da yazılır: her gün için bir klasör, içinde `log.txt` ve görüntüler.
+- Diske ayrı bir iş parçacığı yazar. Bir görüntü ve satırı 0,05 ms sürer, bir adım
+  ise 1-2 saniyedir.
+- 7 günden eskiler silinir, toplam 500 MB'ı geçince en eskiden başlanır. Dikte
+  edilen metin yazılmaz.
 
 **Güvenlik**
 

@@ -1,6 +1,8 @@
 // The assistant working on the screen itself: the real pointer, the real
 // keyboard and real windows, with a stand-in for the model that watches.
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { startAssistant } from "./support/assistant.mjs";
@@ -50,6 +52,16 @@ const tests = {
     assert.deepEqual(live.seen.blind, []);
     assert.match(live.seen.requests[1], /^İstek: giriş yap\nEkranın şimdiki hâli/);
     assert.equal(live.seen.key, "test-key");
+  },
+  "what happened can be looked up later": async ({ journal }) => {
+    const day = join(journal, readdirSync(journal)[0]);
+    const log = readFileSync(join(day, "log.txt"), "utf8");
+    for (const part of [/request text="giriş yap"/, /the model wants name="click" args=.*Giriş yap/, /chosen="Giriş yap"/, /told name="click"/, /reply reply=Answer\("Tıkladım\."\)/]) {
+      assert.match(log, part);
+    }
+    const [, picture] = log.match(/asked picture="(.+?)" text="giriş yap"/);
+    assert.ok(statSync(join(day, picture)).size > 1000);
+    assert.equal(statSync(day).mode & 0o777, 0o700);
   },
   "typing goes through the real keyboard, and not twice": async ({ ask, page }) => {
     const place = await placeOf(page, "#mail");

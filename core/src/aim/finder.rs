@@ -65,13 +65,22 @@ impl Finder {
     /// Returns nothing when nobody knows what is there.
     pub async fn find(&self, at: Spot, what: &str, small: bool) -> Option<Found> {
         let (targets, nodes): (Vec<_>, Vec<_>) = self.around(at).await.into_iter().unzip();
-        let target = choose(&targets, at, what).filter(|it| !small || pins_down(it, what))?;
+        let chosen = choose(&targets, at, what).filter(|it| !small || pins_down(it, what));
+        let names: Vec<&str> = targets.iter().map(|it| it.name.as_str()).collect();
+        tracing::debug!(
+            what,
+            chosen = chosen.map(|it| &it.name),
+            ?names,
+            "around the place"
+        );
+        let target = chosen?;
         let node = nodes[index_of(&targets, target)].clone();
         if let Some(node) = &node
             && !(is_called(target, what)
                 && is_unmistakable(&targets, target, at)
                 && self.apps.can_press(node).await)
         {
+            tracing::debug!("the application cannot press it, or it could be another one");
             return None;
         }
         Some(Found {
@@ -152,6 +161,7 @@ impl Finder {
             return Ok(targets.into_iter().map(|it| (it, None)).collect());
         }
         let window = view.window.context("orada bir pencere yok")?;
+        tracing::debug!(?window, "whose place it is");
         if window.opaque {
             return Ok(Vec::new());
         }

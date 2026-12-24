@@ -106,6 +106,7 @@ impl Commander {
             result = watch.run(Wish::Spoken) => result,
             () = self.stop_requested() => Ok(None),
         };
+        tracing::debug!(?result, "the conversation is over");
         *self.live.is_conversing.lock().unwrap() = false;
         match result {
             // Whoever fell silent may still be reading.

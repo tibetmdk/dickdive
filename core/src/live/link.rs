@@ -14,7 +14,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 
 use super::wire::{self, Call, Event};
-use crate::settings;
+use crate::{journal, settings};
 
 /// Compared on the same tasks: the newer one does not go round in circles.
 const MODEL: &str = "gemini-4-live";
@@ -69,6 +69,12 @@ impl Link {
     pub async fn next(&mut self) -> Result<Event> {
         loop {
             if let Some(event) = self.events.pop_front() {
+                match &event {
+                    Event::Call(call) => {
+                        tracing::debug!(name = call.name, args = %call.args, "the model wants");
+                    }
+                    event => tracing::debug!(?event, "from the model"),
+                }
                 return Ok(event);
             }
             let message = self.incoming.next().await;
@@ -83,14 +89,19 @@ impl Link {
 
     /// Tells something the next request may be about. The model does not react.
     pub fn mention(&self, text: &str) {
+        tracing::debug!(text, "mentioned");
         self.send(wire::mention(text));
     }
 
     pub fn ask(&self, text: &str, jpeg: &[u8]) {
+        let picture = journal::keep(jpeg);
+        tracing::debug!(picture, text, "asked");
         self.send(wire::request(text, jpeg));
     }
 
     pub fn show(&self, jpeg: &[u8]) {
+        let picture = journal::keep(jpeg);
+        tracing::debug!(picture, "shown");
         self.send(wire::picture(jpeg));
     }
 
@@ -99,6 +110,7 @@ impl Link {
     }
 
     pub fn answer(&self, call: &Call, outcome: &Result<String, String>) {
+        tracing::debug!(name = call.name, ?outcome, "told");
         self.send(wire::outcome(call, outcome));
     }
 
