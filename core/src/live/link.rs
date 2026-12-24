@@ -57,10 +57,7 @@ impl Link {
             incoming,
             events: Default::default(),
         };
-        link.send(wire::setup(
-            &std::env::var("DD_MODEL").unwrap_or(MODEL.to_owned()),
-            earlier,
-        ));
+        link.send(wire::setup(MODEL, earlier));
         while !matches!(link.next().await?, Event::Ready) {}
         Ok(link)
     }
