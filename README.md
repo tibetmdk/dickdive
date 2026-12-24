@@ -57,7 +57,7 @@ adımları ekrana yazar. Kaldırmak için: `./scripts/uninstall.sh`
 
 ### Gizlilik
 
-Konuşman ve öğrendikleri bilgisayarından çıkmaz. Günlük komutlar da yapay zekâya
+Sesin ve öğrendikleri bilgisayarından çıkmaz. Günlük komutlar da yapay zekâya
 gitmez. Geri kalan isteklerde Google'a veya OpenAI'a şunlar gönderilir:
 
 - sayfanın adresi (`?` sonrası hariç), başlığı, yazıları ve öğe adları
