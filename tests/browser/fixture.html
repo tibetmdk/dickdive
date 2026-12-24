@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" />
+  <title>Deneme sayfası</title>
+  <style>
+    body { margin: 0; font: 16px sans-serif; }
+    main { display: grid; gap: 16px; padding: 40px; justify-items: start; }
+    #cover { position: relative; }
+    #cover span { position: absolute; inset: 0; background: #ddd; }
+    #far { margin-top: 3000px; }
+  </style>
+  <main>
+    <button id="login">Giriş yap</button>
+    <button id="off" disabled>Kapalı düğme</button>
+    <button id="hidden" style="visibility: hidden">Gizli düğme</button>
+    <div id="cover"><button>Örtülü düğme</button><span></span></div>
+    <label>E-posta <input id="mail" value="a@b.c" /></label>
+    <label>Şifre <input id="password" type="password" value="cok-gizli" /></label>
+    <div id="shadow"></div>
+    <button id="far">Uzak düğme</button>
+  </main>
+  <script>
+    const root = document.querySelector("#shadow").attachShadow({ mode: "open" });
+    root.innerHTML = "<button>Gölge düğme</button>";
+    document.addEventListener("click", (event) => {
+      document.title = `Tıklandı: ${event.composedPath()[0].textContent}`;
+    });
+  </script>
+</html>
