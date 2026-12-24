@@ -1,23 +1,20 @@
 //! Client for the Gemini API.
 
-mod call;
-mod functions;
+mod decoder;
 mod request;
-mod stream;
 
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow};
-use futures_util::StreamExt;
-use futures_util::future::select_ok;
+use futures_util::{StreamExt, stream};
 use reqwest::header::{HeaderMap, HeaderValue};
 use reqwest::{Client, Response, StatusCode};
 use serde_json::Value;
-use tokio::sync::mpsc;
 
-use super::{Effort, Prompt, Step};
+use super::provider::{Refusal, Steps, first_answer};
+use super::{Effort, Prompt};
 use crate::settings;
-use stream::Decoder;
+use decoder::Decoder;
 
 const BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -62,37 +59,13 @@ impl Gemini {
         }
     }
 
-    /// Sends the prompt and passes on each step the moment it arrives.
-    pub async fn respond(
-        &self,
-        prompt: &Prompt,
-        effort: Effort,
-        steps: mpsc::Sender<Step>,
-    ) -> Result<()> {
-        let mut body = self.start(prompt, effort).await?.bytes_stream();
-        let mut decoder = Decoder::default();
-        while let Some(chunk) = body.next().await {
-            let chunk = chunk.context("modelle bağlantı koptu")?;
-            for step in decoder.push(&chunk)? {
-                steps.send(step).await?;
-            }
-        }
-        Ok(())
-    }
-
-    /// Returns whichever answer starts first. The main model usually wins, and
-    /// then the backup is never asked.
-    async fn start(&self, prompt: &Prompt, effort: Effort) -> Result<Response> {
+    /// Returns once the answer has begun. The main model usually wins, and then
+    /// the backup is never asked.
+    pub async fn start(&self, prompt: &Prompt, effort: Effort) -> Result<Steps, Refusal> {
         let body = request::body(prompt, effort);
-        let mut main = Box::pin(self.ask(MAIN, &body));
-        let backup = Box::pin(self.ask(BACKUP, &body));
-
-        let first = match tokio::time::timeout(PATIENCE, &mut main).await {
-            Ok(Err(refusal)) if refusal.is_temporary => backup.await,
-            Ok(answer) => answer,
-            Err(_) => select_ok([main, backup]).await.map(|(answer, _)| answer),
-        };
-        first.map_err(|refusal| refusal.reason)
+        let response =
+            first_answer(self.ask(MAIN, &body), self.ask(BACKUP, &body), PATIENCE).await?;
+        Ok(read(response))
     }
 
     async fn ask(&self, model: &str, body: &Value) -> Result<Response, Refusal> {
@@ -103,10 +76,7 @@ impl Gemini {
         let result = self.http.post(url).json(body).send().await;
         let response = result.map_err(|error| {
             tracing::warn!(model, %error, "the model did not answer");
-            Refusal {
-                reason: anyhow!("model cevap vermedi, tekrar dene"),
-                is_temporary: true,
-            }
+            Refusal::temporary(anyhow!("model cevap vermedi, tekrar dene"))
         })?;
         let status = response.status();
         if status.is_success() {
@@ -122,10 +92,20 @@ impl Gemini {
     }
 }
 
-struct Refusal {
-    reason: anyhow::Error,
-    /// Whether another model may still answer.
-    is_temporary: bool,
+fn read(response: Response) -> Steps {
+    let mut decoder = Decoder::default();
+    response
+        .bytes_stream()
+        .flat_map(move |chunk| {
+            let steps = chunk
+                .context("modelle bağlantı koptu")
+                .and_then(|chunk| decoder.push(&chunk));
+            stream::iter(match steps {
+                Ok(steps) => steps.into_iter().map(Ok).collect(),
+                Err(error) => vec![Err(error)],
+            })
+        })
+        .boxed()
 }
 
 fn is_temporary(status: StatusCode) -> bool {

@@ -1,13 +1,18 @@
 //! The language model. The rest of the program sees only what is exported here,
 //! so another provider can be swapped in without touching anything else.
 
+mod call;
+mod codex;
 mod gemini;
 mod prompt;
+mod provider;
+mod router;
+mod tools;
 
 use crate::browser::Place;
 
-pub use gemini::Gemini as Model;
 pub use prompt::{Exchange, Prompt, Situation, listed};
+pub use router::Model;
 
 /// How long the model may think before it answers.
 #[derive(Debug, Clone, Copy, PartialEq)]

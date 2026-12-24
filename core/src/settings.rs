@@ -14,6 +14,58 @@ pub fn model_key() -> Result<String> {
     Ok(key)
 }
 
+/// Finds the Codex program. Programs opened from the app menu do not see the
+/// folders a terminal adds, so the usual ones are searched as well.
+pub fn codex_program() -> Option<PathBuf> {
+    if let Some(program) = std::env::var_os("DICKDIVE_CODEX") {
+        return Some(PathBuf::from(program)).filter(|program| program.is_file());
+    }
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let mut folders: Vec<PathBuf> =
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect();
+    folders.push(home.join(".local/bin"));
+    let versions = std::fs::read_dir(home.join(".nvm/versions/node"));
+    folders.extend(
+        versions
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path().join("bin")),
+    );
+    folders
+        .into_iter()
+        .map(|folder| folder.join("codex"))
+        .find(|program| program.is_file())
+}
+
+/// Names of the tool servers set up in Codex, so that they can be switched off.
+pub fn codex_tool_servers() -> Vec<String> {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let config = std::fs::read_to_string(home.join(".codex/config.toml")).unwrap_or_default();
+    tool_servers(&config)
+}
+
+fn tool_servers(config: &str) -> Vec<String> {
+    let mut names: Vec<String> = config
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("[mcp_servers.")?.strip_suffix(']'))
+        .filter(|name| !name.contains('.'))
+        .map(str::to_owned)
+        .collect();
+    names.dedup();
+    names
+}
+
+/// A folder with nothing in it, for programs that look around where they start.
+pub fn empty_dir() -> Result<PathBuf> {
+    let base = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;
+    let dir = PathBuf::from(base).join("dickdive/empty");
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
 /// Lets tests talk to a stand-in instead of the real model.
 pub fn model_url() -> Option<String> {
     std::env::var("DICKDIVE_MODEL_URL").ok()
@@ -25,4 +77,15 @@ fn config_dir() -> Result<PathBuf> {
         .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))
         .context("ev klasörü bulunamadı")?;
     Ok(base.join("dickdive"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_tool_servers_of_codex() {
+        let config = "model = \"x\"\n[mcp_servers.node_repl]\ncommand = \"y\"\n[mcp_servers.node_repl.env]\nA = \"b\"\n[plugins.z]";
+        assert_eq!(tool_servers(config), ["node_repl"]);
+    }
 }

@@ -1,4 +1,4 @@
-//! Reads the functions declared in `request.rs` when the model calls them.
+//! Reads the functions declared in `tools.rs` when the model calls them.
 
 use serde::de::Error;
 use serde::{Deserialize, Deserializer};

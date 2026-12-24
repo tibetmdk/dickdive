@@ -4,8 +4,7 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::call;
-use crate::model::Step;
+use crate::model::{Step, call};
 
 const EVENT_PREFIX: &[u8] = b"data:";
 

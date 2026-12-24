@@ -2,8 +2,7 @@
 
 use serde_json::{Value, json};
 
-use super::functions;
-use crate::model::{Effort, Prompt};
+use crate::model::{Effort, Prompt, tools};
 
 pub fn body(prompt: &Prompt, effort: Effort) -> Value {
     let thinking = match effort {
@@ -15,7 +14,7 @@ pub fn body(prompt: &Prompt, effort: Effort) -> Value {
         let image = json!({ "mimeType": "image/jpeg", "data": screenshot.jpeg });
         parts.insert(0, json!({ "inlineData": image }));
     }
-    let functions = functions::declare(prompt.screenshot.is_some());
+    let functions = tools::declare(prompt.screenshot.is_some());
     json!({
         "systemInstruction": { "parts": [{ "text": prompt.instructions }] },
         "contents": [{ "role": "user", "parts": parts }],

@@ -14,16 +14,22 @@ const root = resolve(import.meta.dirname, "../..");
 const binary = join(root, "target/debug/dickdive");
 
 /**
- * `model` is the address of a stand-in model. Without it the real one is used,
- * with the person's own key.
+ * `model` is the address of a stand-in for Gemini and `codex` the path of one
+ * for Codex. Without `model` the real ones are used, with the person's own
+ * accounts; ONLY=gemini or ONLY=codex then leaves the other one out.
  */
-export async function startAssistant({ braveArgs, model, fixtureFile = "fixture.html" }) {
+export async function startAssistant({ braveArgs, model, codex, fixtureFile = "fixture.html" }) {
   const work = mkdtempSync(join(tmpdir(), "dickdive-test-"));
   const config = join(work, "config");
   const env = { ...process.env, XDG_RUNTIME_DIR: work, XDG_CONFIG_HOME: config };
-  const key = model ? "test-key" : readFileSync(join(homedir(), ".config/dickdive/gemini.key"));
-  mkdirSync(join(config, "dickdive"), { recursive: true });
-  writeFileSync(join(config, "dickdive/gemini.key"), key, { mode: 0o600 });
+  const only = process.env.ONLY;
+  if (model || only !== "codex") {
+    const key = model ? "test-key" : readFileSync(join(homedir(), ".config/dickdive/gemini.key"));
+    mkdirSync(join(config, "dickdive"), { recursive: true });
+    writeFileSync(join(config, "dickdive/gemini.key"), key, { mode: 0o600 });
+  }
+  if (codex) env.DICKDIVE_CODEX = codex;
+  else if (model || only === "gemini") env.DICKDIVE_CODEX = "/nonexistent";
   if (model) env.DICKDIVE_MODEL_URL = model;
 
   // Brave looks for native messaging hosts here even when the profile is elsewhere.
