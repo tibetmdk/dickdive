@@ -40,6 +40,13 @@ export function movePointer(x, y) {
   return evaluate(`${DEVICES} testPointer.notify_absolute_motion(now(), ${x}, ${y});`);
 }
 
+/** Clicks like the person would. */
+export function clickPointer(x, y) {
+  return evaluate(`${DEVICES} testPointer.notify_absolute_motion(now(), ${x}, ${y});
+    testPointer.notify_button(now(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+    testPointer.notify_button(now(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);`);
+}
+
 export function screenshot(file) {
   return call("/org/gnome/Shell/Screenshot", ["org.gnome.Shell.Screenshot", "Screenshot"], "bbs", "false", "false", file);
 }

@@ -5,17 +5,18 @@ import { startSocketServer } from "./web-socket.mjs";
 /**
  * `replies` maps a request to steps, which are done one after another. A step
  * is a call, a list of calls made at once, or null for ending the turn without
- * a word. Speech counts as the request "*" once it gets loud.
+ * a word. Speech counts as the request "*" once it gets loud. `say` makes the
+ * model hear further words.
  */
 export async function startFakeLive(replies) {
-  const seen = { requests: [], outcomes: [], pictures: 0, sounds: 0, connections: 0, key: null };
+  const seen = { requests: [], outcomes: [], pictures: 0, sounds: 0, notes: [], blind: [], key: null };
+  let say;
   let calls = 0;
 
   const server = await startSocketServer(({ headers, send }) => {
-    seen.connections++;
+    say = (text) => send({ serverContent: { inputTranscription: { text } } });
     seen.key = headers["x-goog-api-key"];
     let steps = [];
-    let open = 0;
     let hasHeard = false;
 
     function goOn() {
@@ -23,7 +24,6 @@ export async function startFakeLive(replies) {
       if (step === null) return send({ serverContent: { turnComplete: true } });
       if (step === undefined) return;
       const functionCalls = [step].flat().map((call) => ({ id: `call-${++calls}`, ...call }));
-      open = functionCalls.length;
       send({ toolCall: { functionCalls } });
     }
 
@@ -37,24 +37,28 @@ export async function startFakeLive(replies) {
       if (setup) return send({ setupComplete: {} });
       if (clientContent) {
         const { parts } = clientContent.turns[0];
+        // Something to know, not something to do.
+        if (!clientContent.turnComplete) return seen.notes.push(parts[0].text);
+        const request = parts.find((part) => part.text).text;
         if (parts.some((part) => part.inlineData)) seen.pictures++;
-        return start(parts.find((part) => part.text).text);
+        else seen.blind.push(request);
+        return start(request);
       }
       if (realtimeInput?.video) seen.pictures++;
       if (realtimeInput?.audio) {
         seen.sounds++;
         if (hasHeard || !isLoud(realtimeInput.audio.data)) return;
         hasHeard = true;
-        send({ serverContent: { inputTranscription: { text: "Duyulan söz" } } });
+        say("Duyulan söz");
         return start("*");
       }
-      for (const { name, response, parts } of toolResponse?.functionResponses ?? []) {
-        seen.outcomes.push({ name, ...response, hasPicture: Boolean(parts?.length) });
-        if (--open === 0) goOn();
+      // The next step comes once the picture of this one is there.
+      for (const { name, response } of toolResponse?.functionResponses ?? []) {
+        seen.outcomes.push({ name, ...response });
       }
     };
   });
-  return { ...server, replies, seen };
+  return { ...server, replies, seen, say: (text) => say(text) };
 }
 
 function isLoud(data) {

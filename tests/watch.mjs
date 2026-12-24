@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { startAssistant } from "./support/assistant.mjs";
 import { click, finish, openApp, press as keys, startFakeLive, write } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
-import { evaluate, movePointer, press, screenshot } from "./support/shell.mjs";
+import { clickPointer, evaluate, movePointer, press, screenshot } from "./support/shell.mjs";
 
 /** Where the middle of an element is, as fractions of the screen. */
 async function placeOf(page, selector) {
@@ -41,7 +41,8 @@ const tests = {
   },
   "the model sees the screen with the request and after each step": async () => {
     assert.ok(live.seen.pictures > 0);
-    assert.ok(live.seen.outcomes.find(({ name }) => name === "click").hasPicture);
+    assert.deepEqual(live.seen.blind, []);
+    assert.match(live.seen.requests[1], /^İstek: giriş yap\nEkranın şimdiki hâli/);
     assert.equal(live.seen.key, "test-key");
   },
   "typing goes through the real keyboard, and not twice": async ({ ask, page }) => {
@@ -116,6 +117,19 @@ const tests = {
     await ask("olmayan");
     assert.match(live.seen.outcomes.at(-2).error, /adında bir uygulama yok/);
   },
+  "an open application comes to the front again": async ({ ask }) => {
+    const front = () => evaluate("global.display.focus_window?.get_wm_class() ?? ''");
+    live.replies["hesap"] = [openApp("org.gnome.Calculator"), finish("Açtım.")];
+    await ask("hesap");
+    assert.match(await front(), /calculator/i);
+    // Somebody who clicked there must not keep the other window in the back.
+    await clickPointer(640, 300);
+    live.replies["brave"] = [openApp("Brave"), finish("Açtım.")];
+    await ask("brave");
+    assert.equal(live.seen.outcomes.at(-2).error, undefined);
+    assert.match(await front(), /brave/i);
+    await evaluate("global.display.list_all_windows().find((w) => /calculator/i.test(w.get_wm_class())).delete(0);");
+  },
   "the work is followed to another screen": async ({ ask, page }) => {
     const move = (monitor) => evaluate(`global.display.get_tab_list(0, null)[0].move_to_monitor(${monitor});`);
     await move(1);
@@ -127,6 +141,13 @@ const tests = {
     assert.equal(await title(page), "Tıklandı: Giriş yap");
     await move(0);
     await sleep(400);
+  },
+  "a new request knows about the earlier ones": async ({ ask }) => {
+    live.replies["bir daha"] = [finish("Peki.")];
+    await ask("bir daha");
+    const lines = live.seen.notes.at(-1).split("\n");
+    assert.equal(lines.at(-1), "- İstek: öbür ekran | Sonuç: Tıkladım");
+    assert.equal(lines.length, 6);
   },
   "a silent model is asked to go on": async ({ ask }) => {
     const before = live.seen.requests.length;
@@ -146,6 +167,21 @@ const tests = {
     const { sounds } = live.seen;
     await sleep(300);
     assert.ok(live.seen.sounds - sounds < 2, "the microphone is still on");
+  },
+  "a question can be answered aloud": async ({ page }) => {
+    await page.evaluate("document.title = 'Temiz'");
+    const field = await placeOf(page, "[name=message]");
+    live.replies["*"] = [
+      [click(field, "Mesaj yaz"), keys("enter", "mesajı gönderir")], finish("Gönderdim."),
+    ];
+    await press("Control_L", "Alt_L", "v");
+    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
+    live.say("Ev");
+    live.say("et.");
+    await until(async () => /Gönderildi/.test(await title(page)), "the message to be sent");
+    await until(async () => (await bubble()) === "Gönderdim.", "the answer");
+    await press("Control_L", "Alt_L", "v");
+    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
   },
   "the screen is only shared during a request": async () => {
     await until(() => evaluate("!Main.panel.statusArea.screenSharing?.visible"), "the sharing sign to go");

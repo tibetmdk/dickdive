@@ -21,7 +21,7 @@ gerçek fare ve klavye             |   |                        sekmeler, müzik
 
 | Modül | Görevi |
 |---|---|
-| `command/` | İstekler. Canlı oturum `watch.rs`, yapılan işler `doer.rs`, onay kuralları `caution.rs` |
+| `command/` | İstekler. Canlı oturum `watch.rs`, sıradaki işler `queue.rs`, yapılışları `doer.rs`, konuşma `talk.rs`, önceki istekler `notes.rs`, onay kuralları `caution.rs` |
 | `live/` | Ekranı izleyen modelle bağlantı ve ona verilen araçlar |
 | `senses/` | Ekran görüntüsü ve mikrofon |
 | `model/` | Canlı bağlantı yokken kullanılan eski yol |
@@ -49,12 +49,23 @@ gerçek fare ve klavye             |   |                        sekmeler, müzik
 
 **Görmek**
 
-- Görüntü, işlemin sonucunun içinde gönderilir. Ayrı gönderildiğinde model yeni
-  görüntüyü 5 denemenin 5'inde kaçırdı, sonucun içinde 6'da 6 gördü.
+- Her adımdan sonra sonuç sessizce (`SILENT`), görüntü hemen ardından yeni bir
+  istek olarak gider. 20 tıklamada isabet: böyle 20, görüntü sonucun içindeyken
+  11, sonuç sessiz değilken 15; ikincisinde görüntü bulanık, üçüncüsünde model
+  görüntüyü beklemiyor.
+- Model yaklaşık son on görüntüyü hatırlar, çünkü her görüntü adımı yavaşlatır.
+  Uzun işte istek unutulmasın diye her görüntüyle yeniden yazılır.
 - Bir işlemden sonra ekranın durulması beklenir, en çok 1,2 saniye.
 - Penceresi gelmeyen uygulama açılmış sayılmaz. Modelin sesli söylediği değil,
   yalnızca `finish` ile verdiği cevap gösterilir.
 - Çalışılan pencere hangi ekrandaysa o izlenir.
+
+**Hatırlamak**
+
+- Her istek yeni bir bağlantıyla başlar. Eskisini sürdürmek her adımı 1 saniyeden
+  3 saniyeye çıkarıyordu.
+- Son beş istek ve sonucu kısa not olarak verilir, on dakika sonra unutulur.
+  Notlar yalnızca bellekte durur.
 
 **Güvenlik**
 
