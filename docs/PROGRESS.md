@@ -3,8 +3,8 @@
 ## 1. Görünen kısım (sürüyor)
 
 - [x] Proje iskeleti
-- [ ] Brave eklentisi: sayfayı okuma ve tıklama
-- [ ] Çekirdek: eklentileri bağlama ve süre ölçümü
+- [x] Brave eklentisi: sayfayı okuma ve tıklama
+- [x] Çekirdek: eklentileri bağlama ve süre ölçümü
 - [ ] GNOME eklentisi: balon, imleç, çizim
 - [ ] Gerçek oturumda deneme
 
