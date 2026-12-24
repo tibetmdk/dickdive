@@ -12,7 +12,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
-use super::protocol::{Request, Response, Snapshot};
+use super::protocol::{Page, Request, Response, Snapshot};
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -29,13 +29,18 @@ struct Shared {
 }
 
 impl BrowserLink {
-    pub async fn snapshot(&self) -> Result<Snapshot> {
-        self.request("page.snapshot", json!({})).await
+    /// Lists what is on screen; the text of the page is only read when asked for.
+    pub async fn snapshot(&self, with_text: bool) -> Result<Snapshot> {
+        self.request("page.snapshot", json!({ "withText": with_text }))
+            .await
     }
 
-    pub async fn click(&self, reference: u64) -> Result<()> {
-        self.request::<IgnoredAny>("element.click", json!({ "ref": reference }))
-            .await?;
+    pub async fn click(&self, page: &Page, reference: u64) -> Result<()> {
+        self.request::<IgnoredAny>(
+            "element.click",
+            json!({ "ref": reference, "page": page.id }),
+        )
+        .await?;
         Ok(())
     }
 
@@ -64,8 +69,8 @@ impl BrowserLink {
         self.forget(id);
 
         let response = reply
-            .with_context(|| format!("the browser did not answer {method}"))?
-            .context("the browser disconnected")?;
+            .with_context(|| format!("Brave cevap vermedi ({method})"))?
+            .context("Brave bağlantısı koptu")?;
         match response.error {
             Some(error) => bail!(error),
             None => Ok(serde_json::from_value(response.result)?),
@@ -78,7 +83,7 @@ impl BrowserLink {
         outgoing
             .as_ref()
             .and_then(|sender| sender.send(line).ok())
-            .ok_or_else(|| anyhow!("Brave is not connected"))
+            .ok_or_else(|| anyhow!("Brave bağlı değil"))
     }
 
     fn forget(&self, id: u64) {

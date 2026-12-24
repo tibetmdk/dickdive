@@ -19,7 +19,7 @@
     const hit = deepElementFromPoint(point);
     const isLabel = hit?.closest("label")?.control === element;
     if (hit && !isRelated(element, hit) && !isLabel) {
-      throw new Error("Something else covers the element");
+      throw new Error("öğenin üstünü başka bir şey örtüyor");
     }
   }
 
@@ -34,9 +34,9 @@
     element.click();
   }
 
-  function click({ ref }) {
-    const element = elementOf(ref);
-    if (element.disabled) throw new Error("The element is disabled");
+  function click({ ref, page }) {
+    const element = elementOf(ref, page);
+    if (element.disabled) throw new Error("öğe devre dışı");
     if (!isInViewport(rectOf(element))) {
       element.scrollIntoView({ block: "center", behavior: "instant" });
     }

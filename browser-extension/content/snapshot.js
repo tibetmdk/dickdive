@@ -1,6 +1,7 @@
 (() => {
-  const { nameOf, roleOf, rectOf, isInViewport, isRendered, refOf } = globalThis.dickdive;
+  const { nameOf, roleOf, rectOf, isInViewport, isRendered, refOf, pageId } = globalThis.dickdive;
 
+  const MAX_TEXT_LENGTH = 4000;
   const INTERACTIVE = [
     "a[href]",
     "button",
@@ -32,14 +33,20 @@
     return item;
   }
 
+  function readableText() {
+    const root = document.querySelector("main, article, [role=main]") ?? document.body;
+    return (root?.innerText ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT_LENGTH);
+  }
+
   /** Lists what can be operated in the visible part of the page. */
-  function snapshot() {
+  function snapshot({ withText }) {
     const items = [];
     for (const element of interactiveElements(document)) {
       const rect = rectOf(element);
       if (isInViewport(rect) && isRendered(element)) items.push(describe(element, rect));
     }
-    return { url: location.href, title: document.title, elements: items };
+    const page = { id: pageId, url: location.href, title: document.title };
+    return { page, elements: items, text: withText ? readableText() : "" };
   }
 
   Object.assign(globalThis.dickdive, { snapshot });

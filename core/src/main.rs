@@ -2,7 +2,9 @@ mod browser;
 mod command;
 mod control;
 mod daemon;
+mod model;
 mod paths;
+mod settings;
 mod shell;
 
 use clap::{Parser, Subcommand};
@@ -18,7 +20,7 @@ struct Cli {
 enum Action {
     /// Run the assistant in the background
     Run,
-    /// Send a command to the running assistant, e.g. `dickdive ask tıkla Giriş yap`
+    /// Send a request to the running assistant, e.g. `dickdive ask bu sayfa ne hakkında`
     Ask { words: Vec<String> },
     /// Relay between the browser and the assistant; started by the browser
     BrowserHost,

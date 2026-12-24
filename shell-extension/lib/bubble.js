@@ -9,7 +9,8 @@ import {addToScreen, removeFromScreen} from './layer.js';
 
 const WIDTH = 460;
 const TOP_MARGIN = 12;
-const ANSWER_SECONDS = 8;
+const LETTERS_READ_PER_SECOND = 14;
+const MIN_ANSWER_SECONDS = 6;
 
 /** The bubble at the top of the screen: takes a command, then shows the answer. */
 export class Bubble {
@@ -110,7 +111,8 @@ export class Bubble {
 
     _hideLater() {
         this._cancelHide();
-        this._hideTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, ANSWER_SECONDS, () => {
+        const seconds = Math.max(MIN_ANSWER_SECONDS, Math.ceil(this._answer.text.length / LETTERS_READ_PER_SECOND));
+        this._hideTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, seconds, () => {
             this._hideTimer = 0;
             if (!this._grab)
                 this._actor.hide();

@@ -1,4 +1,4 @@
-//! Commands simple enough to need no model.
+//! Commands simple enough to need no model. Everything else goes to the model.
 
 use super::matching::fold;
 
@@ -7,6 +7,8 @@ pub enum Command {
     Click(String),
     Show(String),
     List,
+    Approve,
+    Decline,
     Quit,
 }
 
@@ -18,6 +20,8 @@ pub fn parse(text: &str) -> Option<Command> {
         ("tikla", false) => Some(Command::Click(target)),
         ("goster", false) => Some(Command::Show(target)),
         ("listele", true) => Some(Command::List),
+        ("evet", true) => Some(Command::Approve),
+        ("hayir", true) => Some(Command::Decline),
         ("cik", true) => Some(Command::Quit),
         _ => None,
     }

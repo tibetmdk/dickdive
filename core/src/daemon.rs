@@ -7,6 +7,7 @@ use tokio::sync::mpsc;
 
 use crate::browser::BrowserLink;
 use crate::command::Commander;
+use crate::model::Model;
 use crate::shell::Overlay;
 use crate::{control, paths};
 
@@ -25,10 +26,18 @@ pub async fn run() -> Result<()> {
 
     let browser = BrowserLink::default();
     let overlay = Overlay::connect().await?;
-    let commander = Commander::new(browser.clone(), overlay.clone());
+    let model = Model::new();
+    match &model {
+        Ok(model) => {
+            let model = model.clone();
+            tokio::spawn(async move { model.warm_up().await });
+        }
+        Err(error) => tracing::warn!("no model: {error:#}"),
+    }
+    let commander = Commander::new(browser.clone(), overlay.clone(), model);
     let (sender, submissions) = mpsc::channel(8);
 
-    let quitting = commander.clone();
+    let host = commander.clone();
     let work = async {
         tokio::try_join!(
             browser.serve(browser_listener),
@@ -38,10 +47,10 @@ pub async fn run() -> Result<()> {
         )
     };
 
-    overlay.show_bubble("Hazırım. Ctrl+Alt+Boşluk ile yazabilirsin.");
+    host.execute("").await;
     tokio::select! {
         result = work => { result?; }
-        () = quitting.quit_requested() => tokio::time::sleep(FAREWELL).await,
+        () = host.quit_requested() => tokio::time::sleep(FAREWELL).await,
     }
     Ok(())
 }

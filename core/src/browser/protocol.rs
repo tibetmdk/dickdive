@@ -46,8 +46,19 @@ pub struct Layout {
     pub height: f64,
 }
 
+/// One loaded document. Its id changes whenever the page is loaded again.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Page {
+    pub id: String,
+    pub url: String,
+    pub title: String,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Snapshot {
+    pub page: Page,
+    /// What the page says, or empty when it was not asked for.
+    pub text: String,
     pub layout: Layout,
     pub elements: Vec<Element>,
 }
