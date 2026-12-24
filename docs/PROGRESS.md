@@ -1,69 +1,52 @@
 # İlerleme
 
-## 1. Görünen kısım (bitti)
+## Bitenler
 
-- [x] Proje iskeleti
-- [x] Brave eklentisi: sayfayı okuma ve tıklama
-- [x] Çekirdek: eklentileri bağlama ve süre ölçümü
-- [x] GNOME eklentisi: balon, imleç, çizim
-- [x] Kurulum ve kaldırma betikleri
-- [x] Uygulama menüsünden açma ve kapatma
-- [x] Gerçek oturumda deneme
+- [x] **Görünen kısım:** balon, kendi imleci, çerçeve ve notlar
+- [x] **Brave:** tıklama, yazma, kaydırma, sekmeler, gizli ve yazısız düğmeler
+- [x] **Yapay zekâ:** Gemini ile hızlı cevaplar, Codex ile zor işler
+- [x] **Çok adımlı işler:** yap, sonucu gör, devam et; son dört isteği hatırla
+- [x] **Göz:** gerektiğinde ekran görüntüsüne bakma ve gördüğüne tıklama
+- [x] **Refleksler:** günlük istekler yapay zekâsız ve anında
 
-Test ortamında ölçülen süreler: balonun açılması 30 ms altı, küçük bir sayfada
-adıyla bulup tıklama ortanca 2 ms.
+## Gerçek oturumda denenecekler
 
-Bilinen eksikler:
+- [ ] Sesle istek ve dikte
+- [ ] Konuşurken müziğin susması
+- [ ] Yeni balon
 
-- Sayfa içindeki çerçeveler (iframe) okunmuyor.
+## Ölçümler
+
+24 Aralık 2026, test ortamı:
+
+| Ne | Süre |
+|---|---|
+| Balonun açılması | 30 ms altı |
+| Refleks ("şarkıyı durdur") | 10 ms civarı |
+| "lofi çal", video açılana kadar | 1-2,5 sn |
+| Gemini ile tek adımlık istek | ortanca 0,6-0,8 sn, ara sıra 6 sn |
+| Codex (Terra, düşük) ile tek adımlık istek | 2-3 sn |
+| Cümle bitince yazıya dökülmesi | yaklaşık 0,9 sn |
+
+Doğruluk:
+
+- Gemini, Vikipedi benzeri sayfada tek adımlık istekler: 24/24
+- Codex, Vikipedi'de art arda işler: 6/6; GitHub, Hacker News, DuckDuckGo: 8/9
+- Türkçe konuşma tanıma, 40 FLEURS kaydı: %8,4 kelime hatası
+
+Sınırlar: Gemini 3.5 Flash-Lite dakikada 15, günde 500 istek.
+
+## Bilinen eksikler
+
+- Sayfaya gömülü çerçevelerin (iframe) içi okunmuyor.
 - Brave'in kenar çubuğu soldaysa çizimler kayar.
+- Asistanın geçtiği sayfaları Brave'in kendi geri düğmesi atlayabilir. `geri dön`
+  bundan etkilenmez.
+- Codex bazen müzik açmayı reddediyor. Refleksler bu yüzden modele sormadan çalar.
+- Codex bağlantısı deneysel bir arayüz kullanıyor, bir güncellemede bozulabilir.
 
-## 2. Model (bitti)
+## Sırada
 
-- [x] Model seçimi: Gemini 3.5 Flash-Lite, yedeği 3.1 Flash-Lite
-- [x] Normal cümleyle tıklama, gösterme ve soru cevaplama
-- [x] Akan cevap ve riskli tıklamalarda onay
-- [x] Türkçe 24 istekle ölçüm
-
-Gerçek modelle ölçüm (24 Aralık 2026): 24 istekten 24'ü doğru, ortanca 0,56 sn,
-en yavaşı 2,3 sn. Test sayfası küçük bir Vikipedi benzeri.
-## 3. Çok adımlı işler (deneniyor)
-
-- [x] Yazma, kaydırma, site açma, geri gitme
-- [x] Yap, sonucu gör, devam et; `Esc` ile durdurma
-- [x] Son dört isteği hatırlama
-- [x] Zorlanınca daha uzun düşünme
-- [ ] Gerçek oturumda deneme
-
-Ölçümler (24 Aralık 2026, gerçek model):
-
-- Tek adımlık 24 istek: 24 doğru, ortanca 0,8 sn.
-- YouTube ve Vikipedi'de art arda 7 iş: dört denemede 5, 7, 6 ve 6 doğru.
-- "youtube'u aç, lofi ara, ilk videoyu başlat": her seferinde başardı, 9-18 sn.
-  Görünmez test tarayıcısında ekran kartı kapalı olduğu için sayfalar yavaş açılıyor.
-
-Bilinen eksikler:
-
-- Daha büyük Gemini modelleri ücretsiz katmanda çok yavaş ve dakikada 5 istekle sınırlı.
-- Asistanın geçtiği sayfaları Brave'in kendi geri düğmesi atlayabilir.
-- `tests/shell.mjs` çizim testleri bir kez nedeni bulunamadan takıldı.
-
-## 4. Kaçırılan düğmeler ve göz (deneniyor)
-
-- [x] Yalnızca fareyle görünen düğmeler (video durdurma, ses, tam ekran)
-- [x] Yazısız simge düğmeleri
-- [x] Gerektiğinde ekran görüntüsüne bakma ve gördüğüne tıklama
-- [x] Sonuçsuz işlemi tekrarlamama
-- [x] Ana model yavaşsa yedeğe de sorma
-- [ ] Gerçek oturumda deneme
-
-Gerçek modelle: "şarkıyı durdur", "devam ettir", "sesini kapat" ve dört görme
-sorusu doğru çıktı. Toplu son ölçüm günlük sınır dolduğu için yapılamadı.
-
-Ücretsiz sınır model başına dakikada 15, günde 500 istek (ana modelde ölçüldü).
-
-## Sonraki aşamalar
-
-5. Ses
-6. Öğrenilen akışlar
-7. Daha sık bakma ve Brave dışındaki uygulamalar (daha güçlü model gerekir)
+1. Öğrenilen akışlar: başarılı bir işi kaydedip modelsiz tekrarlamak
+2. Gömülü çerçeveler
+3. Brave dışındaki uygulamalar ve ekrana daha sık bakma (daha güçlü model gerekir)

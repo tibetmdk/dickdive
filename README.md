@@ -1,75 +1,75 @@
 # dickdive
 
-Linux için hızlı bir masaüstü asistanı. Yazarak ya da konuşarak komut verirsin;
-cevap ekranın üstündeki balonda çıkar, asistan kendi imleciyle tıklar ve ekrana
-çizim yapar.
+Linux için hızlı bir masaüstü asistanı. Yazarak ya da konuşarak ne istediğini
+söylersin; Brave'de senin yerine tıklar, yazar, arar ve soruları cevaplar. Ne
+yaptığını ekranın üstündeki balonda ve kendi imleciyle gösterir.
 
-İlk sürüm Ubuntu (GNOME, Wayland) üzerinde yalnızca Brave'i kontrol eder.
+Ubuntu'da (GNOME 50, Wayland) çalışır.
+
+## Kullanım
+
+Uygulamalar menüsünden **dickdive**'ı aç. Kendiliğinden başlamaz.
+
+| Kısayol | Ne yapar |
+|---|---|
+| `Ctrl+Alt+Boşluk` | Yazmak için balonu açar. Yukarı ok önceki istekleri getirir |
+| `Ctrl+Alt+V` | Dinler ve söylediğini yapar. Susunca kendisi başlar |
+| `Ctrl+Alt+Y` | Dinler ve söylediğini açık olan uygulamaya yazar |
+| `Esc` | Balonu kapatır, dinlemeyi ve yapılan işi durdurur |
+
+Normal cümleyle konuş:
+
+- `youtube'dan lofi çal`, `şarkıyı durdur`, `sesi kapat`
+- `github'da whisper.cpp ara`, ardından `ilk depoyu aç`
+- `bu sayfa ne hakkında`, `arama kutusu nerede`, `bu resimde ne yazıyor`
+- `geri dön`, `sekmeyi kapat`, `en alta in`
+
+Silme, gönderme, ödeme ve tanımadığı karmaşık adresleri açma öncesinde onay
+ister. Şifre alanlarına hiç yazmaz.
+
+Kapatmak için simgesine sağ tıklayıp **Kapat**'ı seç ya da `çık` yaz.
+Uçbirimden de çalışır: `dickdive ask bu sayfa ne hakkında`
 
 ## Kurulum
 
-Rust ve Brave gerekir.
+Rust, Brave ve ses için Nvidia'nın `nvcc` derleyicisi gerekir. `nvcc` yoksa ses
+işlemcide, yavaş çalışır.
 
 ```sh
 ./scripts/install.sh
 ```
 
-Betik son iki adımı ekrana yazar: Brave eklentisini yüklemek ve oturumu yeniden
-açmak. Kaldırmak için `./scripts/uninstall.sh`.
+İlk kurulum birkaç dakika sürer ve 575 MB'lık ses modelini indirir. Betik son
+adımları ekrana yazar. Kaldırmak için: `./scripts/uninstall.sh`
 
-### Yapay zekâ anahtarı
+### Yapay zekâ
 
-[Google AI Studio](https://aistudio.google.com/apikey)'dan bir Gemini anahtarı al
-ve `~/.config/dickdive/gemini.key` dosyasına koy. Ücretsiz katman yeterli.
+İkisinden biri yeter, ikisi birlikte en iyisi:
 
-Google'a gönderilenler:
+- **Gemini**, hızlı cevaplar için.
+  [Ücretsiz bir anahtar](https://aistudio.google.com/apikey) alıp
+  `~/.config/dickdive/gemini.key` dosyasına koy.
+- **Codex**, zor işler için ve Gemini'nin hakkı bitince. Kurulu ve giriş yapılmış
+  olması yeter; ChatGPT aboneliğinin Codex hakkını kullanır.
+
+### Gizlilik
+
+Konuşman bilgisayarından çıkmaz. Günlük komutlar da yapay zekâya gitmez.
+Geri kalan isteklerde Google'a veya OpenAI'a şunlar gönderilir:
 
 - sayfanın adresi (`?` sonrası hariç), başlığı, yazıları ve öğe adları
 - son dört isteğin ve cevapları
-- resimle ilgili isteklerde sayfanın ekran görüntüsü; şifre veya kart alanı
-  olan sayfalarda alınmaz
+- görüntü gerektiğinde sayfanın ekran görüntüsü; şifre veya kart alanı varsa
+  alınmaz
 
-Ücretsiz katmanda Google bu verileri ürünlerini geliştirmek için kullanabilir;
-özel sayfalarda kullanma. Sınır model başına günde 500 istektir.
-
-## Kullanım
-
-Uygulamalar menüsünden **dickdive**'ı aç. Kendiliğinden başlamaz. Kapatmak için
-simgesine sağ tıklayıp **Kapat**'ı seç ya da balona `çık` yaz.
-
-`Ctrl+Alt+Boşluk` balonu açar, `Esc` kapatır.
-
-Ne istediğini normal cümleyle yaz:
-
-- `youtube'u aç, lofi ara, ilk videoyu başlat`
-- `şarkıyı durdur`
-- `arama kutusu nerede`
-- `bu resimde ne yazıyor`
-- `bu sayfa ne hakkında`, ardından `peki ankara'nınki kaç`
-
-Çalışırken `Esc` durdurur. Silme, gönderme, ödeme, mesaj yollama ve tanımadığı
-karmaşık adresleri açma öncesinde onay ister; `evet` ya da `hayır` yaz. Şifre
-alanlarına hiç yazmaz. Şu komutlar yapay zekâya gitmeden anında çalışır:
-
-| Komut | Ne yapar |
-|---|---|
-| `tıkla Giriş yap` | Adı geçen öğeye tıklar |
-| `göster Sepet` | Öğeyi ekranda çerçeve içine alır |
-| `listele` | Ekrandaki öğeleri sıralar |
-| `dur` | Yaptığı işi bırakır |
-| `çık` | Asistanı kapatır |
-
-Hepsi uçbirimden de çalışır: `dickdive ask bu sayfa ne hakkında`
+Ücretsiz Gemini'de Google bu verileri ürünlerini geliştirmek için kullanabilir.
+Özel sayfalarda kullanma.
 
 ## Geliştirme
 
-`cargo run -- run` asistanı derleyip uçbirimde çalıştırır, `Ctrl+C` kapatır.
+`cargo run -p dickdive -- run` asistanı uçbirimde çalıştırır, `Ctrl+C` kapatır.
+`./scripts/check.sh` bütün kontrolleri çalıştırır; görünmez bir GNOME ve geçici bir
+Brave profili kullanır, açık masaüstüne dokunmaz.
 
-`./scripts/check.sh` bütün kontrolleri çalıştırır. Testler görünmez bir GNOME ve
-geçici bir Brave profili kullanır, açık masaüstüne dokunmaz. Gerçek modeli
-`tests/accuracy.mjs`, gerçek siteleri `tests/live.mjs` dener.
-
-## Belgeler
-
-- [Mimari](docs/ARCHITECTURE.md): parçalar ve aralarındaki sınırlar
-- [İlerleme](docs/PROGRESS.md): biten işler ve sıradakiler
+- [Mimari](docs/ARCHITECTURE.md): parçalar ve kararların nedenleri
+- [İlerleme](docs/PROGRESS.md): bitenler, ölçümler ve sıradakiler

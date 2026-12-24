@@ -1,50 +1,72 @@
 # Mimari
 
 ```
-GNOME eklentisi  <-- D-Bus -->  çekirdek (Rust)  <-- Unix soketi -->  Brave eklentisi
-balon, imleç,                   kararlar ve                           sayfayı okuma,
-çizim, kısayol                  bağlantılar                           tıklama
+GNOME eklentisi  <-- D-Bus -->  çekirdek  <-- Unix soketi -->  Brave eklentisi
+balon, imleç,                   kararlar                       sayfayı okuma,
+çizim, kısayol                    |   |                        tıklama, yazma
+                                  |   +-- Gemini, Codex
+                                  +------ ses programı
 ```
-
-## Parçalar
 
 | Klasör | Görevi |
 |---|---|
-| `core/` | Komutları yürütür, iki eklentiyi birbirine bağlar |
-| `browser-extension/` | Sayfadaki öğeleri listeler ve üzerlerinde işlem yapar |
-| `shell-extension/` | Yalnızca gösterir: balon, imleç, çizim |
-| `desktop/` | Uygulama menüsündeki simge ve başlatıcı |
-| `scripts/` | Kurulum, kaldırma ve kontroller |
+| `core/` | İsteği anlar, yerine getirir, parçaları bağlar |
+| `voice/` | Konuşmayı yazıya çevirir; yalnızca gerektiğinde çalışır |
+| `browser-extension/` | Sayfayı okur ve üzerinde işlem yapar |
+| `shell-extension/` | Gösterir ve kısayolları yakalar |
+| `desktop/`, `scripts/` | Menü simgesi, kurulum ve kontroller |
 | `tests/` | Uçtan uca testler; ortak kısımlar `support/` içinde |
 
-Çekirdeğin içi:
+Çekirdeğin modülleri:
 
 | Modül | Görevi |
 |---|---|
-| `browser/` | Brave eklentisiyle konuşur |
-| `shell/` | GNOME eklentisiyle konuşur |
-| `model/` | Yapay zekâya sorar; sağlayıcıya özgü her şey `gemini/` içinde |
-| `command/` | İsteği anlar ve yerine getirir |
+| `command/` | İstekler: refleksler, çok adımlı işler, onay, ses |
+| `model/` | Yapay zekâ. Kime sorulacağını `router.rs` seçer |
+| `browser/`, `shell/` | İki eklentiyle konuşur |
+| `voice.rs` | Ses programını başlatır ve dinler |
+
+## Bir istek nasıl işlenir
+
+1. **Komut:** `tıkla`, `göster`, `evet`, `dur` gibi sözler doğrudan çalışır.
+2. **Refleks:** "şarkıyı durdur", "youtube'dan lofi çal" gibi günlük istekler
+   kalıbından tanınır. Yapay zekâya gitmez, kota harcamaz.
+3. **Model:** Geri kalan her şey sayfanın içeriğiyle birlikte modele sorulur.
+   Gemini hızlı olduğu için önce ona. Gemini susarsa, hakkı biterse ya da bir adım
+   başarısız olursa Codex'e.
+
+Model her işlemde geriye ne kaldığını söyler. Bir şey kaldıysa sayfa durulunca
+yeniden okunur ve sorulur, kalmadıysa iş biter.
 
 ## Kararlar
 
-- **Önce yapı, sonra piksel.** Öğeler sayfadan okunur. Ekran görüntüsü yalnızca
-  model isterse alınır, çünkü fazladan bir tur ister.
-- **Basit komutlar modele gitmez.** Kalan her şey modele sorulur; adımlar cevabın
-  bitmesi beklenmeden, geldikçe uygulanır.
-- **Bitmeyen işler tur tur yürür.** Her işlemde model geriye ne kaldığını söyler;
-  bir şey kaldıysa sayfa durulunca yeniden okunur. Kalmadıysa ikinci kez sorulmaz.
-- **Zorlanınca düşünür.** Bir adım başarısız olunca ya da iş uzayınca model daha
-  uzun düşünür, basit istekler hızlı kalır.
-- **Riskli işlemi program durdurur.** Onay kuralı modele bırakılmaz, çünkü
-  model sayfadaki bir yazıya kanabilir.
-- **Numaralar sayfaya bağlıdır.** Sayfa değiştiyse eski bir numarayla tıklanmaz.
-- **Animasyon işi bekletmez.** Tıklama hemen yapılır, imleç arkadan yetişir.
-- **Kabuk eklentisi ince kalır.** GNOME'un kendi sürecinde çalıştığı için orada
-  ağ, dosya veya karar mantığı bulunmaz.
-- **Kendiliğinden başlamaz.** Çekirdek yalnızca kullanıcı açınca çalışır.
-- **Tarayıcıya ağ portu açılmaz.** Brave, çekirdeğe native messaging ile bağlanır;
-  böylece web sayfaları çekirdeğe erişemez.
-- **Ekrandaki yer iki kaynaktan bulunur.** Pencerenin yeri GNOME'dan, sayfanın
-  yüksekliği Brave'den gelir. Sayfanın kendi bildirdiği pencere boyutu
-  kullanılmaz, çünkü Brave bunu gizlilik için değiştirir.
+**Hız**
+
+- Öğeler sayfadan okunur, ekran görüntüsü yalnızca model isterse alınır.
+- Adımlar, cevabın bitmesi beklenmeden geldikçe uygulanır.
+- İmleç yalnızca gösteridir; tıklama onu beklemez.
+- Boş sayfa modele sorulmaz, dolması beklenir. Sonuçsuz işlem tekrarlanmaz.
+
+**Güvenlik**
+
+- Onay kuralını program uygular, model değil: model sayfadaki bir yazıya kanabilir.
+- Öğe numaraları sayfaya bağlıdır. Sayfa değiştiyse eski numarayla tıklanmaz.
+- Codex'in araçları kapalıdır; dosyalara ve komutlara erişemez, yalnızca cevap verir.
+- Brave çekirdeğe native messaging ile bağlanır, web sayfaları ulaşamaz.
+
+**Hafiflik**
+
+- Hiçbir şey kendiliğinden başlamaz.
+- Ses ayrı bir programdır: 1 GB'tan fazla ekran kartı belleği ister ve üç dakika
+  kullanılmayınca kapanıp hepsini geri verir.
+- GNOME eklentisinde karar mantığı yoktur, çünkü oradaki hata masaüstünü dondurur.
+
+**Ekrandaki yer**
+
+- Pencerenin yeri GNOME'dan, sayfanın yüksekliği Brave'in eklenti arayüzünden gelir.
+  Sayfanın bildirdiği boyut kullanılmaz; Brave onu gizlilik için değiştirir.
+
+## Neden AGY yok
+
+Antigravity'nin şartları, programı başka bir aracın arkasında model olarak
+kullanmayı yasaklıyor ve hesabın askıya alınabileceğini söylüyor.
