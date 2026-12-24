@@ -6,6 +6,34 @@ cevap ekranın üstündeki balonda çıkar, asistan kendi imleciyle tıklar ve e
 
 İlk sürüm Ubuntu (GNOME, Wayland) üzerinde yalnızca Brave'i kontrol eder.
 
+## Kurulum
+
+Rust ve Brave gerekir.
+
+```sh
+./scripts/install.sh
+```
+
+Betik son iki adımı ekrana yazar: Brave eklentisini yüklemek ve oturumu yeniden
+açmak. Kaldırmak için `./scripts/uninstall.sh`.
+
+## Kullanım
+
+`Ctrl+Alt+Boşluk` balonu açar, `Esc` kapatır.
+
+| Komut | Ne yapar |
+|---|---|
+| `tıkla Giriş yap` | Adı geçen öğeye tıklar |
+| `göster Sepet` | Öğeyi ekranda çerçeve içine alır |
+| `listele` | Ekrandaki öğeleri sıralar |
+
+Aynı komutlar uçbirimden de çalışır: `dickdive ask tıkla Giriş yap`
+
+## Geliştirme
+
+`./scripts/check.sh` bütün kontrolleri çalıştırır. Testler görünmez bir GNOME ve
+geçici bir Brave profili kullanır, açık masaüstüne dokunmaz.
+
 ## Belgeler
 
 - [Mimari](docs/ARCHITECTURE.md): parçalar ve aralarındaki sınırlar

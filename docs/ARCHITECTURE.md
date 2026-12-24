@@ -13,6 +13,8 @@ balon, imleç,                   kararlar ve                           sayfayı 
 | `core/` | Komutları yürütür, iki eklentiyi birbirine bağlar |
 | `browser-extension/` | Sayfadaki öğeleri listeler ve üzerlerinde işlem yapar |
 | `shell-extension/` | Yalnızca gösterir: balon, imleç, çizim |
+| `scripts/` | Kurulum, kaldırma ve kontroller |
+| `tests/` | Uçtan uca testler; ortak kısımlar `support/` içinde |
 
 ## Kararlar
 
@@ -22,3 +24,6 @@ balon, imleç,                   kararlar ve                           sayfayı 
   ağ, dosya veya karar mantığı bulunmaz.
 - **Tarayıcıya ağ portu açılmaz.** Brave, çekirdeğe native messaging ile bağlanır;
   böylece web sayfaları çekirdeğe erişemez.
+- **Ekrandaki yer iki kaynaktan bulunur.** Pencerenin yeri GNOME'dan, sayfanın
+  yüksekliği Brave'den gelir. Sayfanın kendi bildirdiği pencere boyutu
+  kullanılmaz, çünkü Brave bunu gizlilik için değiştirir.

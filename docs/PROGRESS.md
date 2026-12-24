@@ -5,8 +5,17 @@
 - [x] Proje iskeleti
 - [x] Brave eklentisi: sayfayı okuma ve tıklama
 - [x] Çekirdek: eklentileri bağlama ve süre ölçümü
-- [ ] GNOME eklentisi: balon, imleç, çizim
+- [x] GNOME eklentisi: balon, imleç, çizim
+- [x] Kurulum ve kaldırma betikleri
 - [ ] Gerçek oturumda deneme
+
+Test ortamında ölçülen süreler: balonun açılması 30 ms altı, küçük bir sayfada
+adıyla bulup tıklama ortanca 2 ms.
+
+Bilinen eksikler:
+
+- Sayfa içindeki çerçeveler (iframe) okunmuyor.
+- Brave'in kenar çubuğu soldaysa çizimler kayar.
 
 ## Sonraki aşamalar
 
