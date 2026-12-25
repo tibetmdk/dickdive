@@ -36,6 +36,7 @@ mod reply;
 mod risk;
 mod run;
 mod scope;
+mod scrolls;
 mod sight;
 mod sites;
 mod talk;

@@ -28,8 +28,15 @@ pub fn describe(deed: &Deed) -> String {
 /// `place` is where the first one is, in thousandths of the screen.
 pub fn passages(words: &str, found: &FoundWords, place: Option<(f64, f64)>) -> String {
     if found.found.is_empty() {
+        let buttons = match found.buttons.is_empty() {
+            true => String::new(),
+            false => format!(
+                "Sayfadaki düğme ve alanlar: {}. Aradığın bunlardan biriyse adını find_on_page ile ara. ",
+                found.buttons.join(", ")
+            ),
+        };
         return format!(
-            "“{words}” bu sayfada yazmıyor. Bir ürün ya da bilgiyse burada yoktur, finish ile söyle. Bir form ya da bölümse başlığı farklı olabilir, kaydırıp bak"
+            "“{words}” bu sayfada yazmıyor. {buttons}Bir ürün ya da bilgiyse burada yoktur, finish ile söyle. Bir form ya da bölümse başlığı farklı olabilir"
         );
     }
     let passages: Vec<String> = found.found.iter().map(|it| format!("“{it}”")).collect();

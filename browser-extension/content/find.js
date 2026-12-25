@@ -1,6 +1,9 @@
 // Finds words on the page, wherever they are, and brings them into view.
 (() => {
+  const { interactiveElements, isRendered, nameOf } = globalThis.dickdive;
+
   const MOST = 4;
+  const MOST_BUTTONS = 25;
   const LONGEST = 220;
   const SKIPPED = "script, style, noscript, template, svg, head";
 
@@ -53,6 +56,12 @@
     return range;
   }
 
+  /** What can be operated anywhere on the page. It may be called something else. */
+  function buttons() {
+    const names = [...interactiveElements(document)].filter(isRendered).map((it) => nameOf(it).slice(0, 30));
+    return [...new Set(names.filter((name) => /[\p{L}\p{N}]/u.test(name)))].slice(0, MOST_BUTTONS);
+  }
+
   /** Goes to the passage with the most of the words, and returns the best few. */
   function find({ words: wanted }) {
     const words = fold(wanted).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -62,7 +71,7 @@
       const count = words.filter((word) => folded.includes(word)).length;
       if (count) matches.push({ ...passage, count });
     }
-    if (!matches.length) return { found: [] };
+    if (!matches.length) return { found: [], buttons: buttons() };
     const most = Math.max(...matches.map(({ count }) => count));
     // Among equals the shorter says it more to the point.
     const best = matches.filter(({ count }) => count === most).sort((a, b) => a.text.length - b.text.length).slice(0, MOST);

@@ -147,6 +147,9 @@ pub struct Around {
 #[derive(Debug, Deserialize)]
 pub struct FoundWords {
     pub found: Vec<String>,
+    /// What can be operated on the page, when nothing was found.
+    #[serde(default)]
+    pub buttons: Vec<String>,
     /// Whether the first one has all of the words.
     #[serde(default)]
     pub complete: bool,

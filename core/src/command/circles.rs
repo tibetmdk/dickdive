@@ -2,7 +2,8 @@
 
 use super::effect::loading_keys;
 use super::matching::fold;
-use super::repetition::{scrolls_wanted, wants_repetition};
+use super::repetition::wants_repetition;
+use super::scrolls::Scrolls;
 use crate::live::{Deed, Point};
 
 /// Clicks this close to each other are meant for the same thing.
@@ -24,7 +25,7 @@ pub struct Circles {
     clicks: Vec<Point>,
     /// Places where one more click was questioned already.
     questioned: Vec<Point>,
-    scrolls: usize,
+    scrolls: Scrolls,
     /// Keys pressed that make something load.
     keys: Vec<String>,
     /// What was written where.
@@ -110,10 +111,8 @@ impl Circles {
                 "bu uygulama bu istekte zaten açılmaya çalışıldı, yeniden deneme. Açılmadıysa bunu finish ile söyle",
             );
         }
-        if let Deed::Scroll { .. } = deed {
-            self.scrolls += 1;
-            return (self.scrolls > scrolls_wanted(request)?)
-                .then_some("zaten kaydırıldı, bu kadar yeter. finish'i çağır");
+        if let Deed::Scroll { down, .. } = deed {
+            return self.scrolls.refuse(*down, request);
         }
         let Deed::Click { at, .. } = deed else {
             return None;
@@ -211,26 +210,6 @@ mod tests {
             let mut clicks = (0..9).map(|_| does(&mut circles, &click(10.0, 10.0), request));
             assert!(clicks.all(|is_fine| is_fine), "{request}");
         }
-    }
-
-    #[test]
-    fn scrolls_as_often_as_was_said() {
-        let scroll = |circles: &mut Circles, request: &str| {
-            let args = json!({ "x": 500, "y": 500, "direction": "down" });
-            let deed = Deed::read(&call("scroll", args)).unwrap();
-            circles.refuse(&deed, request).is_none()
-        };
-        for (request, expected) in [
-            ("Biraz daha.", 1),
-            ("Biraz daha.Biraz daha.", 2),
-            ("Aşağı kaydır biraz.", 1),
-        ] {
-            let mut circles = Circles::default();
-            let done = (0..5).filter(|_| scroll(&mut circles, request)).count();
-            assert_eq!(done, expected, "{request}");
-        }
-        let mut circles = Circles::default();
-        assert!((0..5).all(|_| scroll(&mut circles, "fiyatını bul")));
     }
 
     #[test]
