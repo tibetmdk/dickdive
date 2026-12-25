@@ -28,7 +28,9 @@ pub fn describe(deed: &Deed) -> String {
 /// `place` is where the first one is, in thousandths of the screen.
 pub fn passages(words: &str, found: &FoundWords, place: Option<(f64, f64)>) -> String {
     if found.found.is_empty() {
-        return format!("“{words}” bu sayfada geçmiyor");
+        return format!(
+            "“{words}” sözü bu sayfada yazmıyor. Aradığın yine de burada olabilir: başka bir sözle ara ya da kaydırıp bak, bunun için başka sayfaya gitme"
+        );
     }
     let passages: Vec<String> = found.found.iter().map(|it| format!("“{it}”")).collect();
     let start = match found.complete {

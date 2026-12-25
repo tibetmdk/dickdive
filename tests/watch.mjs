@@ -204,7 +204,7 @@ const tests = {
     assert.ok((await page.evaluate("document.querySelector('#far').getBoundingClientRect().top")) < 720);
     live.replies["yok"] = [findOnPage("zürafa"), finish("Yok.")];
     await ask("yok");
-    assert.equal(lastOutcome().done, "“zürafa” bu sayfada geçmiyor");
+    assert.match(lastOutcome().done, /^“zürafa” sözü bu sayfada yazmıyor/);
   },
   "the end of a page is noticed": async ({ ask, page }) => {
     await page.evaluate("scrollTo(0, document.body.scrollHeight)");

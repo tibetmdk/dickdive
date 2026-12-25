@@ -140,6 +140,8 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Tıklamadan sonra klavye bir yazı alanında değilse yazılmaz. Çerez çubuğu mesaj
   kutusunu örttüğünde yazı kaybolmuş, form boş gönderilmişti.
 - Aynı alana aynı metin aynı istekte ikinci kez yazılmaz.
+- Enter'dan sonra yazı hâlâ çok satırlı bir kutudaysa gönderilmemiştir, yeni satır
+  açılmıştır. Bu Brave'e sorulur ve modele söylenir.
 
 **Bağlantı**
 
@@ -180,7 +182,8 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
   "hayır, önce şunu yap" sözünün devamı modele yeni istek olarak gider.
 - Onaylanıp yapılan bir iş aynı istekte yeniden istenirse önce geri çevrilir (`asking.rs`).
   Boşalan formu model hiç gönderilmemiş sanıyordu. Aynı iş, aynı adla aynı yerdeki
-  düğmedir; sayfa kaydıysa adı yeter. İşe yaramayan tıklama yapılmış sayılmaz.
+  düğmedir; sayfa kaydıysa adı yeter. Beğenilen ♡, ♥ olur; bu yüzden aynı yerdeki
+  harfsiz düğmeler aynı sayılır. İşe yaramayan tıklama yapılmış sayılmaz.
 - Bir düğmenin üzerinde yalnızca "At" yazabilir. Riskli tıklamalarda model kime ne
   olacağını yazmadan basamaz, soru da onu söyler (`click.rs`).
 - Mesaj kutusuna tıklamak göndermek sayılmaz.
