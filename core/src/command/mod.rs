@@ -13,6 +13,7 @@ mod describe;
 mod doer;
 mod effect;
 mod ending;
+mod enough;
 mod eyes;
 mod habits;
 mod learn;

@@ -3,7 +3,6 @@
 use anyhow::Result;
 
 use super::doer::Done;
-use super::matching::fold;
 use super::progress::is_all_done;
 use super::queue::Outcome;
 use super::talk::{clean, is_garbled};
@@ -17,22 +16,13 @@ const REMINDER: &str =
     "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at.";
 const MAX_REMINDERS: u32 = 3;
 
-/// Words of requests that want to be told something.
-const ASKING: [&str; 24] = [
-    "kac", "kacta", "ne", "neler", "nerede", "nereye", "nasil", "neden", "niye", "hangi",
-    "hangisi", "kim", "kimin", "mi", "mu", "soyle", "oku", "anlat", "acikla", "ozetle", "hesapla",
-    "goster", "bak", "kontrol",
-];
-
 impl Watch {
     /// Whether nothing is left to do, so that the model does not have to look once
     /// more. That takes a second or two, and it likes to change what is done.
     pub(super) fn is_over(&self, outcome: &Outcome) -> bool {
+        let has_worked = matches!(outcome, Ok(Done::Worked(_)));
         let request = &self.talk.request;
-        matches!(outcome, Ok(Done::Worked(_)))
-            && self.queue.was_last_of(request)
-            && !asks_something(request)
-            && is_all_done(request, &[]).is_none()
+        has_worked && self.queue.has_done_all(request) && is_all_done(request, &[]).is_none()
     }
 
     /// The model says that it is done. Returns the answer when that is so and
@@ -106,38 +96,5 @@ impl Watch {
             false => self.overlay().show(Bubble::Listening { said: answer }),
         }
         None
-    }
-}
-
-/// Nothing at all may mean that the words have not come yet.
-fn asks_something(request: &str) -> bool {
-    let request = fold(request);
-    let mut words = request.split(|letter: char| !letter.is_alphanumeric());
-    request.trim().is_empty() || request.contains('?') || words.any(|word| ASKING.contains(&word))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tells_questions_from_orders() {
-        for request in [
-            "47 çarpı 6 kaç söyle",
-            "ışık açık mı",
-            "Saat kaçta?",
-            "topla ve hesapla",
-            "",
-        ] {
-            assert!(asks_something(request), "{request}");
-        }
-        for request in [
-            "Sesi 30 yap",
-            "hesap makinesini aç",
-            "Siyah kupayı beğen",
-            "sekmeyi kapat",
-        ] {
-            assert!(!asks_something(request), "{request}");
-        }
     }
 }

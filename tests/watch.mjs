@@ -97,12 +97,14 @@ const tests = {
     const last = (step) => ({ ...step, args: { ...step.args, last: true } });
     const login = last(click(await placeOf(page, "#login"), "Giriş yap"));
     // Nobody would call finish here.
-    live.replies["giriş yapıver"] = [login];
+    live.replies["girişe bas"] = [login];
     const before = live.seen.requests.length;
     const started = Date.now();
-    await ask("giriş yapıver");
+    await ask("girişe bas");
     assert.ok(Date.now() - started < 5000, "it waited for the model");
     assert.equal(live.seen.requests.length, before + 1);
+    live.replies["girişe bas, videoyu aç"] = [login, finish("Video yok.")];
+    assert.equal(await ask("girişe bas, videoyu aç"), "Video yok.", "there was more to do");
     live.replies["giriş yap, ne yazıyor"] = [login, finish("Hoş geldin.")];
     assert.equal(await ask("giriş yap, ne yazıyor"), "Hoş geldin.");
     // The orb has nodded, and is as large as before although work went on at once.

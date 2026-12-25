@@ -43,7 +43,7 @@ fn words(text: &str) -> Vec<&str> {
 }
 
 /// Turkish words take endings: "ayar", "ayarlar", "ayarları".
-fn is_same_word(a: &str, b: &str) -> bool {
+pub fn is_same_word(a: &str, b: &str) -> bool {
     let (short, long) = if a.len() < b.len() { (a, b) } else { (b, a) };
     short == long || short.chars().count() >= 4 && long.starts_with(short)
 }

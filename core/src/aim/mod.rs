@@ -8,3 +8,4 @@ mod finder;
 mod likeness;
 
 pub use finder::{Finder, Found, Slider};
+pub use likeness::is_same_word;

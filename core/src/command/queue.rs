@@ -8,6 +8,7 @@ use tokio::time::Instant;
 
 use super::circles::{Circles, MOVED_ON};
 use super::doer::{Doer, Done};
+use super::enough::is_enough;
 use super::overreach::overreach;
 use super::progress::Steps;
 use super::sight::Sight;
@@ -38,8 +39,10 @@ pub struct Queue {
     pub steps: Steps,
     /// What is running was wanted by a model that is gone.
     is_disowned: bool,
-    /// The request for which this is the last step, as the model says.
-    last_of: Option<String>,
+    /// What is being done, even while the model still aims at it.
+    current: Option<Call>,
+    /// What was carried out for the current request.
+    done: Vec<Call>,
 }
 
 impl Queue {
@@ -72,6 +75,7 @@ impl Queue {
         self.count = 0;
         self.circles.start_over();
         self.steps.start_over();
+        self.done.clear();
     }
 
     /// Whether anything was done for the current request.
@@ -103,8 +107,7 @@ impl Queue {
         // Aiming goes on with the click before.
         if call.name != "aim" {
             self.circles.begin();
-            let is_last = call.args["last"].as_bool() == Some(true);
-            self.last_of = is_last.then(|| talk.request.clone());
+            self.current = Some(call.clone());
         }
         let is_writing = deeds.as_ref().is_ok_and(|deeds| deeds.len() > 1);
         for (at, deed) in deeds.iter().flatten().enumerate() {
@@ -140,7 +143,10 @@ impl Queue {
     pub fn take_in(&mut self, call: &Call, outcome: &Outcome) {
         match outcome {
             Ok(Done::Closeup { .. }) => return,
-            Ok(_) => self.circles.done(),
+            Ok(_) => {
+                self.circles.done();
+                self.done.extend(self.current.take());
+            }
             Err(_) => {}
         }
         self.steps.add(call, outcome);
@@ -170,9 +176,11 @@ impl Queue {
         self.circles.refuse(deed, request).map(str::to_owned)
     }
 
-    /// Whether the model has called this step the last one of a request.
-    pub fn was_last_of(&self, request: &str) -> bool {
-        !self.is_busy() && self.last_of.as_deref() == Some(request)
+    /// Whether the last step has finished a request, as far as the model and we can
+    /// tell.
+    pub fn has_done_all(&self, request: &str) -> bool {
+        let is_last = |call: &Call| call.args["last"].as_bool() == Some(true);
+        !self.is_busy() && self.done.last().is_some_and(is_last) && is_enough(request, &self.done)
     }
 
     /// Waits for what is going on, forever when that is nothing.
