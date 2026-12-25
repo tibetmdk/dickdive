@@ -29,7 +29,7 @@ pub fn describe(deed: &Deed) -> String {
 pub fn passages(words: &str, found: &FoundWords, place: Option<(f64, f64)>) -> String {
     if found.found.is_empty() {
         return format!(
-            "“{words}” sözü bu sayfada yazmıyor. Aradığın yine de burada olabilir: başka bir sözle ara ya da kaydırıp bak, bunun için başka sayfaya gitme"
+            "“{words}” bu sayfada yazmıyor. Bir ürün ya da bilgiyse burada yoktur, finish ile söyle. Bir form ya da bölümse başlığı farklı olabilir, kaydırıp bak"
         );
     }
     let passages: Vec<String> = found.found.iter().map(|it| format!("“{it}”")).collect();
