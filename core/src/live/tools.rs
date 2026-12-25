@@ -84,9 +84,13 @@ pub fn declarations() -> Value {
         ),
         tool(
             "type_text",
-            "İmlecin bulunduğu yazı alanına yazar. Alan seçili değilse önce tıkla.",
+            "Yazı yazar. x, y ve what verilirse önce o alana tıklar, verilmezse seçili alana yazar.",
             json!({
                 "text": text("Yazılacak metin, sonunda satır sonu olmadan"),
+                "x": x, "y": y,
+                "what": text("Yazılacak alanın adı"),
+                "replace": { "type": "BOOLEAN", "description": "Alanda yazanın yerine geçecekse true" },
+                "enter": text("Yazınca enter'a basılacaksa bunun ne yapacağı, örneğin: aramayı başlatır, mesajı gönderir. Basılmayacaksa verme"),
             }),
             &["text"]
         ),

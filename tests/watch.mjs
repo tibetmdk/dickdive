@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { asked, bubble, startDesk, title } from "./support/desk.mjs";
-import { click, findOnPage, finish, openApp, otherScreen, scroll, press as keys, write } from "./support/fake-live.mjs";
+import { click, findOnPage, finish, openApp, otherScreen, scroll, press as keys, write, writeInto } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
 import { clickPointer, evaluate, movePointer, press, screenshot } from "./support/shell.mjs";
 
@@ -78,6 +78,20 @@ const tests = {
     assert.equal(await ask("yaz"), "Yazdım.");
     assert.equal(await mail(page), "şöyle");
     assert.match(live.seen.outcomes.at(-2).error, /zaten yazıldı/);
+  },
+  "a field is filled in and sent with a single call": async ({ ask, page }) => {
+    const field = await placeOf(page, "[name=q]");
+    live.replies["kedi ara"] = [writeInto(field, "Sitede ara", "kedi", { enter: "aramayı başlatır" }), finish()];
+    const before = live.seen.requests.length;
+    await ask("kedi ara");
+    await until(async () => /Sonuçlar: kedi/.test(await title(page)), "the search");
+    // The request, and one look at what came of it.
+    assert.equal(live.seen.requests.length, before + 2);
+    assert.match(live.seen.requests.at(-1), /1\. “Sitede ara” alanına “kedi” yazıldı, enter'a basıldı/);
+    const mailField = await placeOf(page, "#mail");
+    live.replies["postayı değiştir"] = [writeInto(mailField, "E-posta", "yeni@b.c", { replace: true }), finish()];
+    await ask("postayı değiştir");
+    assert.equal(await mail(page), "yeni@b.c");
   },
   "passwords are never typed": async ({ ask, page }) => {
     live.replies["şifre"] = [click(await placeOf(page, "#password"), "Şifre"), write("tahmin"), finish("Yazamam.")];

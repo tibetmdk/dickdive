@@ -203,7 +203,7 @@ impl Deed {
     }
 }
 
-fn parse<T: DeserializeOwned>(args: &Value) -> Result<T> {
+pub(super) fn parse<T: DeserializeOwned>(args: &Value) -> Result<T> {
     serde_json::from_value(args.clone()).context("eksik ya da hatalı bilgi")
 }
 
@@ -212,7 +212,7 @@ fn word(args: &Value, name: &str) -> Result<String> {
     Ok(text.with_context(|| format!("{name} eksik"))?.to_owned())
 }
 
-fn place(args: &Value) -> Result<Point> {
+pub(super) fn place(args: &Value) -> Result<Point> {
     let At { x, y } = parse(args)?;
     point(x, y)
 }

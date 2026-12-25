@@ -47,6 +47,8 @@ pub struct Circles {
     scrolls: usize,
     /// Keys pressed that make something load.
     keys: Vec<String>,
+    /// What was written where.
+    written: Vec<(Point, String)>,
     /// Applications that were wanted, as they were called.
     apps: Vec<String>,
     /// Looked again before doing something twice. That is done once.
@@ -70,9 +72,34 @@ impl Circles {
         is_worth_it
     }
 
+    /// Remembers the field that something is about to be written into. Clicking
+    /// into the same one again is nothing to object to.
+    pub fn goes_into(&mut self, field: &Deed) {
+        if let Deed::Click { at, .. } = field {
+            self.clicks.push(*at);
+        }
+    }
+
     /// Returns why a deed is not carried out when it was done often enough.
     pub fn refuse(&mut self, deed: &Deed, request: &str) -> Option<&'static str> {
+        if let Deed::Press { keys, .. } = deed
+            && (loading_keys(deed).is_some() || keys.join("+") == "ctrl+a")
+        {
+            // Sent or marked, so that the same may be written again.
+            self.written.clear();
+        }
         self.keys.extend(loading_keys(deed));
+        if let Deed::Type { text } = deed {
+            // Right after the click into the field.
+            let at = self.clicks.last().copied().unwrap_or_default();
+            let is_again =
+                |(place, before): &(Point, String)| before == text && is_same(place, &at);
+            let is_there = self.written.iter().any(is_again) && !wants_repetition(request);
+            self.written.push((at, text.clone()));
+            return is_there.then_some(
+                "yazılmadı: bu alana bu istekte aynısı zaten yazıldı. Görüntüye bak, yanlışsa replace ile yaz",
+            );
+        }
         if let Deed::OpenApp { name } = deed {
             let name = fold(name);
             let times = self.apps.iter().filter(|it| **it == name).count();
@@ -205,6 +232,36 @@ mod tests {
         }
         let mut circles = Circles::default();
         assert!((0..5).all(|_| scroll(&mut circles, "fiyatını bul")));
+    }
+
+    #[test]
+    fn writes_the_same_only_once_into_a_field() {
+        let mut circles = Circles::default();
+        let write = |circles: &mut Circles, text: &str, more: serde_json::Value| {
+            let mut args = json!({ "text": text, "x": 500, "y": 500, "what": "Ad" });
+            args.as_object_mut()
+                .unwrap()
+                .extend(more.as_object().unwrap().clone());
+            let deeds = Deed::read_all(&call("type_text", args)).unwrap();
+            circles.goes_into(&deeds[0]);
+            let rest = deeds[1..].iter();
+            let refusals: Vec<_> = rest
+                .filter_map(|it| circles.refuse(it, "formu doldur"))
+                .collect();
+            refusals.is_empty()
+        };
+        assert!(write(&mut circles, "Ayşe", json!({})));
+        assert!(!write(&mut circles, "Ayşe", json!({})));
+        assert!(
+            write(&mut circles, "Ayşe", json!({ "replace": true })),
+            "that corrects it"
+        );
+        circles.start_over();
+        assert!(write(&mut circles, "selam", json!({ "enter": "gönderir" })));
+        assert!(
+            write(&mut circles, "selam", json!({ "enter": "gönderir" })),
+            "it was sent"
+        );
     }
 
     #[test]

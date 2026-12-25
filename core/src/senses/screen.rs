@@ -35,10 +35,16 @@ pub type Picture = Arc<Vec<u8>>;
 /// The latest pictures, and when they were taken.
 type Past = Arc<Mutex<VecDeque<(Instant, Picture)>>>;
 
-/// A running view of the screen. Watching ends when this is dropped.
-pub struct Screen {
+/// What can be seen on a screen while it is watched.
+#[derive(Clone)]
+pub struct View {
     pictures: watch::Receiver<Picture>,
     past: Past,
+}
+
+/// A running view of the screen. Watching ends when this is dropped.
+pub struct Screen {
+    view: View,
     _session: Session,
     _encoder: Child,
 }
@@ -63,18 +69,23 @@ impl Screen {
             .context("ekran görüntüsü gelmedi")?
             .context("ekran görüntüsü kesildi")?;
         Ok(Self {
-            pictures,
-            past,
+            view: View { pictures, past },
             _session: session,
             _encoder: encoder,
         })
     }
 
     pub fn latest(&self) -> Picture {
-        self.pictures.borrow().clone()
+        self.view.pictures.borrow().clone()
     }
 
-    /// A view of its own to wait on, for whoever acts on the screen.
+    pub fn view(&self) -> View {
+        self.view.clone()
+    }
+}
+
+impl View {
+    /// To wait for what comes of an action.
     pub fn settling(&self) -> Settling {
         let past = self.past.lock().unwrap();
         let recent = past.iter().filter(|(at, _)| at.elapsed() < PAST);

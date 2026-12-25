@@ -3,7 +3,7 @@
 
 use super::matching::fold;
 use super::queue::{Outcome, told};
-use crate::live::Call;
+use crate::live::{Call, Deed};
 
 /// Asks for the end first. Asked for the next step, the model takes one even
 /// when nothing is left to do.
@@ -62,9 +62,27 @@ fn describe(call: &Call, outcome: &Outcome) -> String {
             );
         }
     };
+    // Whatever the screen did is told after what was done.
+    let screen = result.strip_prefix("yapıldı").unwrap_or_default();
     match call.name.as_str() {
-        "type_text" => format!("“{}” yazıldı", named("text")),
-        "press_keys" => format!("{} tuşuna basıldı ({})", named("keys"), named("effect")),
+        "type_text" => {
+            let into = match named("what") {
+                "" => String::new(),
+                what => format!("“{what}” alanına "),
+            };
+            let entered = match named("enter") {
+                _ if !has_entered(call) => String::new(),
+                effect => format!(", enter'a basıldı ({effect})"),
+            };
+            format!("{into}“{}” yazıldı{entered}{screen}", named("text"))
+        }
+        "press_keys" => {
+            format!(
+                "{} tuşuna basıldı ({}){screen}",
+                named("keys"),
+                named("effect")
+            )
+        }
         "scroll" if result == "yapıldı" => match named("direction") {
             "up" => "yukarı kaydırıldı".to_owned(),
             _ => "aşağı kaydırıldı".to_owned(),
@@ -75,6 +93,11 @@ fn describe(call: &Call, outcome: &Outcome) -> String {
         // These say themselves what they did.
         _ => result,
     }
+}
+
+fn has_entered(call: &Call) -> bool {
+    let is_press = |deed: &Deed| matches!(deed, Deed::Press { keys, .. } if keys == &["enter"]);
+    Deed::read_all(call).is_ok_and(|deeds| deeds.last().is_some_and(is_press))
 }
 
 fn shorten(text: &str) -> String {

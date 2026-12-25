@@ -6,14 +6,13 @@ use crate::browser::Element;
 use crate::model::Action;
 
 /// Beginnings of Turkish words, which take suffixes: "sil", "silme", "siliniz".
-const TURKISH_STEMS: [&str; 17] = [
+const TURKISH_STEMS: [&str; 16] = [
     "sil",
     "kaldir",
     "gonder",
     "yolla",
     "odeme",
     "satin",
-    "siparis",
     "onayla",
     "yayinla",
     "paylas",
@@ -24,6 +23,16 @@ const TURKISH_STEMS: [&str; 17] = [
     "atilir",
     "atilacak",
     "cikaril",
+];
+
+/// Placing an order, which "Siparişlerim" does not.
+const ORDERING: [&str; 6] = [
+    "siparis ver",
+    "siparisi ver",
+    "siparisi tamamla",
+    "siparisi bitir",
+    "siparis olustur",
+    "alisverisi tamamla",
 ];
 
 const WHOLE_WORDS: [&str; 22] = [
@@ -120,6 +129,7 @@ pub fn is_risky_name(name: &str) -> bool {
         .peekable();
     words.peek().is_none()
         || ends_in_throwing(&name)
+        || ORDERING.iter().any(|it| name.contains(it))
         || words.any(|word| {
             WHOLE_WORDS.contains(&word) || TURKISH_STEMS.iter().any(|stem| word.starts_with(stem))
         })
@@ -156,6 +166,8 @@ mod tests {
             "Ödemeyi tamamla",
             "Öde",
             "Satın al",
+            "Siparişi ver",
+            "Alışverişi tamamla",
             "Send",
             "Pay now",
             "At",
@@ -180,6 +192,7 @@ mod tests {
             "English",
             "Payment methods",
             "Look at this",
+            "Siparişlerim",
             "Atatürk",
             "Kategoriler",
             "Model",

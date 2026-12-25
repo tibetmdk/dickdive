@@ -96,19 +96,32 @@ impl Queue {
         };
         self.count += 1;
         tracing::info!(name = call.name, model = ?asked_at.elapsed(), "doing");
-        let deed = Deed::read(&call);
-        let refusal = match &deed {
-            Ok(deed) => self.object_to(deed, doer, sight, talk).await,
-            Err(_) => None,
-        };
+        let deeds = Deed::read_all(&call);
+        let mut refusal = None;
+        let is_writing = deeds.as_ref().is_ok_and(|deeds| deeds.len() > 1);
+        for (at, deed) in deeds.iter().flatten().enumerate() {
+            if at == 0 && is_writing {
+                self.circles.goes_into(deed);
+            } else if refusal.is_none() {
+                refusal = self.object_to(deed, doer, sight, talk).await;
+            }
+        }
         let (doer, request) = (doer.clone(), talk.request.clone());
-        let settling = sight.screen.settling();
+        let view = sight.screen.view();
         self.running = Some(Box::pin(async move {
             let outcome = async {
                 if let Some(reason) = refusal {
                     bail!(reason);
                 }
-                doer.perform(deed?, &request, settling).await
+                let mut done = Done::Said(String::new());
+                for deed in deeds? {
+                    done = doer.clone().perform(deed, &request, &view).await?;
+                    // The rest has to wait until the model has looked.
+                    if !matches!(done, Done::Said(_)) {
+                        break;
+                    }
+                }
+                Ok(done)
             };
             let outcome = outcome.await.map_err(|error| format!("{error:#}"));
             (call, outcome)

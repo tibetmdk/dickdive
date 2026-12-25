@@ -5,6 +5,7 @@ mod link;
 mod reading;
 mod tools;
 mod wire;
+mod writing;
 
 pub use deed::{Button, Deed, Point};
 pub use link::Link;

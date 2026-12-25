@@ -102,6 +102,9 @@ export const setSlider = ({ x, y }, what, percent) =>
 export const setSystem = (setting, value) => call("set_system", { setting, value });
 export const setMedia = (action, args) => call("set_media", { action, ...args });
 export const write = (text) => call("type_text", { text });
+/** Clicks into a field first. `more` may have `replace` and `enter`. */
+export const writeInto = ({ x, y }, what, text, more) =>
+  call("type_text", { text, x: Math.round(x * 1000), y: Math.round(y * 1000), what, ...more });
 export const press = (keys, effect) => call("press_keys", { keys, effect });
 export const openApp = (name) => call("open_app", { name });
 export const findOnPage = (words) => call("find_on_page", { words });

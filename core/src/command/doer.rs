@@ -16,7 +16,7 @@ use super::sight::Elsewhere;
 use crate::aim::{Finder, Found};
 use crate::browser::{BrowserLink, FoundWords, Rect};
 use crate::live::{Button, Deed, Point};
-use crate::senses::{Ignored, Picture, Settling};
+use crate::senses::{Ignored, Picture, View};
 use crate::shell::{BROWSER_CLASS, Bubble, Hand, Overlay, WorkScreen};
 
 /// A page that takes longer to answer is acted on without its opinion.
@@ -64,7 +64,8 @@ pub struct Doer {
 
 impl Doer {
     /// Does one thing and waits until its effect can be seen.
-    pub async fn perform(self, deed: Deed, request: &str, mut settling: Settling) -> Result<Done> {
+    pub async fn perform(self, deed: Deed, request: &str, view: &View) -> Result<Done> {
+        let mut settling = view.settling();
         self.want_effect(&deed)?;
         let pointer = *self.pointer.lock().unwrap();
         let motion = settling.learn(self.ours(pointer, None, Vec::new()).await);
@@ -117,7 +118,7 @@ impl Doer {
             Some(spot) => self.check_click(deed, spot, before, settled).await,
             None => match &deed {
                 Deed::Click { what, .. } => self.check_found(what, before, settled).await,
-                _ => self.check_scroll(&deed, before, settled, done).await,
+                _ => self.check_rest(&deed, before, settled, done).await,
             },
         }
     }
