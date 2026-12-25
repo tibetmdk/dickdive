@@ -9,7 +9,9 @@ use super::doer::{Doer, Done};
 use super::sight::without_bubble;
 use crate::browser::Rect;
 use crate::live::{Deed, Point};
-use crate::senses::{Picture, enlarge, has_changed, has_changed_at};
+use crate::senses::{
+    Difference, Ignored, Picture, Screen, Settled, compare, enlarge, has_changed_at,
+};
 
 /// After this many clicks in vain it is given up.
 const MOST: u32 = 2;
@@ -32,18 +34,31 @@ impl Doer {
         click: Deed,
         spot: Point,
         before: Picture,
-        after: Picture,
-        bubble: Vec<Rect>,
+        settled: Settled,
     ) -> Result<Done> {
-        let left = self.pointer.lock().unwrap().replace(spot);
         let missed = self.missed.lock().unwrap().take();
         let Deed::Click { what, small, .. } = &click else {
             return Ok(Done::Said("yapıldı".to_owned()));
         };
+        let Settled { picture, ignored } = settled;
+        let place = self.in_picture(Rect {
+            x: spot.0,
+            y: spot.1,
+            width: 0.0,
+            height: 0.0,
+        });
+        // Whether a video answered cannot be told from how it moves anyway.
+        let difference = match ignored.motion.is_at((place.x, place.y)) {
+            true => Difference::Unclear,
+            false => compare(before, picture, ignored).await,
+        };
         // Said by name, because the step may only have been called "aim".
-        let ours = self.ours(spot, left, bubble).await;
-        if has_changed(before, after, ours).await {
-            return Ok(Done::Said(format!("“{what}” tıklandı, ekran değişti")));
+        match difference {
+            Difference::Changed => {
+                return Ok(Done::Said(format!("“{what}” tıklandı, ekran değişti")));
+            }
+            Difference::Unclear => return Ok(Done::Said(format!("“{what}” tıklandı"))),
+            Difference::Unchanged => {}
         }
         if !small {
             // Clicking into a field, for example, shows no more than a caret.
@@ -91,16 +106,25 @@ impl Doer {
     }
 
     /// Whether the screen is not any more what the model last saw.
-    pub(super) async fn has_moved_on(&self, seen: Picture, now: Picture) -> bool {
+    pub(super) async fn has_moved_on(&self, seen: Picture, screen: &Screen) -> bool {
         let pointer = *self.pointer.lock().unwrap();
-        let ours = self.ours(pointer.unwrap_or_default(), None, Vec::new());
-        has_changed(seen, now, ours.await).await
+        let ours = self.ours(pointer, None, Vec::new()).await;
+        let motion = screen.settling().learn(ours.clone());
+        let ignored = Ignored {
+            ours,
+            motion: motion.await.unwrap_or_default(),
+        };
+        compare(seen, screen.latest(), ignored).await != Difference::Unchanged
     }
 
     /// Where the screen changes because of us, as fractions of it: around the
     /// pointer, and wherever the bubble is or was.
-    async fn ours(&self, spot: Point, left: Option<Point>, bubble: Vec<Rect>) -> Vec<Rect> {
-        let screen = self.screen.area;
+    pub(super) async fn ours(
+        &self,
+        spot: Option<Point>,
+        left: Option<Point>,
+        bubble: Vec<Rect>,
+    ) -> Vec<Rect> {
         let pointer = |(x, y): Point| Rect {
             x: x - POINTER,
             y: y - POINTER,
@@ -113,15 +137,12 @@ impl Doer {
             width: area.width + 2.0 * SHADOW,
             height: area.height + 2.0 * SHADOW,
         };
-        let on_screen = |area: Rect| Rect {
-            x: (area.x - screen.x) / screen.width,
-            y: (area.y - screen.y) / screen.height,
-            width: area.width / screen.width,
-            height: area.height / screen.height,
-        };
         let now = self.hand.bubble_areas().await.unwrap_or_default();
-        let pointers = [Some(spot), left].into_iter().flatten().map(pointer);
+        let pointers = [spot, left].into_iter().flatten().map(pointer);
         let bubbles = bubble.into_iter().chain(now).chain([self.screen.orb]);
-        pointers.chain(bubbles.map(grown)).map(on_screen).collect()
+        pointers
+            .chain(bubbles.map(grown))
+            .map(|area| self.in_picture(area))
+            .collect()
     }
 }

@@ -1,9 +1,9 @@
 //! Watches a screen through GNOME's own screen sharing, which also puts
 //! its sharing sign into the top bar for as long as this lasts.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -11,9 +11,10 @@ use futures_util::StreamExt;
 use tokio::io::AsyncReadExt;
 use tokio::process::{Child, ChildStdout, Command};
 use tokio::sync::watch;
-use tokio::time::{Instant, sleep_until, timeout};
+use tokio::time::{Instant, timeout};
 use zbus::{OwnedObjectPath, Variant};
 
+use super::Settling;
 use crate::browser::Rect;
 use crate::paths;
 use crate::shell::WorkScreen;
@@ -26,18 +27,18 @@ const POINTER_IN_PICTURE: u32 = 1;
 const ORB_COVER: &[u8] = include_bytes!("orb-cover.png");
 const END_OF_JPEG: [u8; 2] = [0xff, 0xd9];
 
-/// An action shows its effect after this long, if it has one.
-pub const EFFECT_STARTS: Duration = Duration::from_millis(180);
-/// The screen has settled when nothing changed for this long.
-const QUIET: Duration = Duration::from_millis(150);
-/// Videos never settle.
-const EFFECT_ENDS: Duration = Duration::from_millis(1200);
+/// This much of the past tells what moves by itself.
+const PAST: Duration = Duration::from_millis(1200);
 
 pub type Picture = Arc<Vec<u8>>;
+
+/// The latest pictures, and when they were taken.
+type Past = Arc<Mutex<VecDeque<(Instant, Picture)>>>;
 
 /// A running view of the screen. Watching ends when this is dropped.
 pub struct Screen {
     pictures: watch::Receiver<Picture>,
+    past: Past,
     _session: Session,
     _encoder: Child,
 }
@@ -55,13 +56,15 @@ impl Screen {
         let mut encoder = encode(node, picture_height, &cover)?;
         let output = encoder.stdout.take().context("ekran okunamıyor")?;
         let (sender, mut pictures) = watch::channel(Picture::default());
-        tokio::spawn(read_pictures(output, sender));
+        let past = Past::default();
+        tokio::spawn(read_pictures(output, sender, past.clone()));
         timeout(FIRST_PICTURE, pictures.changed())
             .await
             .context("ekran görüntüsü gelmedi")?
             .context("ekran görüntüsü kesildi")?;
         Ok(Self {
             pictures,
+            past,
             _session: session,
             _encoder: encoder,
         })
@@ -73,33 +76,11 @@ impl Screen {
 
     /// A view of its own to wait on, for whoever acts on the screen.
     pub fn settling(&self) -> Settling {
-        Settling(self.pictures.clone())
-    }
-}
-
-pub struct Settling(watch::Receiver<Picture>);
-
-impl Settling {
-    pub fn latest(&self) -> Picture {
-        self.0.borrow().clone()
-    }
-
-    /// Waits until the effect of an action can be seen, and returns the picture of it.
-    pub async fn wait(mut self, effect_starts: Duration) -> Picture {
-        let started = Instant::now();
-        let mut quiet_at = started + effect_starts;
-        self.0.mark_unchanged();
-        loop {
-            tokio::select! {
-                changed = self.0.changed() => {
-                    if changed.is_err() {
-                        return self.latest();
-                    }
-                    quiet_at = quiet_at.max(Instant::now() + QUIET);
-                }
-                () = sleep_until(quiet_at.min(started + EFFECT_ENDS)) => return self.latest(),
-            }
-        }
+        let past = self.past.lock().unwrap();
+        let recent = past.iter().filter(|(at, _)| at.elapsed() < PAST);
+        // Every other one is enough to see what moves.
+        let earlier = recent.map(|(_, picture)| picture.clone()).step_by(2);
+        Settling::new(self.pictures.clone(), earlier.collect())
     }
 }
 
@@ -192,7 +173,7 @@ fn encode(node: u32, height: u32, cover: &str) -> Result<Child> {
         .context("gst-launch-1.0 çalıştırılamadı")
 }
 
-async fn read_pictures(mut output: ChildStdout, pictures: watch::Sender<Picture>) {
+async fn read_pictures(mut output: ChildStdout, pictures: watch::Sender<Picture>, past: Past) {
     let mut bytes = Vec::new();
     let mut searched = 0;
     while output.read_buf(&mut bytes).await.is_ok_and(|read| read > 0) {
@@ -200,17 +181,23 @@ async fn read_pictures(mut output: ChildStdout, pictures: watch::Sender<Picture>
             let rest = bytes.split_off(searched + at + END_OF_JPEG.len());
             let picture = std::mem::replace(&mut bytes, rest);
             // The same bytes mean that nothing has changed.
-            pictures.send_if_modified(|latest| {
-                let is_new = **latest != picture;
-                if is_new {
-                    *latest = Arc::new(picture);
-                }
-                is_new
-            });
+            if **pictures.borrow() != picture {
+                let picture = Arc::new(picture);
+                remember(&past, picture.clone());
+                pictures.send_replace(picture);
+            }
             searched = 0;
         }
         // The mark may be cut in half.
         searched = bytes.len().saturating_sub(1);
+    }
+}
+
+fn remember(past: &Past, picture: Picture) {
+    let mut past = past.lock().unwrap();
+    past.push_back((Instant::now(), picture));
+    while past.front().is_some_and(|(at, _)| at.elapsed() > PAST) {
+        past.pop_front();
     }
 }
 

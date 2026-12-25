@@ -4,10 +4,15 @@ mod closeup;
 mod cover;
 mod difference;
 mod microphone;
+mod motion;
 mod screen;
+mod settling;
+mod squares;
 
 pub use closeup::enlarge;
 pub use cover::paint_over;
-pub use difference::{has_changed, has_changed_at};
+pub use difference::{Difference, Ignored, compare, has_changed_at};
 pub use microphone::{Microphone, loudness};
-pub use screen::{EFFECT_STARTS, Picture, Screen, Settling};
+use motion::Motion;
+pub use screen::{Picture, Screen};
+pub use settling::{Effect, Settled, Settling};

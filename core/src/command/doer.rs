@@ -12,20 +12,17 @@ use super::caution::{Surroundings, question};
 use super::click::question_about_click;
 use super::consent::{Answer, Consent};
 use super::describe::{describe, state_of};
-use super::keys::loading_keys;
 use super::scope::unasked;
 use super::sight::Elsewhere;
 use crate::aim::{Finder, Found};
 use crate::browser::{BrowserLink, Rect};
 use crate::live::{Button, Deed, Point};
-use crate::senses::{EFFECT_STARTS, Picture, Settling};
+use crate::senses::{Ignored, Picture, Settling};
 use crate::shell::{BROWSER_CLASS, Bubble, Hand, Overlay, WorkScreen};
 
 /// A page that takes longer to answer is acted on without its opinion.
 const PAGE_ANSWERS: Duration = Duration::from_millis(400);
 const APP_FILLS: Duration = Duration::from_millis(400);
-/// A message that was sent, or a page that was asked for, takes longer to show.
-const LOADING_SHOWS: Duration = Duration::from_millis(600);
 /// Until then the question can still be seen in pictures.
 const QUESTION_LEAVES: Duration = Duration::from_millis(300);
 
@@ -68,7 +65,7 @@ pub struct Doer {
 
 impl Doer {
     /// Does one thing and waits until its effect can be seen.
-    pub async fn perform(self, deed: Deed, request: &str, settling: Settling) -> Result<Done> {
+    pub async fn perform(self, deed: Deed, request: &str, mut settling: Settling) -> Result<Done> {
         if let Deed::Click {
             what, effect: None, ..
         } = &deed
@@ -80,6 +77,8 @@ impl Doer {
                 "henüz tıklanmadı: bunu geri almak zor olabilir. Ekranda yazana bak, kime ne olacağını effect alanına yazıp yeniden çağır"
             );
         }
+        let pointer = *self.pointer.lock().unwrap();
+        let motion = settling.learn(self.ours(pointer, None, Vec::new()).await);
         let (deed, target) = match self.take_aim(deed).await? {
             Aimed::At(deed, target) => (deed, target),
             Aimed::Unsure(done) => return Ok(done),
@@ -128,22 +127,22 @@ impl Doer {
         let done = self.carry_out(deed.clone(), target).await?;
         let work = started.elapsed();
         *self.previous.lock().unwrap() = Some(deed.clone());
-        let effect_starts = match loading_keys(&deed) {
-            Some(_) => LOADING_SHOWS,
-            None => EFFECT_STARTS,
+        let left = match landed {
+            Some(spot) => self.pointer.lock().unwrap().replace(spot),
+            None => None,
         };
-        let after = settling.wait(effect_starts).await;
+        let ignored = Ignored {
+            ours: self.ours(landed, left, bubble).await,
+            motion: motion.await.unwrap_or_default(),
+        };
+        let effect = self.effect_of(&deed, landed);
+        let settled = settling.wait(before.clone(), effect, ignored).await;
         let screen = started.elapsed() - work;
         // Tells what a slow step was waiting for.
         tracing::info!(?person, ?work, ?screen, "did it");
         match guessed {
-            Some(spot) => self.check_click(deed, spot, before, after, bubble).await,
-            None => {
-                if let Some(spot) = landed {
-                    self.pointer.lock().unwrap().replace(spot);
-                }
-                Ok(Done::Said(done))
-            }
+            Some(spot) => self.check_click(deed, spot, before, settled).await,
+            None => Ok(Done::Said(done)),
         }
     }
 

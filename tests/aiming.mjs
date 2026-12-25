@@ -196,6 +196,34 @@ const tests = {
     assert.match(lastOutcome().error, /ekran değişti/);
     assert.equal(await page.evaluate("clicked"), 1);
   },
+  "a video neither holds up a step nor hides a miss": async ({ ask, page }) => {
+    await put(page, `<canvas width="420" height="200"></canvas>`);
+    await page.evaluate(`(() => {
+      const pen = document.querySelector("canvas").getContext("2d");
+      let frame = 0;
+      const timer = setInterval(() => {
+        if (!pen.canvas.isConnected) return clearInterval(timer);
+        frame++;
+        for (let x = 0; x < 210; x += 30) for (let y = 0; y < 200; y += 40) {
+          pen.fillStyle = "hsl(" + ((x + y + frame * 40) % 360) + " 70% " + (10 + Math.random() * 80) + "%)";
+          pen.fillRect(x, y, 30, 40);
+        }
+      }, 40);
+    })()`);
+    await sleep(1500);
+    const beside = await fromPage(500 + 330, 250 + 100);
+    live.replies["videonun yanı"] = [{ name: "wait", args: { seconds: 1.3 } }, clickSmall(onScreen(...beside), "nokta"), aim(inCloseup(beside, beside)), finish()];
+    const started = performance.now();
+    await ask("videonun yanı");
+    const took = performance.now() - started;
+    assert.match(lastOutcome().done, /ekranda bir şey değişmedi/);
+    assert.ok(took < 3000, `${took} ms`);
+    // On the video itself nothing can be told, so nothing is claimed.
+    // It has to be watched for a moment first, which the real model always does.
+    live.replies["videoya bas"] = [{ name: "wait", args: { seconds: 1.3 } }, click(onScreen(...(await fromPage(500 + 100, 250 + 100))), "video"), finish()];
+    await ask("videoya bas");
+    assert.equal(lastOutcome().done, "“video” tıklandı");
+  },
   "a place in another window is not clicked": async ({ ask, page }) => {
     await put(page, "");
     // Between the tabs of Brave, which tell nobody where they are, and the panel above.

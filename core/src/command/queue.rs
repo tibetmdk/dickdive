@@ -119,9 +119,7 @@ impl Queue {
             return Some(reason);
         }
         if self.circles.is_again(deed, request)
-            && doer
-                .has_moved_on(sight.asked(), sight.screen.latest())
-                .await
+            && doer.has_moved_on(sight.asked(), &sight.screen).await
         {
             return Some(MOVED_ON);
         }

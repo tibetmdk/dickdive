@@ -1,7 +1,7 @@
 //! Keeps the model on its way through a request: reminds it of what was done,
 //! and notices when it goes round in circles.
 
-use super::keys::loading_keys;
+use super::effect::loading_keys;
 use super::matching::fold;
 use super::queue::{Outcome, told};
 use crate::live::{Call, Deed, Point};
