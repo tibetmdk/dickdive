@@ -170,6 +170,8 @@ const tests = {
   },
   "the moving orb is no change of the screen": async ({ ask, page }) => {
     await page.evaluate("document.activeElement.blur()");
+    // A new minute is a real change of the screen.
+    await evaluate("Main.panel.statusArea.dateMenu.container.hide();");
     live.replies["izle"] = [{ name: "wait", args: { seconds: 7 } }, finish("Bitti.")];
     const running = ask("izle");
     await until(async () => (await bubble()) === "Bekliyorum…", "the step to be shown");
