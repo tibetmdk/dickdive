@@ -12,6 +12,8 @@
 - [x] **Nişan:** sistem ayarları faresiz, düğmeler gerçek yerinden, küçük hedefler büyütülerek
 - [x] **Kayıt:** her adım ve modelin gördüğü görüntü 7 gün saklanır
 - [x] **İki ekran:** iş hangi ekrandaysa orası izlenir
+- [x] **Dayanıklılık:** kopan bağlantı yenilenir, onaylanan iş iki kez yapılmaz
+- [x] **Sayfada arama:** görünmeyen bilgiye kaydırmadan gidilir
 - [x] **Refleksler:** yazılan günlük istekler yapay zekâsız ve anında
 
 ## Gerçek oturumda denenecekler
@@ -41,7 +43,9 @@
 | Hesap makinesini açıp hesaplama | 11,7 sn |
 | Açık bir pencereye geçme | 4 sn |
 | Vikipedi'den bir bilgi bulma | 6 sn |
-| Tıklamadan sonra ekranın durulması | 0,37 sn; eski balonla 0,74 sn |
+| Durgun sayfada bir tıklama, sonucuyla | 0,58 sn; önce 0,78 sn |
+| Video oynarken bir tıklama, sonucuyla | 0,67-0,88 sn; önce 1,55 sn |
+| Tuşa basınca balonun gelmesi | yaklaşık 10 ms |
 | Sesi sonuna kadar açma | 3,6 sn, tek adım |
 | Küçük hedefe yakınlaştırarak tıklama | yaklaşık 1,2 sn fazladan |
 | Refleks ("şarkıyı durdur") | 10 ms civarı |
@@ -66,13 +70,13 @@ piksellik harfi okunamadı ve yanlış yere basmak yerine "yok" dendi.
 
 - Brave'in sekme çubuğu düğmelerinin yerini bildirmez; sekmenin sesi `set_media` ile
   yönetilir, öteki işlerde tahmin kullanılır.
-- Art arda çok sayıda küçük düğmeye basılan işlerde bazen başa dönüp duruyor.
+- Ücretsiz hak dakikada da sınırlıdır; arka arkaya uzun işlerde dolabilir ve bir dakika
+  beklemek gerekir.
 - Uygulamaların açılır menüleri düğmelerinin yerini söylemez; orada tahmin ve
   yakınlaştırma kullanılır.
 - Discord ve benzerleri düğmelerinin yerini bildirmez.
 - Kısa ve gürültülü sözleri ara sıra yanlış duyar: "geri aç" yerine "garaç".
 - Balonun arkasında kalan düğmeleri model göremez.
-- Video oynarken ekran hep değiştiği için ıskalanan tıklama fark edilmez.
 - Model bazen yapmadığı işe yaptım diyebilir. Pencere ve yazı denetimleri bunu
   azaltır, bitirmez.
 - "Müzik durunca bana söyle" gibi beklemeli işleri yapamıyor.

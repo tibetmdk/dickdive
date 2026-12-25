@@ -21,11 +21,11 @@ gerçek fare ve klavye             |   |                        sekmeler, müzik
 
 | Modül | Görevi |
 |---|---|
-| `command/` | İstekler. Canlı oturum `watch.rs`, sıradaki işler `queue.rs`, yapılışları `doer.rs`, konuşma `talk.rs`, önceki istekler `notes.rs`, onay kuralları `caution.rs` |
+| `command/` | İstekler. Canlı oturum `watch.rs`, sıradaki işler `queue.rs`, yapılışları `doer.rs`, konuşma `talk.rs`, önceki istekler `notes.rs`, yapılan adımlar `progress.rs`, onay `asking.rs` ve kuralları `caution.rs` |
 | `live/` | Ekranı izleyen modelle bağlantı ve ona verilen araçlar |
 | `aim/` | Hedefin gerçek yerini bulur: masaüstünün menüleri, sayfalar, uygulamalar |
 | `system.rs` | Ses, karanlık mod gibi ayarları menü açmadan değiştirir |
-| `senses/` | Ekran görüntüsü, yakın görüntü ve mikrofon |
+| `senses/` | Ekran görüntüsü, iki görüntünün farkı, ekranın durulması ve mikrofon |
 | `model/` | Canlı bağlantı yokken kullanılan eski yol |
 | `browser/`, `shell/` | İki eklentiyle konuşur |
 | `voice.rs` | Ses programını başlatır ve dinler |
@@ -66,12 +66,14 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Büyütülmüş görüntüde gösterdiği yer başka bir pencereye düşüyorsa basılmaz, bir kez
   daha sorulur.
 - Yeri tahmin edilen her tıklamanın öncesi ve sonrası karşılaştırılır (`missed.rs`, 5 ms).
-  İmlecin çevresi ve balon sayılmaz. Küçük hedefte bir şey değişmediyse imlecin altına
+  İmlecin çevresi, balon ve oynayan videolar sayılmaz. Küçük hedefte bir şey değişmediyse imlecin altına
   da bakılır: beğeni düğmesi yalnızca orada değişir, yeniden basmak onu geri alır. Orada
   da değişiklik yoksa model yeniden yakından bakar; ikinci kez de olmazsa bırakır.
 - Büyütülmüş görüntü karedir. Geniş görüntüde model bazen yüksekliği, resim kareymiş
   gibi sayıp yukarı kaydı.
 
+- Adı birebir tutan tek bir düğme varsa 200 piksel uzakta da olsa ona gidilir. Model
+  hesap makinesinde 7 yerine 6'nın üstünü gösterebiliyor.
 - Küçük bir düğmenin adı uymuyorsa mıknatıs karar vermez, yakından bakılır. Model
   "Like" derken sayfada "beğen" yazabilir, yandaki düğme de başka bir şey olabilir.
 - Uygulamaların bildirdiği yerler 24 piksele kadar kayıktır, "burada ne var"
@@ -87,8 +89,14 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
   11, sonuç sessiz değilken 15; ikincisinde görüntü bulanık, üçüncüsünde model
   görüntüyü beklemiyor.
 - Model yaklaşık son on görüntüyü hatırlar, çünkü her görüntü adımı yavaşlatır.
-  Uzun işte istek unutulmasın diye her görüntüyle yeniden yazılır.
-- Bir işlemden sonra ekranın durulması beklenir, en çok 1,2 saniye.
+  Uzun işte istek ve o ana kadar yapılanlar unutulmasın diye her görüntüyle yeniden
+  yazılır (`progress.rs`). Yoksa model başa dönüp formu bir daha dolduruyordu.
+- Bir işlemden sonra ekranın durulması beklenir, en çok 1,2 saniye. İşlemden önceki son
+  saniyede sürekli değişen yerler video sayılır ve beklenmez (`motion.rs`). Eskiden video
+  oynarken her adım bu sınırı sonuna kadar bekliyordu.
+- Sayfada görünmeyen bir şey kaydırarak değil `find_on_page` ile aranır. Program sayfayı
+  sözün olduğu yere getirir, yanında yazanı ve ekrandaki yerini söyler.
+- Kaydırma sona geldiyse modele söylenir, yoksa kaydırıp duruyordu.
 - Penceresi gelmeyen uygulama açılmış sayılmaz. Modelin sesli söylediği değil,
   yalnızca `finish` ile verdiği cevap gösterilir.
 - Çalışılan pencere hangi ekrandaysa o izlenir. Model `other_screen` ile öteki ekrana
@@ -113,16 +121,35 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Bir işe ikinci kez girişmeden önce ekran, modelin karar verdiği görüntüyle
   karşılaştırılır. Geç açılan bir menü ya da geç giden bir mesaj böyle fark edilir.
 - Modele neye basıldığı adıyla söylenir. "Tıklandı" demek yetmiyordu.
-- Enter, geri gitme gibi tuşlardan sonra ekrana biraz daha geç bakılır (`keys.rs`).
+- Enter, geri gitme gibi tuşlardan sonra ekrana biraz daha geç bakılır (`effect.rs`).
 - "Hepsi", "hariç" gibi birden çok iş isteyen sözlerde ilk `finish` kabul edilmez, açık
   uygulamalar söylenip bir kez daha baktırılır.
 - İş bitince cevap istenmez, top parlar (`Bubble::Ready`). Sorulara cevap verilir.
 - "Biraz daha" bir kez kaydırmaktır.
 - Aynı yere üçüncü tıklama bir kez geri çevrilir, altıncısı reddedilir
-  (`progress.rs`). İstekte sayı ya da "defa", "kadar" gibi bir söz varsa sayılmaz.
+  (`circles.rs`). İstekte sayı ya da "defa", "kadar" gibi bir söz varsa sayılmaz.
+
+**Yazmak**
+
+- `type_text` alanın yerini, eskisinin silinip silinmeyeceğini ve Enter'ı birlikte alır;
+  program tıklar, yazar, basar (`writing.rs`). Modele iki aracı aynı anda çağırtmak
+  denendi: sonucu görmesi gereken işleri de birleştirip yanlış yere yazdı.
+- Tıklamadan sonra klavye bir yazı alanında değilse yazılmaz. Çerez çubuğu mesaj
+  kutusunu örttüğünde yazı kaybolmuş, form boş gönderilmişti.
+- Aynı alana aynı metin aynı istekte ikinci kez yazılmaz.
+
+**Bağlantı**
+
+- Boşta kalan bağlantıyı Google iki dakika sonra kapatır. Önceden açılan
+  bağlantı bu yüzden 100 saniye kullanılmazsa bırakılır.
+- İş sırasında koparsa yenisi kurulur ve kaldığı yerden sürdürülür (`relink.rs`).
+- Ücretsiz hak dolunca eski yola düşülmez, bu açıkça söylenir.
 
 **Duymak**
 
+- Mikrofon tuşa basıldığı an açılır, bağlanırken söylenenler saklanıp sonradan verilir.
+- Söz yarım saniyelik sessizlikte bitmiş sayılır (`wire.rs`). 0,3 saniye daha hızlıydı
+  ama nefes aralarında cümleyi bölüyordu.
 - Gemini'ye dilin Türkçe olduğu, sık söylenen sözler ve açık uygulamaların adları
   bağlanırken verilir (`wire.rs`). Gürültülü 8 kısa sözün önce 1'i, böyle 7'si doğru
   yazıya döküldü. Öncekinde "geri gel" İspanyolca sanılıyordu.
@@ -148,12 +175,16 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Onay konuşarak da verilir (`consent.rs`). Model o sözü yeni istek sandığı için onay
   beklenirken modelin istedikleri yapılmaz. Cümlede "hayır" anlamı varsa o sayılır,
   "hayır, önce şunu yap" sözünün devamı modele yeni istek olarak gider.
+- Onaylanıp yapılan bir iş aynı istekte yeniden istenirse önce geri çevrilir (`asking.rs`).
+  Boşalan formu model hiç gönderilmemiş sanıyordu. Aynı iş, aynı adla aynı yerdeki
+  düğmedir; listedeki kalpler birbirinden ayrılır.
 - Bir düğmenin üzerinde yalnızca "At" yazabilir. Riskli tıklamalarda model kime ne
   olacağını yazmadan basamaz, soru da onu söyler (`click.rs`).
 - Mesaj kutusuna tıklamak göndermek sayılmaz.
 - Onay kuralını program uygular, model değil: model sayfadaki bir yazıya kanabilir.
-- Model isteneni yapamayınca benzer bir şeyi değiştirebiliyor. Video ya da sekme
-  sesi istenmişken bilgisayarın sesini değiştirmesini program engeller (`scope.rs`).
+- Model isteneni yapamayınca benzer bir şeyi değiştirebiliyor. Sözü edilmeyen bir
+  sistem ayarına, örneğin bilgisayarın sesine, dokunmasını program engeller
+  (`overreach.rs`).
 - Düğmenin adı Brave'e de sorulur; modelin zararsız bir ad vermesi yetmez.
 - Enter mesaj gönderebilir, komut çalıştırabilir. Arama kutusu ve adres çubuğu
   gibi bilinen yerler dışında sorulur.

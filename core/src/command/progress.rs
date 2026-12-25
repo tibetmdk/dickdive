@@ -7,7 +7,7 @@ use crate::live::{Call, Deed};
 
 /// Asks for the end first. Asked for the next step, the model takes one even
 /// when nothing is left to do.
-const NEXT: &str = "Ekranın şimdiki hâli bu. Önce istenen oldu mu diye bak. Olduysa başka bir şeye dokunmadan finish'i çağır, olmadıysa sıradaki adımı at.";
+const NEXT: &str = "Ekranın şimdiki hâli bu. Önce istenen oldu mu diye bak. Olduysa başka bir şeye dokunmadan finish'i çağır, olmadıysa sıradaki adımı at. Yapıldığı yazan adımı yineleme.";
 
 /// This many of the latest steps are told. Those before hardly matter any more.
 const TOLD: usize = 10;
@@ -72,7 +72,7 @@ fn describe(call: &Call, outcome: &Outcome) -> String {
             };
             let entered = match named("enter") {
                 _ if !has_entered(call) => String::new(),
-                effect => format!(", enter'a basıldı ({effect})"),
+                effect => format!(", enter'a basıldı ({effect}), ayrıca düğmeye basma"),
             };
             format!("{into}“{}” yazıldı{entered}{screen}", named("text"))
         }

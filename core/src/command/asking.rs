@@ -8,8 +8,9 @@ use anyhow::{Result, bail, ensure};
 use super::caution::{Surroundings, question};
 use super::click::question_about_click;
 use super::consent::Answer;
-use super::doer::Doer;
+use super::doer::{Doer, Done};
 use super::matching::fold;
+use super::missed::is_in_vain;
 use super::scope::unasked;
 use crate::live::{Deed, Point};
 use crate::shell::Bubble;
@@ -20,6 +21,12 @@ const QUESTION_LEAVES: Duration = Duration::from_millis(300);
 const EXPLAIN: &str = "henüz tıklanmadı: bunu geri almak zor olabilir. Ekranda yazana bak, kime ne olacağını effect alanına yazıp yeniden çağır";
 const ALREADY: &str = "yapılmadı: kişi bunu bu istekte zaten onayladı ve yapıldı. Kutu ya da form boşaldıysa gönderilmiş demektir, baştan doldurma. İstenen olduysa finish'i çağır, gerçekten bir kez daha gerekiyorsa yeniden çağır";
 
+const ONCE: &str =
+    "Kişinin onayladığı bu iş yapıldı, yineleme. Kutu ya da form boşaldıysa gönderilmiş demektir";
+
+/// Told of a click on a page where nothing is known to be operable.
+const NOWHERE: &str = "Ama sayfada orada bilinen bir düğme yok, gerçekten oldu mu diye bak";
+
 /// Clicks this close to each other are on the same button.
 const SAME_PLACE: f64 = 40.0;
 
@@ -28,17 +35,17 @@ const SAME_PLACE: f64 = 40.0;
 #[derive(Debug, Default)]
 pub struct Approved {
     done: Vec<Subject>,
+    /// The page was scrolled since, so places tell nothing any more.
+    has_scrolled: bool,
     /// The model was told once, and wants it again all the same.
     is_told: bool,
 }
 
 /// What the person is asked about.
 #[derive(Debug, Clone)]
-struct Subject {
-    /// Many things on a page may have the same one, like the hearts in a list.
+pub struct Subject {
     name: String,
-    /// What the model calls it.
-    what: String,
+    /// Tells things of the same name apart, like the hearts in a list.
     spot: Option<Point>,
 }
 
@@ -47,38 +54,44 @@ impl Approved {
         *self = Self::default();
     }
 
+    pub fn page_scrolled(&mut self) {
+        self.has_scrolled = true;
+    }
+
+    fn add(&mut self, subject: Subject) {
+        self.done.push(subject);
+        self.has_scrolled = false;
+    }
+
     /// Whether the model should think again first.
     fn is_again(&mut self, subject: &Subject) -> bool {
-        let is_again = !self.is_told && self.done.iter().any(|done| done.is_same(subject));
+        let mut done = self.done.iter();
+        let is_again = !self.is_told && done.any(|it| it.is_same(subject, self.has_scrolled));
         self.is_told = is_again;
         is_again
     }
 }
 
 impl Subject {
+    /// The same button, or the same keys after the same text, is the same thing.
     fn of(deed: &Deed, place: &Surroundings) -> Self {
-        let (name, what) = match deed {
-            Deed::Click { what, .. } => {
-                let found = place.found.as_deref().unwrap_or(what);
-                (fold(found), fold(what))
-            }
+        let name = match deed {
+            Deed::Click { what, .. } => fold(place.found.as_deref().unwrap_or(what)),
             Deed::Press { keys, .. } => {
                 let typed = place.typed.as_deref().unwrap_or_default();
-                (keys.join("+"), fold(typed))
+                format!("{} {}", keys.join("+"), fold(typed))
             }
-            deed => (format!("{deed:?}"), String::new()),
+            deed => format!("{deed:?}"),
         };
         let spot = place.spot;
-        Self { name, what, spot }
+        Self { name, spot }
     }
 
-    fn is_same(&self, other: &Self) -> bool {
-        let is_close = |a: Point, b: Point| (a.0 - b.0).hypot(a.1 - b.1) <= SAME_PLACE;
-        let is_there = self
-            .spot
-            .zip(other.spot)
-            .is_some_and(|(a, b)| is_close(a, b));
-        self.name == other.name && (self.what == other.what || is_there)
+    fn is_same(&self, other: &Self, has_scrolled: bool) -> bool {
+        let is_close = |(a, b): (Point, Point)| (a.0 - b.0).hypot(a.1 - b.1) <= SAME_PLACE;
+        let is_there = self.spot.zip(other.spot).is_none_or(is_close);
+        let has_words = self.name.contains(char::is_alphabetic);
+        self.name == other.name && (is_there || has_scrolled && has_words)
     }
 }
 
@@ -97,17 +110,30 @@ impl Doer {
         Ok(())
     }
 
-    /// Fails when the person does not want it.
+    /// Remembers what the person has agreed to once it has come to something.
+    pub(super) fn note_approved(&self, subject: Subject, place: &Surroundings, done: Done) -> Done {
+        match done {
+            Done::Said(text) if place.is_nowhere => Done::Said(format!("{text}. {NOWHERE}")),
+            Done::Said(text) if !is_in_vain(&text) => {
+                self.approved.lock().unwrap().add(subject);
+                Done::Said(format!("{text}. {ONCE}"))
+            }
+            done => done,
+        }
+    }
+
+    /// Returns what the person agreed to, or nothing when there was no need to
+    /// ask. Fails when the person does not want it.
     pub(super) async fn ask_person(
         &self,
         deed: &Deed,
         place: &Surroundings,
         request: &str,
-    ) -> Result<()> {
+    ) -> Result<Option<Subject>> {
         let question =
             question(deed, place).or_else(|| unasked(deed, place.found.as_deref(), request));
         let Some(question) = question else {
-            return Ok(());
+            return Ok(None);
         };
         let subject = Subject::of(deed, place);
         ensure!(!self.approved.lock().unwrap().is_again(&subject), ALREADY);
@@ -119,60 +145,71 @@ impl Doer {
             tokio::time::sleep(QUESTION_LEAVES).await;
         }
         match answer {
-            Answer::Yes => self.approved.lock().unwrap().done.push(subject),
+            Answer::Yes => Ok(Some(subject)),
             Answer::No => bail!("kişi buna izin vermedi, vazgeç"),
             Answer::Instead(wish) => {
                 bail!("yapılmadı, kişi bunun yerine şunu istedi: “{wish}”")
             }
         }
-        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::live::Button;
 
-    fn click(what: &str, found: &str, spot: Point) -> Subject {
-        let deed = Deed::Click {
-            at: (0.0, 0.0),
-            what: what.into(),
-            button: Button::Left,
-            times: 1,
-            small: false,
-            effect: None,
-        };
-        let place = Surroundings {
-            found: Some(found.into()),
-            spot: Some(spot),
-            ..Surroundings::default()
-        };
-        Subject::of(&deed, &place)
+    fn subject(name: &str, spot: Point) -> Subject {
+        let (name, spot) = (name.to_owned(), Some(spot));
+        Subject { name, spot }
     }
 
     #[test]
     fn tells_once_that_something_was_done_already() {
         let mut approved = Approved::default();
-        let send = click("Gönder", "Gönder", (50.0, 490.0));
+        let send = subject("gonder", (50.0, 640.0));
         assert!(!approved.is_again(&send));
-        approved.done.push(send.clone());
-        // The page has scrolled, or it is called something else now.
-        let scrolled = click("Gönder", "Gönder", (50.0, 640.0));
-        let renamed = click("Formu yolla", "Gönder", (54.0, 492.0));
-        assert!(approved.is_again(&scrolled));
-        assert!(!approved.is_again(&scrolled), "the model insists");
-        assert!(approved.is_again(&renamed));
+        approved.add(send);
+        assert!(approved.is_again(&subject("gonder", (54.0, 642.0))));
+        assert!(
+            !approved.is_again(&subject("gonder", (54.0, 642.0))),
+            "the model insists"
+        );
+        approved.page_scrolled();
+        assert!(approved.is_again(&subject("gonder", (54.0, 490.0))));
         approved.start_over();
-        assert!(!approved.is_again(&send));
+        assert!(!approved.is_again(&subject("gonder", (54.0, 490.0))));
     }
 
     #[test]
     fn tells_things_of_the_same_name_apart() {
         let mut approved = Approved::default();
-        approved
-            .done
-            .push(click("Beyaz lambanın kalbi", "♡", (279.0, 560.0)));
-        assert!(!approved.is_again(&click("Sarı şemsiyenin kalbi", "♡", (588.0, 560.0))));
+        approved.add(subject("sil", (900.0, 200.0)));
+        approved.add(subject("♡", (279.0, 560.0)));
+        assert!(!approved.is_again(&subject("sil", (900.0, 260.0))));
+        assert!(!approved.is_again(&subject("♡", (588.0, 560.0))));
+        approved.page_scrolled();
+        assert!(!approved.is_again(&subject("♡", (588.0, 560.0))));
+    }
+
+    #[test]
+    fn the_same_text_is_only_sent_once() {
+        let press = Deed::Press {
+            keys: vec!["enter".into()],
+            effect: "gönderir".into(),
+        };
+        let after = |typed: &str| {
+            let typed = Some(typed.to_owned());
+            Subject::of(
+                &press,
+                &Surroundings {
+                    typed,
+                    ..Surroundings::default()
+                },
+            )
+        };
+        let mut approved = Approved::default();
+        approved.add(after("selam"));
+        assert!(!approved.is_again(&after("nasılsın")));
+        assert!(approved.is_again(&after("Selam")));
     }
 }

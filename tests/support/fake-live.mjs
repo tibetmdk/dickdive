@@ -88,8 +88,8 @@ function isLoud(data) {
 
 const call = (name, args) => ({ name, args });
 /** Places are fractions of the screen. */
-export const click = ({ x, y }, what) =>
-  call("click", { x: Math.round(x * 1000), y: Math.round(y * 1000), what });
+export const click = ({ x, y }, what, effect) =>
+  call("click", { x: Math.round(x * 1000), y: Math.round(y * 1000), what, effect });
 /** A target too small to hit by guessing. */
 export const clickSmall = (place, what) => {
   const { args } = click(place, what);

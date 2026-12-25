@@ -66,6 +66,8 @@ pub struct Surroundings {
     pub found: Option<String>,
     /// Where that is on the screen.
     pub spot: Option<Point>,
+    /// Brave knows of nothing operable there.
+    pub is_nowhere: bool,
     /// What was typed last and not sent yet.
     pub typed: Option<String>,
 }
@@ -212,6 +214,7 @@ mod tests {
             typed: typed.map(str::to_owned),
             found: None,
             spot: None,
+            is_nowhere: false,
         }
     }
 

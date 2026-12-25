@@ -26,6 +26,7 @@ const SHADOW: f64 = 20.0;
 const COVERED: f64 = 14.0;
 
 const CLICKED: &str = "tıklandı, ama ekranda bir şey değişmedi";
+const PRESSED: &str = "yapıldı, ekranda bir şey değişmedi";
 const AT_THE_END: &str = "ekran kaymadı: sonuna gelindi ya da burası kaymıyor. Aşağı kaydırmayı bırak, sayfada bir şey arıyorsan find_on_page ile ara";
 const AT_THE_TOP: &str = "ekran kaymadı: başına gelindi ya da burası kaymıyor. Yukarı kaydırmayı bırak, sayfada bir şey arıyorsan find_on_page ile ara";
 const LOOK: &str = "Tıklandı ama ekranda bir şey değişmedi, büyük ihtimalle ıskalandı. Bu, tıklanan yerin büyütülmüş görüntüsü. Hedef zaten istenen hâle geldiyse devam et. Gelmediyse hedefin tam ortasını aim ile ver. Yerine başka bir şeyi değiştirme.";
@@ -55,7 +56,7 @@ impl Doer {
             true => Difference::Unclear,
             false => compare(before, picture, ignored).await,
         };
-        if let Some(told) = told_by(difference, what) {
+        if let Some(told) = told_by(difference, &click) {
             // Of a small button it is said below what became of it.
             if !small || difference != Difference::Slightly {
                 return Ok(Done::Said(told));
@@ -88,15 +89,14 @@ impl Doer {
     /// Tells what came of a click on something whose place was known.
     pub(super) async fn check_found(
         &self,
-        what: &str,
+        click: &Deed,
         before: Picture,
         settled: Settled,
     ) -> Result<Done> {
         let difference = compare(before, settled.picture, settled.ignored).await;
-        let told = told_by(difference, what);
-        Ok(Done::Said(
-            told.unwrap_or_else(|| format!("“{what}” tıklandı")),
-        ))
+        // It was hit for sure, so no change is nothing to worry about.
+        let told = told_by(difference, click).or_else(|| told_by(Difference::Unclear, click));
+        Ok(Done::Said(told.unwrap_or_default()))
     }
 
     /// Tells what came of scrolling and of keys. Without being told that there is
@@ -117,9 +117,7 @@ impl Doer {
             (Deed::Scroll { down: true, .. }, Difference::Unchanged) => AT_THE_END.to_owned(),
             (Deed::Scroll { .. }, Difference::Unchanged) => AT_THE_TOP.to_owned(),
             (Deed::Press { .. }, Difference::Changed) => "yapıldı, ekran değişti".to_owned(),
-            (Deed::Press { .. }, Difference::Unchanged) => {
-                "yapıldı, ekranda bir şey değişmedi".to_owned()
-            }
+            (Deed::Press { .. }, Difference::Unchanged) => PRESSED.to_owned(),
             _ => done,
         }))
     }
@@ -186,13 +184,26 @@ impl Doer {
     }
 }
 
+/// Whether something was done without anything coming of it.
+pub fn is_in_vain(told: &str) -> bool {
+    [CLICKED, PRESSED].contains(&told)
+}
+
 /// How a change is put to the model, or nothing when there was none. Said by
-/// name, because the step may only have been called "aim".
-fn told_by(difference: Difference, what: &str) -> Option<String> {
+/// name, because the step may only have been called "aim", and with what it was
+/// for, because many hearts look the same.
+fn told_by(difference: Difference, click: &Deed) -> Option<String> {
+    let Deed::Click { what, effect, .. } = click else {
+        return None;
+    };
+    let effect = effect
+        .as_deref()
+        .map_or(String::new(), |it| format!(" ({it})"));
+    let clicked = format!("“{what}” tıklandı{effect}");
     Some(match difference {
-        Difference::Changed => format!("“{what}” tıklandı, ekran değişti"),
-        Difference::Slightly => format!("“{what}” tıklandı, ekranda küçük bir yer değişti"),
-        Difference::Unclear => format!("“{what}” tıklandı"),
+        Difference::Changed => format!("{clicked}, ekran değişti"),
+        Difference::Slightly => format!("{clicked}, ekranda küçük bir yer değişti"),
+        Difference::Unclear => clicked,
         Difference::Unchanged => return None,
     })
 }

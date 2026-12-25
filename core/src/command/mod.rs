@@ -29,6 +29,7 @@ mod progress;
 mod queue;
 mod reflex;
 mod relink;
+mod repetition;
 mod reply;
 mod risk;
 mod run;

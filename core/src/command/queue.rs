@@ -98,6 +98,9 @@ impl Queue {
         tracing::info!(name = call.name, model = ?asked_at.elapsed(), "doing");
         let deeds = Deed::read_all(&call);
         let mut refusal = None;
+        if call.name != "aim" {
+            self.circles.begin();
+        }
         let is_writing = deeds.as_ref().is_ok_and(|deeds| deeds.len() > 1);
         for (at, deed) in deeds.iter().flatten().enumerate() {
             if at == 0 && is_writing {
@@ -128,11 +131,14 @@ impl Queue {
         }));
     }
 
-    /// What a call was to write may be written again when it failed.
-    pub fn not_done(&mut self, call: &Call) {
-        if call.name == "type_text" {
-            self.circles.not_written();
+    /// Remembers what a call has come to. After a closeup it still goes on.
+    pub fn take_in(&mut self, call: &Call, outcome: &Outcome) {
+        match outcome {
+            Ok(Done::Said(_)) => self.circles.done(),
+            Ok(Done::Closeup { .. }) => return,
+            Err(_) => {}
         }
+        self.steps.add(call, outcome);
     }
 
     /// Returns why something is better left undone.

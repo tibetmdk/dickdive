@@ -137,16 +137,13 @@ impl Watch {
                 self.link.answer(&call, &skipped);
             }
         }
+        self.queue.take_in(call, outcome);
         if let Ok(Done::Closeup { ask, jpeg, .. }) = outcome {
             self.link.ask(ask, jpeg);
             self.is_close = true;
             self.asked_at = Instant::now();
             return;
         }
-        if outcome.is_err() {
-            self.queue.not_done(call);
-        }
-        self.queue.steps.add(call, outcome);
         if !self.queue.is_busy() {
             self.ask(&self.queue.steps.next(&self.talk.request)).await;
         }

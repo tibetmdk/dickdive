@@ -76,7 +76,7 @@ impl Doer {
         let place = self.look_around(&deed, &target).await;
         self.may_write(&deed, &place)?;
         let asked_at = Instant::now();
-        self.ask_person(&deed, &place, request).await?;
+        let approved = self.ask_person(&deed, &place, request).await?;
         let person = asked_at.elapsed();
         let bubble = self.hand.bubble_areas().await.unwrap_or_default();
         self.overlay.show(Bubble::Working(describe(&deed)));
@@ -100,13 +100,17 @@ impl Doer {
         let screen = started.elapsed() - work;
         // Tells what a slow step was waiting for.
         tracing::info!(?person, ?work, ?screen, "did it");
-        match guessed {
-            Some(spot) => self.check_click(deed, spot, before, settled).await,
-            None => match &deed {
-                Deed::Click { what, .. } => self.check_found(what, before, settled).await,
-                _ => self.check_rest(&deed, before, settled, done).await,
-            },
-        }
+        let done = match (&deed, guessed) {
+            (Deed::Click { .. }, Some(spot)) => {
+                self.check_click(deed, spot, before, settled).await?
+            }
+            (Deed::Click { .. }, None) => self.check_found(&deed, before, settled).await?,
+            _ => self.check_rest(&deed, before, settled, done).await?,
+        };
+        Ok(match approved {
+            Some(subject) => self.note_approved(subject, &place, done),
+            None => done,
+        })
     }
 
     async fn carry_out(&self, deed: Deed, target: Target) -> Result<String> {
@@ -150,6 +154,7 @@ impl Doer {
             }
             Deed::Scroll { at, down, steps } => {
                 self.hand.scroll(self.on_screen(at), down, steps).await?;
+                self.approved.lock().unwrap().page_scrolled();
             }
             Deed::FindWords { words } => {
                 let front = self.hand.front_window().await?;
@@ -158,6 +163,7 @@ impl Doer {
                     "bu yalnızca Brave'de olur, burada kaydırarak ara"
                 );
                 let found = self.browser.find_words(&words).await?;
+                self.approved.lock().unwrap().page_scrolled();
                 let place = self.place_of(&found).await;
                 return Ok(passages(&words, &found, place));
             }
@@ -242,7 +248,9 @@ impl Doer {
         };
         // Judged by what is really there, whatever it was taken for.
         if let Some(spot) = self.overlay.page_at(focus.layout, *spot).await {
-            place.found = self.browser.name_at(spot).await.ok().flatten();
+            let found = self.browser.name_at(spot).await;
+            place.is_nowhere = matches!(found, Ok(None));
+            place.found = found.ok().flatten();
         }
     }
 
