@@ -6,6 +6,7 @@ use tokio::time::Instant;
 
 use super::consent::{Answer, Consent};
 use super::notes::Notes;
+use crate::senses::Microphone;
 
 /// Words come in pieces, and "evet" may go on with "yapma".
 const PAUSE: Duration = Duration::from_millis(500);
@@ -13,7 +14,7 @@ const PAUSE: Duration = Duration::from_millis(500);
 /// How the person takes part.
 pub enum Wish<'a> {
     Typed(&'a str),
-    Spoken,
+    Spoken(Microphone),
 }
 
 pub struct Talk {

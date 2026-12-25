@@ -5,6 +5,7 @@ use std::process::Stdio;
 use anyhow::{Context, Result};
 use tokio::io::AsyncReadExt;
 use tokio::process::{Child, ChildStdout, Command};
+use tokio::sync::mpsc;
 
 /// Samples a second, as the model expects them.
 const RATE: usize = 16_000;
@@ -15,12 +16,11 @@ const CHUNK: usize = RATE / 20 * 2;
 /// Loudness that counts as speaking up.
 const LOUD: f64 = 0.12;
 
-/// Recording ends when this is dropped.
+/// Recording ends when this is dropped. What is said before anybody listens is
+/// kept, so that recording can begin while the connection is still being made.
 pub struct Microphone {
     _process: Child,
-    samples: ChildStdout,
-    chunk: Vec<u8>,
-    filled: usize,
+    chunks: mpsc::UnboundedReceiver<Vec<u8>>,
 }
 
 impl Microphone {
@@ -43,23 +43,27 @@ impl Microphone {
             .spawn()
             .context("mikrofon açılamadı")?;
         let samples = process.stdout.take().context("mikrofon okunamıyor")?;
+        let (sender, chunks) = mpsc::unbounded_channel();
+        tokio::spawn(record(samples, sender));
         Ok(Self {
             _process: process,
-            samples,
-            chunk: vec![0; CHUNK],
-            filled: 0,
+            chunks,
         })
     }
 
     /// Waits for the next bit of sound. Nothing is lost when the wait is given up.
     pub async fn listen(&mut self) -> Result<Vec<u8>> {
-        while self.filled < CHUNK {
-            let read = self.samples.read(&mut self.chunk[self.filled..]).await?;
-            anyhow::ensure!(read > 0, "mikrofon kapandı");
-            self.filled += read;
+        self.chunks.recv().await.context("mikrofon kapandı")
+    }
+}
+
+/// Goes on until the recording ends or nobody wants it any more.
+async fn record(mut samples: ChildStdout, chunks: mpsc::UnboundedSender<Vec<u8>>) {
+    let mut chunk = vec![0; CHUNK];
+    while samples.read_exact(&mut chunk).await.is_ok() {
+        if chunks.send(chunk.clone()).is_err() {
+            return;
         }
-        self.filled = 0;
-        Ok(self.chunk.clone())
     }
 }
 

@@ -79,18 +79,12 @@ impl Watch {
                 self.talk.hear(request);
                 self.ask(request).await;
             }
-            Wish::Spoken => {
+            Wish::Spoken(microphone) => {
                 self.show_screen().await;
-                self.microphone = Some(Microphone::open()?);
-                self.show_listening();
-                tell(&self.doer.browser, "media.hush");
+                self.microphone = Some(microphone);
             }
         }
-        let result = self.follow().await;
-        if self.microphone.is_some() {
-            tell(&self.doer.browser, "media.unhush");
-        }
-        result
+        self.follow().await
     }
 
     async fn follow(&mut self) -> Result<Option<String>> {

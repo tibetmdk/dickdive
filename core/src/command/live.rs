@@ -1,5 +1,6 @@
 //! Opens and closes the view of the screen for each request.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -12,10 +13,11 @@ use super::notes::Notes;
 use super::reply::Reply;
 use super::run::Commander;
 use super::talk::Wish;
+use super::waiting::tell;
 use super::watch::Watch;
 use crate::aim::Finder;
 use crate::live::Link;
-use crate::senses::Screen;
+use crate::senses::{Microphone, Screen};
 use crate::settings;
 use crate::shell::{Bubble, Hand};
 
@@ -30,7 +32,16 @@ pub struct Live {
     pub consent: Consent,
     ready: Arc<Mutex<Option<Ready>>>,
     notes: Notes,
-    is_conversing: Arc<Mutex<bool>>,
+    is_conversing: Arc<AtomicBool>,
+}
+
+/// Lasts from the press of the keys until the end of the conversation.
+struct Conversing(Arc<AtomicBool>);
+
+impl Drop for Conversing {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Relaxed);
+    }
 }
 
 struct Ready {
@@ -77,7 +88,12 @@ impl Live {
     }
 
     pub fn is_conversing(&self) -> bool {
-        *self.is_conversing.lock().unwrap()
+        self.is_conversing.load(Ordering::Relaxed)
+    }
+
+    fn begin_conversing(&self) -> Conversing {
+        self.is_conversing.store(true, Ordering::Relaxed);
+        Conversing(self.is_conversing.clone())
     }
 }
 
@@ -109,18 +125,26 @@ impl Commander {
     }
 
     /// Listens and acts until the person is done or stops it. Fails before
-    /// anything was said when the model cannot be reached.
+    /// anything was done when the model cannot be reached.
     pub(super) async fn converse_aloud(&self) -> Result<()> {
-        let mut watch = self.open_watch().await?;
+        let _conversing = self.live.begin_conversing();
+        // The person speaks as soon as they have pressed the keys. What they say
+        // while the connection is made is sent once it is there.
+        let microphone = Microphone::open()?;
+        let said = String::new();
+        self.overlay.show_asked("", Bubble::Listening { said });
+        tell(&self.browser, "media.hush");
         let _busy = self.overlay.busy();
-        *self.live.is_conversing.lock().unwrap() = true;
         let result = tokio::select! {
-            result = watch.run(Wish::Spoken) => result,
-            () = self.stop_requested() => Ok(None),
+            result = async {
+                let mut watch = self.open_watch().await?;
+                anyhow::Ok(watch.run(Wish::Spoken(microphone)).await)
+            } => result,
+            () = self.stop_requested() => Ok(Ok(None)),
         };
+        tell(&self.browser, "media.unhush");
         tracing::debug!(?result, "the conversation is over");
-        *self.live.is_conversing.lock().unwrap() = false;
-        match result {
+        match result? {
             // Whoever fell silent may still be reading.
             Ok(Some(answer)) => self.overlay.show(Bubble::Answer(answer)),
             Ok(None) => self.overlay.hide_bubble(),

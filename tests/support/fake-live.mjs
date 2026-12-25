@@ -10,8 +10,8 @@ import { startSocketServer } from "./web-socket.mjs";
  */
 export async function startFakeLive(replies) {
   const seen = { requests: [], outcomes: [], pictures: 0, picture: null, sounds: 0, notes: [], blind: [], key: null, setup: null };
-  // How long the model thinks before each step.
-  const handle = { delay: 0 };
+  // How long the model thinks before each step, and how long it takes to connect.
+  const handle = { delay: 0, opening: 0 };
   let say;
   let act;
   let calls = 0;
@@ -44,7 +44,7 @@ export async function startFakeLive(replies) {
     return ({ setup, clientContent, realtimeInput, toolResponse }) => {
       if (setup) {
         seen.setup = setup;
-        return send({ setupComplete: {} });
+        return setTimeout(() => send({ setupComplete: {} }), handle.opening);
       }
       if (clientContent) {
         const { parts } = clientContent.turns[0];
@@ -61,6 +61,7 @@ export async function startFakeLive(replies) {
       if (realtimeInput?.video) seen.pictures++;
       if (realtimeInput?.audio) {
         seen.sounds++;
+        seen.firstSound ??= Buffer.from(realtimeInput.audio.data, "base64");
         if (hasHeard || !isLoud(realtimeInput.audio.data)) return;
         hasHeard = true;
         say("Duyulan söz");

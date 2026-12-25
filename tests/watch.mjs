@@ -242,6 +242,32 @@ const tests = {
     await sleep(300);
     assert.ok(live.seen.sounds - sounds < 2, "the microphone is still on");
   },
+  "words said while the connection is made are not lost": async () => {
+    live.replies["*"] = [finish("Duydum.")];
+    live.opening = 1500;
+    const { sounds } = live.seen;
+    const started = performance.now();
+    await press("Control_L", "Alt_L", "v");
+    await until(() => evaluate("ext._bubble.isVisible"), "the bubble");
+    const shown = performance.now() - started;
+    await until(() => live.seen.sounds > sounds, "the first sound", 80);
+    const waited = performance.now() - started;
+    await sleep(150);
+    // A twentieth of a second each, most of them from before.
+    const heard = (live.seen.sounds - sounds) * 50;
+    assert.ok(shown < 500, `the bubble came after ${shown} ms`);
+    assert.ok(heard > (waited - 600) * 0.8, `${heard} ms of sound after ${waited} ms`);
+    await until(async () => (await bubble()) === "Duydum.", "the answer", 80);
+    await press("Control_L", "Alt_L", "v");
+    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    // Pressed again before it is connected, it ends.
+    await press("Control_L", "Alt_L", "v");
+    await until(() => evaluate("ext._bubble.isVisible"), "the bubble");
+    await press("Control_L", "Alt_L", "v");
+    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    live.opening = 0;
+    return `the bubble after ${Math.round(shown)} ms`;
+  },
   "a question can be answered aloud": async ({ page }) => {
     await page.evaluate("document.title = 'Temiz'");
     const field = await placeOf(page, "[name=message]");
