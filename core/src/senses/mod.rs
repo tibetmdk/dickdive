@@ -10,7 +10,7 @@ mod settling;
 mod squares;
 
 pub use closeup::enlarge;
-pub use cover::paint_over;
+pub use cover::{frame, paint_over};
 pub use difference::{Difference, Ignored, compare, has_changed_at};
 pub use microphone::{Microphone, loudness};
 use motion::Motion;

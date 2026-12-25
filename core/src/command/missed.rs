@@ -29,7 +29,7 @@ const CLICKED: &str = "tıklandı, ama ekranda bir şey değişmedi";
 const PRESSED: &str = "yapıldı, ekranda bir şey değişmedi";
 const AT_THE_END: &str = "ekran kaymadı: sonuna gelindi ya da burası kaymıyor. Aşağı kaydırmayı bırak, sayfada bir şey arıyorsan find_on_page ile ara";
 const AT_THE_TOP: &str = "ekran kaymadı: başına gelindi ya da burası kaymıyor. Yukarı kaydırmayı bırak, sayfada bir şey arıyorsan find_on_page ile ara";
-const LOOK: &str = "Tıklandı ama ekranda bir şey değişmedi, büyük ihtimalle ıskalandı. Bu, tıklanan yerin büyütülmüş görüntüsü. Hedef zaten istenen hâle geldiyse devam et. Gelmediyse hedefin tam ortasını aim ile ver. Yerine başka bir şeyi değiştirme.";
+const LOOK: &str = "Tıklandı ama ekranda bir şey değişmedi, büyük ihtimalle ıskalandı. Bu, tıklanan yerin büyütülmüş görüntüsü; tıklanan yer kırmızı çerçevede. Hedef zaten istenen hâle geldiyse devam et. Gelmediyse hedefin tam ortasını aim ile ver. Yerine başka bir şeyi değiştirme.";
 
 impl Doer {
     /// Compares the screen before and after a click on a guessed place.
@@ -87,7 +87,7 @@ impl Doer {
         }
         *self.missed.lock().unwrap() = Some((what.clone(), times));
         let ask = format!("Aranan: {what}\n{LOOK}");
-        let look = self.look_closer(self.around(spot), None, click, CLICKED, ask);
+        let look = self.look_closer(spot, None, click, CLICKED, ask);
         Ok(look.await.unwrap_or(Done::Said(CLICKED.to_owned())))
     }
 

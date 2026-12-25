@@ -9,14 +9,14 @@ use super::sight::without_bubble;
 use crate::aim::{Found, Slider};
 use crate::browser::Rect;
 use crate::live::{Deed, Point};
-use crate::senses::enlarge;
+use crate::senses::{enlarge, frame};
 
 /// How long each side of an enlarged picture is, as a part of the screen's width.
 /// It is square, because the model now and then counts as if every picture was.
 const CLOSEUP: f64 = 0.15;
 
 const NOT_YET: &str = "henüz tıklanmadı";
-const WHERE: &str = "Hedefin tam ortasının bu büyütülmüş görüntüdeki yerini aim ile ver. Hedef burada değilse aim çağırma, başka bir adım at.";
+const WHERE: &str = "Kırmızı çerçeveyi program çizdi: ilk gösterdiğin yer. Hedef onun içinde ya da hemen yanındadır; bir listedeyse satırını değiştirme. Hedefin tam ortasının bu büyütülmüş görüntüdeki yerini aim ile ver. Hedef burada değilse aim çağırma, başka bir adım at.";
 const ELSEWHERE: &str =
     "Verdiğin yer hedefin penceresinin dışında kaldı, o yüzden tıklanmadı. Görüntüye yeniden bak.";
 
@@ -65,8 +65,8 @@ pub enum Aimed {
 #[derive(Debug, Clone)]
 pub struct Waiting {
     click: Deed,
-    /// The part of the screen in the enlarged picture.
-    area: Rect,
+    /// The middle of the enlarged picture, unless that is at the edge of the screen.
+    place: Point,
     /// Whose place it was taken around.
     owner: Option<Owner>,
 }
@@ -99,9 +99,13 @@ impl Doer {
                 Target::Spot(found.unwrap_or(Found::guess(guess)))
             }
             Deed::Aim { at } => {
-                let Waiting { click, area, owner } = waiting
+                let Waiting {
+                    click,
+                    place,
+                    owner,
+                } = waiting
                     .context("aim yalnızca büyütülmüş görüntüden sonra çağrılır, click kullan")?;
-                let spot = within(area, *at);
+                let spot = within(self.around(place), *at);
                 tracing::info!(?spot, "aimed in the closeup");
                 if let Some(owner) = owner
                     && self.owner_of(spot).await.is_some_and(|it| it != owner)
@@ -109,7 +113,7 @@ impl Doer {
                     tracing::info!("that is in another window");
                     // Only once: the first guess may have been the wrong one.
                     let ask = format!("{ELSEWHERE} {WHERE}");
-                    if let Some(done) = self.look_closer(area, None, &click, NOT_YET, ask).await {
+                    if let Some(done) = self.look_closer(place, None, &click, NOT_YET, ask).await {
                         return Ok(Aimed::Unsure(done));
                     }
                 }
@@ -154,19 +158,19 @@ impl Doer {
     async fn look_for(&self, place: Point, what: &str, click: &Deed) -> Option<Done> {
         let owner = self.owner_of(place).await;
         let ask = format!("Aranan: {what}\n{WHERE}");
-        self.look_closer(self.around(place), owner, click, NOT_YET, ask)
-            .await
+        self.look_closer(place, owner, click, NOT_YET, ask).await
     }
 
     /// Takes an enlarged picture, and keeps the click for later.
     pub(super) async fn look_closer(
         &self,
-        area: Rect,
+        place: Point,
         owner: Option<Owner>,
         click: &Deed,
         told: &'static str,
         ask: String,
     ) -> Option<Done> {
+        let area = self.around(place);
         let picture = async { enlarge(&self.hand.closeup(area).await?).await };
         let jpeg = match picture.await {
             Ok(jpeg) => jpeg,
@@ -178,7 +182,17 @@ impl Doer {
         let jpeg = without_bubble(jpeg, &self.hand, area).await;
         *self.closeup.lock().unwrap() = Some((area, Arc::new(jpeg.clone())));
         let click = click.clone();
-        *self.waiting.lock().unwrap() = Some(Waiting { click, area, owner });
+        *self.waiting.lock().unwrap() = Some(Waiting {
+            click,
+            place,
+            owner,
+        });
+        // Enlarged, a list shows only its buttons and not whose they are.
+        let guess = (
+            (place.0 - area.x) / area.width,
+            (place.1 - area.y) / area.height,
+        );
+        let jpeg = frame(jpeg, guess).await;
         Some(Done::Closeup { told, ask, jpeg })
     }
 

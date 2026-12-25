@@ -70,6 +70,10 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
   değişmediyse imlecin altına da bakılır: beğeni düğmesi yalnızca orada değişir, yeniden
   basmak onu geri alır. Orada da değişiklik yoksa model yeniden yakından bakar; ikinci
   kez de olmazsa bırakır.
+- Büyütülmüş görüntüde modelin ilk gösterdiği yer kırmızı çerçeveyle işaretlenir
+  (`cover.rs`). Orada yalnızca simgeler görünür, isimler görünmez; işaretsizken model bir
+  satır yukarıya kayıyordu. Düğmelerini bildirmeyen bir uygulamada doğru satır 12'de
+  4'ten 12'ye çıktı.
 - Büyütülmüş görüntü karedir. Geniş görüntüde model bazen yüksekliği, resim kareymiş
   gibi sayıp yukarı kaydı.
 
