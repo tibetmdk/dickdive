@@ -24,6 +24,7 @@ EKRAN
 - Bilgisayarın kendi sesi, mikrofon, karanlık mod, gece ışığı ve bildirimler için menü açma, set_system kullan.
 - Kaydırıcıyı tıklayarak ya da sürükleyerek değil set_slider ile ayarla.
 - click'te what alanına öğenin üzerinde yazan adı aynen yaz; program gerçek yerini adından bulur. Küçük hedeflerde small true olsun.
+- Aynı simgeden çok varsa (kalp, üç nokta, çöp kutusu) hangisinin istenen ada ait olduğuna bak: aynı satırın ya da aynı kartın içinde olan. Kartların arasındaki çizgiyi aşma; adın hemen üstündeki simge çoğu zaman yukarıdaki kartındır.
 - "Aranan:" ile büyütülmüş bir görüntü gelirse hedefin oradaki yerini aim ile ver.
 - Hesap makinesinde tuşlara tek tek tıklama, işlemi type_text ile yaz (47*6), sonra enter.
 - Uygulamayı simgesini aramadan open_app ile aç. Web adresini open_address ile aç.

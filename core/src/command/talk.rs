@@ -113,21 +113,19 @@ impl Drop for Talk {
 }
 
 /// Now and then marks meant for the model itself slip into an answer.
-const MARK: &str = "<ctrl";
+const MARKS: [&str; 2] = ["<ctrl", "<call"];
 
 /// What comes before such a mark is often cut off as well.
 pub fn is_garbled(answer: &str) -> bool {
-    answer.contains(MARK)
+    let is_cut = !clean(answer).ends_with(['.', '!', '?']);
+    MARKS.iter().any(|mark| answer.contains(mark)) && is_cut
 }
 
 /// Leaves out what follows a mark, which makes no sense.
 pub fn clean(answer: &str) -> String {
-    answer
-        .split(MARK)
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .to_owned()
+    let marks = MARKS.iter().filter_map(|mark| answer.find(mark));
+    let end = marks.min().unwrap_or(answer.len());
+    answer[..end].trim().to_owned()
 }
 
 #[cfg(test)]
