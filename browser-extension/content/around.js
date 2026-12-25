@@ -54,7 +54,7 @@
       targets.push({ element, area: { x, y, width, height } });
     }
     targets.sort((a, b) => distance(a.area, point) - distance(b.area, point));
-    const about = ({ element, area }) => ({ name: nameOf(element), area, track: trackOf(element), row: rowOf(element) });
+    const about = ({ element, area }) => ({ name: nameOf(element), area, track: trackOf(element), row: rowOf(element), list: element.tagName === "SELECT" });
     return { targets: targets.slice(0, MOST).map(about) };
   }
 

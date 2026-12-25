@@ -127,8 +127,12 @@ impl Queue {
                 if let Some(reason) = refusal {
                     bail!(reason);
                 }
+                let deeds = deeds?;
+                if let Some(chosen) = doer.choose(&deeds).await? {
+                    return Ok(chosen);
+                }
                 let mut done = Done::Said(String::new());
-                for deed in deeds? {
+                for deed in deeds {
                     done = doer.clone().perform(deed, &request, &view).await?;
                     // The rest has to wait until the model has looked.
                     if done.text().is_none() {

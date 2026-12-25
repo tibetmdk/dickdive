@@ -3,11 +3,12 @@
 import assert from "node:assert/strict";
 
 import { startDesk, title } from "./support/desk.mjs";
-import { click, finish, write, writeInto } from "./support/fake-live.mjs";
+import { click, findOnPage, finish, write, writeInto } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
 import { evaluate } from "./support/shell.mjs";
 
 const { live, assistant, placeOf } = await startDesk();
+const lastOutcome = () => live.seen.outcomes.at(-2);
 const mail = (page) => page.evaluate("document.querySelector('#mail').value");
 
 const tests = {
@@ -76,6 +77,36 @@ const tests = {
     live.replies["şimdi ara"] = [writeInto(field, "Sitede ara", "balık"), finish()];
     await ask("şimdi ara");
     assert.equal(await page.evaluate("document.querySelector('[name=q]').value"), "balık");
+  },
+  "something is chosen from a list in one step": async ({ ask, page }) => {
+    await page.evaluate(`document.body.insertAdjacentHTML("afterbegin", '<p id="topic"><select><option>Konu seçin</option><option>Sipariş</option><option>Kargo sorunu</option></select></p>');
+      document.querySelector("#topic select").addEventListener("change", ({ target }) => (document.title = "Seçildi: " + target.value));`);
+    const list = await placeOf(page, "#topic select");
+    live.replies["konu kargo olsun"] = [writeInto(list, "Konu seçin açılır menüsü", "kargo"), finish()];
+    await ask("konu kargo olsun");
+    assert.equal(lastOutcome().done, "“Konu seçin açılır menüsü” listesinden “Kargo sorunu” seçildi");
+    assert.equal(await title(page), "Seçildi: Kargo sorunu");
+    live.replies["konu iade olsun"] = [writeInto(list, "Kargo sorunu", "iade"), finish("İade yok.")];
+    await ask("konu iade olsun");
+    assert.match(lastOutcome().error, /“iade” bu listede yok\. Seçenekler: Konu seçin, Sipariş, Kargo sorunu/);
+    // Opened by a click, it is closed again before.
+    live.replies["konu sipariş olsun"] = [click(list, "Kargo sorunu"), writeInto(list, "Kargo sorunu", "sipariş"), finish()];
+    await ask("konu sipariş olsun");
+    assert.equal(await title(page), "Seçildi: Sipariş");
+    await page.evaluate("document.querySelector('#topic').remove(); 0");
+  },
+  "a field behind a bar is uncovered, and found by its name": async ({ ask, page }) => {
+    await page.evaluate(`document.body.insertAdjacentHTML("beforeend", '<textarea id="letter" placeholder="Mektubunuz" style="display:block;margin:900px 0"></textarea><div id="bar" style="position:fixed;left:0;right:0;bottom:0;height:120px;background:#ccc">Çerezler</div>');
+      const { bottom } = document.querySelector("#letter").getBoundingClientRect(); scrollBy(0, bottom - innerHeight + 30); 0`);
+    const letter = await placeOf(page, "#letter");
+    live.replies["mektup yaz"] = [writeInto(letter, "Mektubunuz alanı", "Merhaba"), finish()];
+    await ask("mektup yaz");
+    assert.equal(await page.evaluate("document.querySelector('#letter').value"), "Merhaba");
+    await page.evaluate("scrollTo(0, 0); 0");
+    live.replies["mektup nerede"] = [findOnPage("mektubunuz"), finish("Altta.")];
+    await ask("mektup nerede");
+    assert.match(lastOutcome().done, /^“mektubunuz” bulundu, ekrana getirildi/);
+    await page.evaluate("document.querySelector('#letter').remove(); document.querySelector('#bar').remove(); scrollTo(0, 0); 0");
   },
   "passwords are never typed": async ({ ask, page }) => {
     live.replies["şifre"] = [click(await placeOf(page, "#password"), "Şifre"), write("tahmin"), finish("Yazamam.")];

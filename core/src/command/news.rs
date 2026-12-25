@@ -21,7 +21,10 @@ impl Doer {
             news = format!(". Sayfada yeni yazan: “{text}”");
         }
         if !below.is_empty() {
-            news = format!("{news}. Aşağıda, henüz görünmeyen: {}", below.join(", "));
+            news = format!(
+                "{news}. Aşağıda görünmeyen, kaydırmadan adıyla tıklanabilir: {}",
+                below.join(", ")
+            );
         }
         Some(news).filter(|news| !news.is_empty())
     }

@@ -65,6 +65,8 @@ fn describe(call: &Call, outcome: &Outcome) -> String {
     // Whatever the screen did is told after what was done.
     let screen = result.strip_prefix("yapıldı").unwrap_or_default();
     match call.name.as_str() {
+        // Chosen from a list instead.
+        "type_text" if !result.starts_with("yapıldı") => result,
         "type_text" => {
             let into = match named("what") {
                 "" => String::new(),

@@ -10,9 +10,9 @@ pub const ALIKE: f64 = 0.5;
 const SIGN: f64 = 0.9;
 
 /// Words that say what kind of thing it is rather than what it is called.
-const KINDS: [&str; 14] = [
+const KINDS: [&str; 18] = [
     "dugme", "buton", "simge", "ikon", "sekme", "link", "baglanti", "menu", "kutu", "alan",
-    "button", "icon", "tab", "secenek",
+    "button", "icon", "tab", "secenek", "acilir", "dropdown", "input", "field",
 ];
 
 /// How much the model's word for something is like its real name, from 0 to 1.
@@ -41,7 +41,8 @@ pub fn likeness(what: &str, name: &str) -> f64 {
 
 /// Whether a word only says what kind of thing something is.
 pub fn is_kind(word: &str) -> bool {
-    KINDS.iter().any(|kind| word.starts_with(kind))
+    // "Listeye ekle" is a name.
+    word == "listesi" || KINDS.iter().any(|kind| word.starts_with(kind))
 }
 
 fn words(text: &str) -> Vec<&str> {
@@ -69,6 +70,8 @@ mod tests {
         assert!(likeness("ayarlar simgesi", "Ayar") >= ALIKE);
         assert!(likeness("Giriş yap düğmesi", "Giriş yap") > 0.9);
         assert!(likeness("sil", "Silent mode") < ALIKE);
+        assert!(likeness("Listeye ekle", "Sepete ekle") < ALIKE);
+        assert!(likeness("Konu açılır listesi", "Konu") > 0.9);
         assert_eq!(likeness("ok", ""), 0.0);
     }
 }

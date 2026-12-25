@@ -83,14 +83,7 @@ impl Doer {
             } => {
                 let about = about(&deed);
                 let guess = self.on_screen(*at);
-                let mut found = self.finder.find(guess, what, &about, *small).await;
-                if found.is_none() {
-                    found = self.finder.bring(guess, what).await;
-                    if found.is_some() {
-                        tracing::info!("it was out of view");
-                        self.approved.lock().unwrap().page_scrolled();
-                    }
-                }
+                let found = self.find(guess, what, &about, *small).await;
                 if let Some(found) = &found {
                     let off = (found.spot.0 - guess.0).hypot(found.spot.1 - guess.1);
                     tracing::info!(?guess, spot = ?found.spot, off = off.round(), "found it");
@@ -135,6 +128,26 @@ impl Doer {
             _ => Target::None,
         };
         Ok(Aimed::At(deed, target))
+    }
+
+    /// Finds what is meant around a place, or by its name somewhere else on the page.
+    pub(super) async fn find(
+        &self,
+        guess: Point,
+        what: &str,
+        about: &str,
+        small: bool,
+    ) -> Option<Found> {
+        let found = self.finder.find(guess, what, about, small).await;
+        if found.as_ref().is_some_and(|found| found.is_called(what)) {
+            return found;
+        }
+        let Some(brought) = self.finder.bring(guess, what).await else {
+            return found;
+        };
+        tracing::info!("it was out of view");
+        self.approved.lock().unwrap().page_scrolled();
+        Some(brought)
     }
 
     /// Shows the surroundings of a place, for the model to find its target in.

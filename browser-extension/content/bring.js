@@ -15,7 +15,7 @@
     const [element] = named;
     if (!element || canBeSeen(element)) return { area: null };
     element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-    return { area: canBeSeen(element) ? rectOf(element) : null };
+    return { area: canBeSeen(element) ? rectOf(element) : null, list: element.tagName === "SELECT" };
   }
 
   Object.assign(globalThis.dickdive, { bring });

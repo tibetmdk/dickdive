@@ -49,6 +49,7 @@ impl Apps {
                 area: item.area,
                 track: track.map(|value| Track { value, inset: 0.0 }),
                 row: String::new(),
+                list: false,
             };
             Some((target, item.node))
         }));

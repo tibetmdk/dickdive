@@ -53,6 +53,8 @@ globalThis.dickdive ??= {};
       !isField && element.innerText,
       imageText(element),
       element.title,
+      // Without a label people go by what it shows.
+      element.tagName === "SELECT" && element.selectedOptions[0]?.text,
       element.name,
     ];
     const names = candidates.map((text) => clean(text || "")).filter(Boolean);
@@ -63,12 +65,24 @@ globalThis.dickdive ??= {};
     return sign && !HAS_WORDS.test(sign) ? `${inWords} ${sign}` : inWords;
   }
 
+  /** Words that only say what kind of thing it is. "Listeye ekle" is a name, "Konu listesi" not all of it. */
+  const KINDS = new Set(
+    ("alan alani kutu kutusu dugme dugmesi buton butonu button simge simgesi ikon ikonu icon sekme sekmesi tab " +
+      "link linki baglanti baglantisi menu menusu acilir listesi dropdown input field").split(" "),
+  );
+  function plain(text) {
+    const words = fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const telling = words.filter((word) => !KINDS.has(word));
+    return (telling.length ? telling : words).join(" ");
+  }
+
   /** Whether this is exactly its name. Asking all of a long page for their names takes too long. */
   function isCalled(element, name) {
-    const wanted = fold(name ?? "").trim();
-    const texts = [element.textContent, element.title, element.getAttribute("aria-label") ?? ""];
-    const mayBe = wanted && texts.some((text) => text.length <= MAX_NAME_LENGTH && fold(text).includes(wanted));
-    return Boolean(mayBe) && fold(nameOf(element)) === wanted;
+    const wanted = plain(name ?? "");
+    const isField = "labels" in element && element.tagName !== "BUTTON";
+    const texts = [isField ? nameOf(element) : element.textContent, element.title, element.getAttribute("aria-label") ?? ""];
+    const mayBe = wanted && texts.some((text) => text.length <= MAX_NAME_LENGTH && plain(text).includes(wanted));
+    return Boolean(mayBe) && plain(nameOf(element)) === wanted;
   }
 
   function roleOf(element) {

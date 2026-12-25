@@ -5,6 +5,7 @@ mod aiming;
 mod approval;
 mod asking;
 mod caution;
+mod choosing;
 mod circles;
 mod click;
 mod consent;

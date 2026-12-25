@@ -8,6 +8,8 @@ type Spot = (f64, f64);
 
 /// Something meant by its name may be this far from where it was thought to be.
 const REACH: f64 = 60.0;
+/// The same words, whatever kind of thing it is called besides.
+const SAME: f64 = 0.95;
 /// The very name, when nothing else around has it, counts from further away.
 const FAR: f64 = 600.0;
 /// Without a name to go by, only a near miss is put right.
@@ -47,7 +49,7 @@ pub fn choose<'a>(targets: &'a [Target], at: Spot, what: &str) -> Option<&'a Tar
 fn the_only<'a>(targets: &'a [Target], at: Spot, what: &str) -> Option<&'a Target> {
     let mut same = targets
         .iter()
-        .filter(|it| likeness(what, &it.name) == 1.0 && distance(it.area, at) <= FAR);
+        .filter(|it| likeness(what, &it.name) >= SAME && distance(it.area, at) <= FAR);
     let only = same.next()?;
     same.all(|other| contains(other.area, only.area) || contains(only.area, other.area))
         .then_some(only)
@@ -157,6 +159,7 @@ mod tests {
             area,
             track: None,
             row: String::new(),
+            list: false,
         }
     }
 

@@ -1,6 +1,6 @@
 // Finds words on the page, wherever they are, and brings them into view.
 (() => {
-  const { fold, interactiveElements, isRendered, nameOf } = globalThis.dickdive;
+  const { fold, interactiveElements, isRendered, nameOf, rectOf } = globalThis.dickdive;
 
   const MOST = 4;
   const MOST_BUTTONS = 25;
@@ -57,6 +57,16 @@
     return [...new Set(names.filter((name) => /[\p{L}\p{N}]/u.test(name)))].slice(0, MOST_BUTTONS);
   }
 
+  /** The name of a field is no text on the page, and neither is the title of a button. */
+  function named(words) {
+    if (!words.length) return null;
+    const isMeant = (element) => isRendered(element) && words.every((word) => fold(nameOf(element)).includes(word));
+    const element = [...interactiveElements(document)].find(isMeant);
+    if (!element) return null;
+    element.scrollIntoView({ block: "center", behavior: "instant" });
+    return { found: [nameOf(element)], complete: true, area: rectOf(element) };
+  }
+
   /** Goes to the passage with the most of the words, and returns the best few. */
   function find({ words: wanted }) {
     const words = fold(wanted).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -66,8 +76,10 @@
       const count = words.filter((word) => folded.includes(word)).length;
       if (count) matches.push({ ...passage, count });
     }
-    if (!matches.length) return { found: [], buttons: buttons() };
-    const most = Math.max(...matches.map(({ count }) => count));
+    const most = Math.max(0, ...matches.map(({ count }) => count));
+    const field = most < words.length && named(words);
+    if (field) return field;
+    if (!most) return { found: [], buttons: buttons() };
     // Among equals the shorter says it more to the point.
     const best = matches.filter(({ count }) => count === most).sort((a, b) => a.text.length - b.text.length).slice(0, MOST);
     const range = rangeOf(best[0], words);

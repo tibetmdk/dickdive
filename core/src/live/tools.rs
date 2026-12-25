@@ -89,7 +89,7 @@ pub fn declarations() -> Value {
         ),
         tool(
             "type_text",
-            "Yazı yazar. x, y ve what verilirse önce o alana tıklar, verilmezse seçili alana yazar.",
+            "Yazı yazar ya da açılır listeden seçer. x, y ve what verilirse önce o alana tıklar, verilmezse seçili alana yazar. Açılır listeyi tıklayıp açma: what listede görünen yazı, text seçilecek olan.",
             json!({
                 "text": text("Yazılacak metin, sonunda satır sonu olmadan"),
                 "x": x, "y": y,

@@ -8,6 +8,7 @@ use tokio::time::{sleep, timeout};
 use super::a11y::Node;
 use super::apps::Apps;
 use super::choose::{choose, choose_slider, is_called, is_unmistakable, pins_down, spot_on};
+use super::likeness::{ALIKE, likeness};
 use super::rows::{at_place, in_right_row};
 use crate::browser::{BrowserLink, Rect, Target, Track};
 use crate::shell::{BROWSER_CLASS, Hand, Window, to_page, to_screen};
@@ -37,6 +38,8 @@ pub struct Found {
     pub name: Option<String>,
     /// Applications press their buttons themselves.
     pub node: Option<Node>,
+    /// Whether it is there to choose one of several from.
+    pub list: bool,
 }
 
 impl Found {
@@ -46,7 +49,14 @@ impl Found {
             spot,
             name: None,
             node: None,
+            list: false,
         }
+    }
+
+    /// Whether it goes by the name that the model has for it.
+    pub fn is_called(&self, what: &str) -> bool {
+        let name = self.name.as_deref().unwrap_or_default();
+        likeness(what, name) >= ALIKE
     }
 
     pub fn is_guess(&self) -> bool {
@@ -100,6 +110,7 @@ impl Finder {
             },
             name: Some(target.name.clone()).filter(|name| !name.is_empty()),
             node,
+            list: target.list,
         })
     }
 
@@ -118,6 +129,7 @@ impl Finder {
                 spot: (area.x + area.width / 2.0, area.y + area.height / 2.0),
                 name: Some(what.to_owned()),
                 node: None,
+                list: brought.list,
             })
         };
         timeout(ANSWERS, asked).await.ok().flatten()

@@ -65,6 +65,7 @@ mod tests {
             },
             track: None,
             row: row.to_owned(),
+            list: false,
         }
     }
 

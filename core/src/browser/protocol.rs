@@ -126,6 +126,9 @@ pub struct Target {
     /// What else is written in the row or card that it is in.
     #[serde(default)]
     pub row: String,
+    /// Whether it is there to choose one of several from.
+    #[serde(default)]
+    pub list: bool,
 }
 
 /// How far a slider is.
@@ -193,10 +196,19 @@ pub struct News {
     pub below: Vec<String>,
 }
 
+/// What was chosen from a list. An open one has to be closed first.
+#[derive(Debug, Deserialize)]
+pub struct Chosen {
+    pub chosen: String,
+    pub open: bool,
+}
+
 /// Where something was brought into view, if it was.
 #[derive(Debug, Deserialize)]
 pub struct Brought {
     pub area: Option<Rect>,
+    #[serde(default)]
+    pub list: bool,
     pub layout: Layout,
 }
 
