@@ -4,7 +4,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Result, bail};
 use tokio::time::{Instant, timeout};
 
 use super::aiming::{Aimed, Target, Waiting};
@@ -178,10 +178,13 @@ impl Doer {
             }
             Deed::FindWords { words } => {
                 let front = self.hand.front_window().await?;
-                ensure!(
-                    front.class == BROWSER_CLASS,
-                    "bu yalnızca Brave'de olur. Önce şu anki görüntüye bak, belki zaten görünüyor. Görünmüyorsa scroll'a steps 8 verip sonuna gelene kadar ara"
-                );
+                if front.class != BROWSER_CLASS {
+                    // It may well be behind our own bubble.
+                    self.uncover().await;
+                    bail!(
+                        "bu yalnızca Brave'de olur. Balonun altında kalan yer de şimdi görünüyor: önce yeni görüntüye baştan sona bak, aradığın büyük ihtimalle orada. Yoksa scroll'a steps 8 verip ara"
+                    );
+                }
                 let found = self.browser.find_words(&words).await?;
                 self.approved.lock().unwrap().page_scrolled();
                 let place = self.place_of(&found).await;

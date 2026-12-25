@@ -7,7 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
 import { startAssistant } from "./support/assistant.mjs";
-import { click, finish, setMedia, setSlider, setSystem, startFakeLive } from "./support/fake-live.mjs";
+import { click, findOnPage, finish, setMedia, setSlider, setSystem, startFakeLive } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
 import { evaluate, press, screenshot } from "./support/shell.mjs";
 
@@ -41,6 +41,16 @@ const tests = {
     live.replies["kaydet"] = [click(place, "Kaydet düğmesi"), finish("Kaydettim.")];
     await ask("kaydet");
     assert.equal((await ended).code, 0);
+  },
+  "searching in an application uncovers what is behind the bubble": async ({ ask }) => {
+    const { ended } = await openDialog("--question", "--text=Emin misin?", "--ok-label=Evet", "--cancel-label=Hayır");
+    live.replies["emin misini bul"] = [findOnPage("Emin misin"), { name: "wait", args: { seconds: 1 } }, finish("Buldum.")];
+    const running = ask("emin misini bul");
+    await until(() => /Balonun altında kalan yer de şimdi görünüyor/.test(live.seen.requests.at(-1)), "the search");
+    assert.equal(await evaluate("ext._bubble._view.asked"), "");
+    assert.equal(await running, "Buldum.");
+    await press("Escape");
+    await ended;
   },
   "a slider in an application goes to its value": async ({ ask }) => {
     const { area: [x, y, width], ended } = await openDialog("--scale", "--text=Parlaklık", "--value=30", "--ok-label=Tamam");

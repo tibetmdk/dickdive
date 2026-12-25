@@ -1,21 +1,16 @@
 //! What is asked once more before a request ends.
 
-use std::time::Duration;
-
 use super::matching::fold;
 use super::progress::is_all_done;
 use super::questions::wants_words;
 use super::watch::Watch;
-use crate::shell::Bubble;
 
 /// The model ends without a word after a step that did nothing. The person would
 /// take that for done.
 const IN_VAIN: &str = "Son adımın ekranda bir şey değiştirmedi. İstenen gerçekten oldu mu? Olduysa finish'i yeniden çağır. Olmadıysa başka bir yol dene, sayfada olması gerekeni find_on_page ile ara. Yapılamıyorsa nedenini finish'in answer alanına yaz.";
 const UNANSWERED: &str = "Kişi bir şey sordu ama cevap vermedin. Cevabı finish'in answer alanına yaz, başka bir şeye dokunma.";
 /// What it looks for may be behind our own bubble.
-const UNCOVERED: &str = "Balonun yazıları kalktı, altında kalan yer şimdi görünüyor. Görüntüye baştan sona bir kez daha bak: aradığın orada mı? Oradaysa devam et. Değilse aynı cevabı finish ile yeniden ver.";
-/// Until then the bubble can still be seen in pictures.
-const BUBBLE_LEAVES: Duration = Duration::from_millis(300);
+const UNCOVERED: &str = "Balonun yazıları kalktı, altında kalan yer şimdi görünüyor. Görüntüye baştan sona bir kez daha bak: aradığın orada mı? Kaydırdıysan başına da dön. Bulursan devam et. Yoksa aynı cevabı finish ile yeniden ver.";
 
 /// Beginnings of words that say that something is not there.
 const MISSING: [&str; 7] = [
@@ -28,9 +23,7 @@ impl Watch {
         let request = self.talk.request.trim().to_owned();
         if says_missing(answer) && !self.is_uncovered {
             self.is_uncovered = true;
-            let nothing = Bubble::Working(String::new());
-            self.overlay().show_asked("", nothing);
-            tokio::time::sleep(BUBBLE_LEAVES).await;
+            self.doer.uncover().await;
             return Some(format!("İstek: {request}\n{UNCOVERED}"));
         }
         let wants_words = wants_words(&request);

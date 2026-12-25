@@ -1,11 +1,13 @@
 //! What the model gets to see of the screen: everything but our own bubble.
 
+use std::time::Duration;
+
 use anyhow::{Result, ensure};
 
 use super::doer::Doer;
 use crate::browser::Rect;
 use crate::senses::{Picture, Screen, paint_over};
-use crate::shell::{Hand, WorkScreen};
+use crate::shell::{Bubble, Hand, WorkScreen};
 
 /// The bubble throws a shadow and may still be growing.
 const MARGIN: f64 = 6.0;
@@ -78,7 +80,17 @@ impl Sight {
     }
 }
 
+/// Until then the bubble can still be seen in pictures.
+const BUBBLE_LEAVES: Duration = Duration::from_millis(300);
+
 impl Doer {
+    /// Takes our texts away, so that what is behind them can be seen.
+    pub(super) async fn uncover(&self) {
+        let nothing = Bubble::Working(String::new());
+        self.overlay.show_asked("", nothing);
+        tokio::time::sleep(BUBBLE_LEAVES).await;
+    }
+
     /// Turns to the next screen. The sight follows once this is done.
     pub(super) async fn look_elsewhere(&self) -> Result<()> {
         let screens = self.hand.screens().await?;
