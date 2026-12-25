@@ -93,6 +93,24 @@ const tests = {
     await ask("postayı değiştir");
     assert.equal(await mail(page), "yeni@b.c");
   },
+  "the last step ends the request, unless something was asked": async ({ ask, page }) => {
+    const last = (step) => ({ ...step, args: { ...step.args, last: true } });
+    const login = last(click(await placeOf(page, "#login"), "Giriş yap"));
+    // Nobody would call finish here.
+    live.replies["giriş yapıver"] = [login];
+    const before = live.seen.requests.length;
+    const started = Date.now();
+    await ask("giriş yapıver");
+    assert.ok(Date.now() - started < 5000, "it waited for the model");
+    assert.equal(live.seen.requests.length, before + 1);
+    live.replies["giriş yap, ne yazıyor"] = [login, finish("Hoş geldin.")];
+    assert.equal(await ask("giriş yap, ne yazıyor"), "Hoş geldin.");
+    // The orb has nodded, and is as large as before although work went on at once.
+    await until(async () => (await evaluate("ext._bubble._view._orb.actor.scaleX")) === 1, "the orb to be its size again", 20);
+    // Nothing is over when nothing has come of it.
+    live.replies["boşluğa bas"] = [last(click({ x: 0.97, y: 0.6 }, "boşluk")), finish("Olmadı.")];
+    assert.equal(await ask("boşluğa bas"), "Olmadı.");
+  },
   "text is not lost when something covers its field": async ({ ask, page }) => {
     const field = await placeOf(page, "[name=q]");
     await page.evaluate(`document.body.insertAdjacentHTML("beforeend", '<div id="cookies" style="position:fixed;inset:0;background:#eee">Çerezler</div>'); 0`);

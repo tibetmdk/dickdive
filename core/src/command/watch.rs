@@ -104,7 +104,9 @@ impl Watch {
                 },
                 (call, outcome) = self.queue.finished() => {
                     self.sight.follow(&mut self.doer).await;
-                    self.report(&call, &outcome).await;
+                    if let Some(answer) = self.report(&call, &outcome).await {
+                        return Ok(Some(answer));
+                    }
                 }
                 _ = pictures.tick() => self.show_screen().await,
                 sound = listen(&mut self.microphone) => self.hear(&sound?),
@@ -119,18 +121,20 @@ impl Watch {
         }
     }
 
-    /// Tells the model how it went, and shows what it looks like now.
-    async fn report(&mut self, call: &Call, outcome: &Outcome) {
+    /// Tells the model how it went, and shows what it looks like now. Returns the
+    /// answer when a typed request ends with this.
+    async fn report(&mut self, call: &Call, outcome: &Outcome) -> Option<String> {
         self.active_at = Instant::now();
         self.is_answered = false;
         if let Err(reason) = outcome {
             tracing::warn!("deed failed: {reason}");
         }
         // A model that was connected since does not know about the call.
-        if !self.queue.take_disowned() {
+        let is_known = !self.queue.take_disowned();
+        if is_known {
             self.link.answer(call, &told(outcome));
         }
-        if !matches!(outcome, Ok(Done::Said(_))) {
+        if !matches!(outcome, Ok(Done::Said(_) | Done::Worked(_))) {
             // They were planned for a step that did not happen.
             let skipped = Err("önceki adım olmadığı için yapılmadı".to_owned());
             for call in self.queue.clear() {
@@ -142,11 +146,15 @@ impl Watch {
             self.link.ask(ask, jpeg);
             self.is_close = true;
             self.asked_at = Instant::now();
-            return;
+            return None;
+        }
+        if is_known && self.is_over(outcome) {
+            return self.answer(String::new());
         }
         if !self.queue.is_busy() {
             self.ask(&self.queue.steps.next(&self.talk.request)).await;
         }
+        None
     }
 
     /// Returns the answer when a typed request ends with this event.

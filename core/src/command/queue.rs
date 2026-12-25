@@ -22,7 +22,7 @@ pub type Outcome = Result<Done, String>;
 /// How it is put to the model.
 pub fn told(outcome: &Outcome) -> Result<String, String> {
     match outcome {
-        Ok(Done::Said(done)) => Ok(done.clone()),
+        Ok(Done::Said(done) | Done::Worked(done)) => Ok(done.clone()),
         Ok(Done::Closeup { told, .. }) => Ok((*told).to_owned()),
         Err(reason) => Err(reason.clone()),
     }
@@ -38,6 +38,8 @@ pub struct Queue {
     pub steps: Steps,
     /// What is running was wanted by a model that is gone.
     is_disowned: bool,
+    /// The request for which this is the last step, as the model says.
+    last_of: Option<String>,
 }
 
 impl Queue {
@@ -98,8 +100,11 @@ impl Queue {
         tracing::info!(name = call.name, model = ?asked_at.elapsed(), "doing");
         let deeds = Deed::read_all(&call);
         let mut refusal = None;
+        // Aiming goes on with the click before.
         if call.name != "aim" {
             self.circles.begin();
+            let is_last = call.args["last"].as_bool() == Some(true);
+            self.last_of = is_last.then(|| talk.request.clone());
         }
         let is_writing = deeds.as_ref().is_ok_and(|deeds| deeds.len() > 1);
         for (at, deed) in deeds.iter().flatten().enumerate() {
@@ -120,7 +125,7 @@ impl Queue {
                 for deed in deeds? {
                     done = doer.clone().perform(deed, &request, &view).await?;
                     // The rest has to wait until the model has looked.
-                    if !matches!(done, Done::Said(_)) {
+                    if done.text().is_none() {
                         break;
                     }
                 }
@@ -134,8 +139,8 @@ impl Queue {
     /// Remembers what a call has come to. After a closeup it still goes on.
     pub fn take_in(&mut self, call: &Call, outcome: &Outcome) {
         match outcome {
-            Ok(Done::Said(_)) => self.circles.done(),
             Ok(Done::Closeup { .. }) => return,
+            Ok(_) => self.circles.done(),
             Err(_) => {}
         }
         self.steps.add(call, outcome);
@@ -163,6 +168,11 @@ impl Queue {
             return Some(MOVED_ON.to_owned());
         }
         self.circles.refuse(deed, request).map(str::to_owned)
+    }
+
+    /// Whether the model has called this step the last one of a request.
+    pub fn was_last_of(&self, request: &str) -> bool {
+        !self.is_busy() && self.last_of.as_deref() == Some(request)
     }
 
     /// Waits for what is going on, forever when that is nothing.

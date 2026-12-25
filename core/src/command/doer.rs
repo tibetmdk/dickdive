@@ -27,12 +27,24 @@ const APP_FILLS: Duration = Duration::from_millis(400);
 #[derive(Debug, Clone, PartialEq)]
 pub enum Done {
     Said(String),
+    /// Seen to have worked, so that nobody has to look at it once more.
+    Worked(String),
     /// Not settled yet: the model has to look at this enlarged picture first.
     Closeup {
         told: &'static str,
         ask: String,
         jpeg: Vec<u8>,
     },
+}
+
+impl Done {
+    /// How it is told, unless it is not done yet.
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            Self::Said(text) | Self::Worked(text) => Some(text),
+            Self::Closeup { .. } => None,
+        }
+    }
 }
 
 #[derive(Clone)]

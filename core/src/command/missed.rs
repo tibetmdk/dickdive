@@ -59,7 +59,11 @@ impl Doer {
         if let Some(told) = told_by(difference, &click) {
             // Of a small button it is said below what became of it.
             if !small || difference != Difference::Slightly {
-                return Ok(Done::Said(told));
+                // A small one was aimed at in an enlarged picture.
+                return Ok(match *small && difference == Difference::Changed {
+                    true => Done::Worked(told),
+                    false => Done::Said(told),
+                });
             }
         } else if !small {
             // Clicking into a field, for example, shows no more than a caret.
@@ -68,7 +72,8 @@ impl Doer {
         // A small button may show under the pointer that it was hit. Clicked again
         // it would go back to what it was.
         if self.changed_under(spot).await {
-            return Ok(Done::Said(format!("“{what}” tıklandı, görünüşü değişti")));
+            let told = format!("“{what}” tıklandı, görünüşü değişti");
+            return Ok(Done::Worked(told));
         }
         let times = match missed {
             Some((before, times)) if before == *what => times + 1,
@@ -96,7 +101,11 @@ impl Doer {
         let difference = compare(before, settled.picture, settled.ignored).await;
         // It was hit for sure, so no change is nothing to worry about.
         let told = told_by(difference, click).or_else(|| told_by(Difference::Unclear, click));
-        Ok(Done::Said(told.unwrap_or_default()))
+        let told = told.unwrap_or_default();
+        Ok(match difference {
+            Difference::Changed | Difference::Slightly => Done::Worked(told),
+            Difference::Unclear | Difference::Unchanged => Done::Said(told),
+        })
     }
 
     /// Tells what came of scrolling and of keys. Without being told that there is
@@ -108,15 +117,22 @@ impl Doer {
         settled: Settled,
         done: String,
     ) -> Result<Done> {
-        let is_scroll = matches!(deed, Deed::Scroll { .. });
-        if !is_scroll && loading_keys(deed).is_none() {
-            return Ok(Done::Said(done));
+        match deed {
+            // They look for themselves whether it has worked.
+            Deed::SetSystem { .. } | Deed::SetMedia { .. } | Deed::OpenApp { .. } => {
+                return Ok(Done::Worked(done));
+            }
+            Deed::Scroll { .. } => {}
+            deed if loading_keys(deed).is_some() => {}
+            _ => return Ok(Done::Said(done)),
         }
         let difference = compare(before, settled.picture, settled.ignored).await;
         Ok(Done::Said(match (deed, difference) {
             (Deed::Scroll { down: true, .. }, Difference::Unchanged) => AT_THE_END.to_owned(),
             (Deed::Scroll { .. }, Difference::Unchanged) => AT_THE_TOP.to_owned(),
-            (Deed::Press { .. }, Difference::Changed) => "yapıldı, ekran değişti".to_owned(),
+            (Deed::Press { .. }, Difference::Changed) => {
+                return Ok(Done::Worked("yapıldı, ekran değişti".to_owned()));
+            }
             (Deed::Press { .. }, Difference::Unchanged) => PRESSED.to_owned(),
             _ => done,
         }))

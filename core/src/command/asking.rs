@@ -132,7 +132,7 @@ impl Doer {
         place: &Surroundings,
         done: Done,
     ) -> Done {
-        let Done::Said(text) = done else {
+        let Some(text) = done.text() else {
             return done;
         };
         if subject.spot.is_none() && self.is_unsent(place).await {
@@ -141,11 +141,15 @@ impl Doer {
         if place.is_nowhere {
             return Done::Said(format!("{text}. {NOWHERE}"));
         }
-        if is_in_vain(&text) {
-            return Done::Said(text);
+        if is_in_vain(text) {
+            return done;
         }
         self.approved.lock().unwrap().add(subject);
-        Done::Said(format!("{text}. {ONCE}"))
+        let text = format!("{text}. {ONCE}");
+        match done {
+            Done::Worked(_) => Done::Worked(text),
+            _ => Done::Said(text),
+        }
     }
 
     async fn is_unsent(&self, place: &Surroundings) -> bool {

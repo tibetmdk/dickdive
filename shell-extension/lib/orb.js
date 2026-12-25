@@ -11,8 +11,8 @@ const RISE_MS = 45;
 const FALL_MS = 220;
 const COLOR_MS = 180;
 const FLASH_MS = 260;
-const NOD = 1.16;
-const NOD_MS = 110;
+/** How much larger it gets when it nods. */
+const NOD = 0.16;
 /** Quieter than this is the room, not the person. */
 const ROOM = 0.04;
 /** How fast it moves by itself. */
@@ -61,16 +61,6 @@ export class Orb {
     /** Says without words that something is done. */
     nod() {
         this._flash = 1;
-        this.actor.ease({
-            scaleX: NOD, scaleY: NOD,
-            duration: NOD_MS,
-            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-            onComplete: () => this.actor.ease({
-                scaleX: 1, scaleY: 1,
-                duration: APPEAR_MS,
-                mode: Clutter.AnimationMode.EASE_OUT_BACK,
-            }),
-        });
     }
 
     pop() {
@@ -84,14 +74,16 @@ export class Orb {
 
     rest() {
         this._timeline.stop();
-        this._loudness = this._level = 0;
+        this._loudness = this._level = this._flash = 0;
+        this.actor.set_scale(1, 1);
     }
 
     _move(ms) {
         this._level = approach(this._level, this._loudness, ms, this._loudness > this._level ? RISE_MS : FALL_MS);
         this._busy = approach(this._busy, this._kind === 'working' ? 1 : 0, ms, COLOR_MS);
         this._asking = approach(this._asking, this._kind === 'question' ? 1 : 0, ms, COLOR_MS);
-        this._flash = approach(this._flash, 0, ms, FLASH_MS);
+        if (this._flash)
+            this._fade(ms);
         // Whoever turned animations off still sees that they are heard.
         if (St.Settings.get().enableAnimations)
             this._phase += ms / 1000 * ((PACE[this._kind] ?? 0.8) + 2 * this._level);
@@ -99,6 +91,14 @@ export class Orb {
             phase: this._phase, level: this._level,
             busy: this._busy, asking: this._asking, flash: this._flash,
         });
+    }
+
+    /** Size and light go together, so it cannot stay large when something new begins. */
+    _fade(ms) {
+        const flash = approach(this._flash, 0, ms, FLASH_MS);
+        this._flash = flash > 0.01 ? flash : 0;
+        const nod = St.Settings.get().enableAnimations ? NOD * Math.sin(Math.PI * this._flash) : 0;
+        this.actor.set_scale(1 + nod, 1 + nod);
     }
 }
 

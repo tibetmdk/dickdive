@@ -6,6 +6,7 @@ pub fn declarations() -> Value {
     let x = json!({ "type": "INTEGER", "description": "0 sol kenar, 1000 sağ kenar" });
     let y = json!({ "type": "INTEGER", "description": "0 üst kenar, 1000 alt kenar" });
     let text = |description: &str| json!({ "type": "STRING", "description": description });
+    let last = json!({ "type": "BOOLEAN", "description": "Kişinin istediği her şey bu adımla bitiyorsa ve sonrasında söyleyecek bir şey yoksa true, daha yapılacak varsa false" });
     json!([
         tool(
             "click",
@@ -17,8 +18,9 @@ pub fn declarations() -> Value {
                 "times": { "type": "INTEGER", "description": "Çift tıklama için 2" },
                 "small": { "type": "BOOLEAN", "description": "Hedef küçükse true: simge, ok, kutucuk, ince çubuk, küçük yazı" },
                 "effect": text("Yalnızca geri alınması zor ya da başkasını etkileyen düğmelerde zorunlu: ekranda yazana göre kime ne olacağı, örneğin: Ali sunucudan atılır"),
+                "last": last,
             }),
-            &["x", "y", "what", "small"]
+            &["x", "y", "what", "small", "last"]
         ),
         tool(
             "aim",
@@ -33,8 +35,9 @@ pub fn declarations() -> Value {
                 "x": x, "y": y,
                 "what": text("Çubuğun adı ya da neyi ayarladığı"),
                 "percent": { "type": "NUMBER", "description": "0 en az, 100 en çok" },
+                "last": last,
             }),
-            &["x", "y", "what", "percent"]
+            &["x", "y", "what", "percent", "last"]
         ),
         tool(
             "set_system",
@@ -42,8 +45,9 @@ pub fn declarations() -> Value {
             json!({
                 "setting": { "type": "STRING", "enum": ["volume", "microphone", "dark_mode", "night_light", "do_not_disturb"] },
                 "value": text("Düzey için 0-100, göreli değişim için +10 ya da -10, açıp kapamak için on ya da off"),
+                "last": last,
             }),
-            &["setting", "value"]
+            &["setting", "value", "last"]
         ),
         tool(
             "set_media",
@@ -52,8 +56,9 @@ pub fn declarations() -> Value {
                 "action": { "type": "STRING", "enum": ["play", "pause", "mute", "unmute", "volume"] },
                 "percent": { "type": "NUMBER", "description": "Yalnızca volume için: 0 en az, 100 en çok" },
                 "tab": text("Kişi hangisi olduğunu söylediyse sekmenin adından ya da adresinden bir parça, örneğin youtube"),
+                "last": last,
             }),
-            &["action"]
+            &["action", "last"]
         ),
         tool(
             "drag",
@@ -91,8 +96,9 @@ pub fn declarations() -> Value {
                 "what": text("Yazılacak alanın adı"),
                 "replace": { "type": "BOOLEAN", "description": "Alanda yazanın yerine geçecekse true" },
                 "enter": text("Yazınca enter'a basılacaksa bunun ne yapacağı, örneğin: aramayı başlatır, mesajı gönderir. Basılmayacaksa verme"),
+                "last": last,
             }),
-            &["text"]
+            &["text", "last"]
         ),
         tool(
             "press_keys",
@@ -100,16 +106,18 @@ pub fn declarations() -> Value {
             json!({
                 "keys": text("Artı ile ayrılmış: enter, escape, ctrl+l, alt+tab, super, playpause, next, previous"),
                 "effect": text("Bunun ne yapacağı, örneğin: aramayı başlatır, mesajı gönderir"),
+                "last": last,
             }),
-            &["keys", "effect"]
+            &["keys", "effect", "last"]
         ),
         tool(
             "open_app",
             "Uygulamayı açar, açıksa penceresini öne getirir.",
             json!({
                 "name": text("Uygulamanın adı"),
+                "last": last,
             }),
-            &["name"]
+            &["name", "last"]
         ),
         tool(
             "other_screen",
@@ -122,8 +130,9 @@ pub fn declarations() -> Value {
             "Adresi Brave'de açar.",
             json!({
                 "url": text("https:// ile başlayan tam adres"),
+                "last": last,
             }),
-            &["url"]
+            &["url", "last"]
         ),
         tool(
             "draw",
