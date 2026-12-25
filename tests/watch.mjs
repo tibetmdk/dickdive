@@ -113,6 +113,26 @@ const tests = {
     live.replies["boşluğa bas"] = [last(click({ x: 0.97, y: 0.6 }, "boşluk")), finish("Olmadı.")];
     assert.equal(await ask("boşluğa bas"), "Olmadı.");
   },
+  "what appears on the page is told and remembered": async ({ ask, page }) => {
+    await page.evaluate(`document.body.insertAdjacentHTML("afterbegin", '<p id="bill"><button onclick="this.after(\\'Tutar 612 TL\\')">Fatura</button></p>'); 0`);
+    live.replies["fatura kaç lira"] = [click(await placeOf(page, "#bill button"), "Fatura"), finish("612 TL.")];
+    await ask("fatura kaç lira");
+    assert.match(live.seen.requests.at(-1), /1\. “Fatura” tıklandı, ekran(da küçük bir yer)? değişti\. Sayfada yeni yazan: “Tutar 612 TL”\n/);
+    await page.evaluate("document.querySelector('#bill').remove(); 0");
+  },
+  "nothing is called done after a step in vain": async ({ ask, page }) => {
+    // The page reports every other click in its title, and that can be seen.
+    await page.evaluate(`document.body.insertAdjacentHTML("beforeend", '<div id="dead" style="position:fixed;right:0;bottom:0;width:300px;height:300px"></div>');
+      document.querySelector("#dead").addEventListener("click", (event) => event.stopPropagation());`);
+    const nowhere = click(await placeOf(page, "#dead"), "boşluk");
+    // Closes whatever Brave has opened by itself.
+    live.replies["boşluğa dokun"] = [nowhere, finish("Dokundum.")];
+    await ask("boşluğa dokun");
+    live.replies["olmayan düğmeye bas"] = [nowhere, finish(), finish("Öyle bir düğme yok.")];
+    assert.equal(await ask("olmayan düğmeye bas"), "Öyle bir düğme yok.");
+    assert.match(live.seen.requests.at(-1), /Son adımın ekranda bir şey değiştirmedi/);
+    await page.evaluate("document.querySelector('#dead').remove(); 0");
+  },
   "text is not lost when something covers its field": async ({ ask, page }) => {
     const field = await placeOf(page, "[name=q]");
     await page.evaluate(`document.body.insertAdjacentHTML("beforeend", '<div id="cookies" style="position:fixed;inset:0;background:#eee">Çerezler</div>'); 0`);

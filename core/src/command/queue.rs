@@ -9,6 +9,7 @@ use tokio::time::Instant;
 use super::circles::{Circles, MOVED_ON};
 use super::doer::{Doer, Done};
 use super::enough::is_enough;
+use super::missed::is_in_vain;
 use super::overreach::overreach;
 use super::progress::Steps;
 use super::sight::Sight;
@@ -37,6 +38,8 @@ pub struct Queue {
     count: u32,
     circles: Circles,
     pub steps: Steps,
+    /// Nothing has come of the last step.
+    pub is_in_vain: bool,
     /// What is running was wanted by a model that is gone.
     is_disowned: bool,
     /// What is being done, even while the model still aims at it.
@@ -141,6 +144,7 @@ impl Queue {
 
     /// Remembers what a call has come to. After a closeup it still goes on.
     pub fn take_in(&mut self, call: &Call, outcome: &Outcome) {
+        self.is_in_vain = told(outcome).is_ok_and(|told| is_in_vain(&told));
         match outcome {
             Ok(Done::Closeup { .. }) => return,
             Ok(_) => {

@@ -183,6 +183,11 @@ pub struct Named {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct News {
+    pub text: String,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct Screenshot {
     /// Encoded as base64.
     pub jpeg: String,

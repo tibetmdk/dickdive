@@ -72,5 +72,5 @@
     return { found: best.map(({ text }) => excerpt(text, words)), complete: most === words.length, area: { x, y, width, height } };
   }
 
-  Object.assign(globalThis.dickdive, { find });
+  Object.assign(globalThis.dickdive, { find, passages });
 })();

@@ -240,7 +240,7 @@ const tests = {
     })()`);
     await sleep(1500);
     const beside = await fromPage(500 + 330, 250 + 100);
-    live.replies["videonun yanı"] = [{ name: "wait", args: { seconds: 1.3 } }, clickSmall(onScreen(...beside), "nokta"), aim(inCloseup(beside, beside)), finish()];
+    live.replies["videonun yanı"] = [{ name: "wait", args: { seconds: 1.3 } }, clickSmall(onScreen(...beside), "nokta"), aim(inCloseup(beside, beside)), finish("Olmadı.")];
     const started = performance.now();
     await ask("videonun yanı");
     const took = performance.now() - started;

@@ -85,7 +85,8 @@ impl Doer {
             Aimed::At(deed, target) => (deed, target),
             Aimed::Unsure(done) => return Ok(done),
         };
-        let place = self.look_around(&deed, &target).await;
+        // What was there before is no news.
+        let (place, _) = tokio::join!(self.look_around(&deed, &target), self.news());
         self.may_write(&deed, &place)?;
         let asked_at = Instant::now();
         let approved = self.ask_person(&deed, &place, request).await?;
@@ -114,14 +115,18 @@ impl Doer {
         tracing::info!(?person, ?work, ?screen, "did it");
         let done = match (&deed, guessed) {
             (Deed::Click { .. }, Some(spot)) => {
-                self.check_click(deed, spot, before, settled).await?
+                self.check_click(&deed, spot, before, settled).await?
             }
             (Deed::Click { .. }, None) => self.check_found(&deed, before, settled).await?,
             _ => self.check_rest(&deed, before, settled, done).await?,
         };
-        Ok(match approved {
+        let done = match approved {
             Some(subject) => self.note_approved(subject, &place, done).await,
             None => done,
+        };
+        Ok(match place.in_browser() {
+            true => self.with_news(&deed, done).await,
+            false => done,
         })
     }
 

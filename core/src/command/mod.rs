@@ -22,6 +22,7 @@ mod live;
 mod lookup;
 mod matching;
 mod missed;
+mod news;
 mod notes;
 mod overreach;
 mod parse;

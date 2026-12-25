@@ -16,6 +16,10 @@ const REMINDER: &str =
     "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at.";
 const MAX_REMINDERS: u32 = 3;
 
+/// Asked once when the model ends without a word after a step that did nothing.
+/// The person would take that for done.
+const IN_VAIN: &str = "Son adımın ekranda bir şey değiştirmedi. İstenen gerçekten oldu mu? Olduysa finish'i yeniden çağır. Olmadıysa başka bir yol dene, sayfada olması gerekeni find_on_page ile ara. Yapılamıyorsa nedenini finish'in answer alanına yaz.";
+
 impl Watch {
     /// Whether nothing is left to do, so that the model does not have to look once
     /// more. That takes a second or two, and it likes to change what is done.
@@ -34,7 +38,12 @@ impl Watch {
         if answer.is_empty() && self.queue.has_begun() && !self.is_checked {
             self.is_checked = true;
             let apps = self.doer.hand.running_apps().await.unwrap_or_default();
-            if let Some(check) = is_all_done(&self.talk.request, &apps) {
+            let request = self.talk.request.trim();
+            let check = match self.queue.is_in_vain {
+                true => Some(format!("İstek: {request}\n{IN_VAIN}")),
+                false => is_all_done(request, &apps),
+            };
+            if let Some(check) = check {
                 self.has_called = true;
                 self.link.answer(call, &Ok("önce kontrol et".to_owned()));
                 self.ask(&check).await;

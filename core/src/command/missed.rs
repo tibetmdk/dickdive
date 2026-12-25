@@ -35,13 +35,13 @@ impl Doer {
     /// Compares the screen before and after a click on a guessed place.
     pub(super) async fn check_click(
         &self,
-        click: Deed,
+        click: &Deed,
         spot: Point,
         before: Picture,
         settled: Settled,
     ) -> Result<Done> {
         let missed = self.missed.lock().unwrap().take();
-        let Deed::Click { what, small, .. } = &click else {
+        let Deed::Click { what, small, .. } = click else {
             return Ok(Done::Said("yapıldı".to_owned()));
         };
         let Settled { picture, ignored } = settled;
@@ -56,7 +56,7 @@ impl Doer {
             true => Difference::Unclear,
             false => compare(before, picture, ignored).await,
         };
-        if let Some(told) = told_by(difference, &click) {
+        if let Some(told) = told_by(difference, click) {
             // Of a small button it is said below what became of it.
             if !small || difference != Difference::Slightly {
                 // A small one was aimed at in an enlarged picture.
@@ -87,7 +87,7 @@ impl Doer {
         }
         *self.missed.lock().unwrap() = Some((what.clone(), times));
         let ask = format!("Aranan: {what}\n{LOOK}");
-        let look = self.look_closer(self.around(spot), None, &click, CLICKED, ask);
+        let look = self.look_closer(self.around(spot), None, click, CLICKED, ask);
         Ok(look.await.unwrap_or(Done::Said(CLICKED.to_owned())))
     }
 
@@ -205,7 +205,7 @@ impl Doer {
 
 /// Whether something was done without anything coming of it.
 pub fn is_in_vain(told: &str) -> bool {
-    [CLICKED, PRESSED].contains(&told)
+    told.starts_with(CLICKED) || told.starts_with(PRESSED)
 }
 
 /// How a change is put to the model, or nothing when there was none. Said by
