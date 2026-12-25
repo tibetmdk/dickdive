@@ -6,6 +6,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::deed::{Button, Deed, Point};
+use super::drawing::{read_frame, read_sketch};
 use super::wire::Call;
 use crate::browser::MediaCommand;
 use crate::system::{Change, Setting};
@@ -78,13 +79,6 @@ struct Field {
 struct Press {
     keys: String,
     effect: String,
-}
-
-#[derive(Deserialize)]
-struct Draw {
-    width: f64,
-    height: f64,
-    note: String,
 }
 
 impl Deed {
@@ -199,18 +193,8 @@ impl Deed {
             "open_address" => Self::OpenAddress {
                 address: word(args, "url")?,
             },
-            "draw" => {
-                let Draw {
-                    width,
-                    height,
-                    note,
-                } = parse(args)?;
-                Self::Draw {
-                    at: place(args)?,
-                    size: point(width, height)?,
-                    note,
-                }
-            }
+            "show_frame" => read_frame(call)?,
+            "sketch" => read_sketch(call)?,
             "wait" => {
                 let seconds = args["seconds"].as_f64().unwrap_or(1.0).clamp(0.2, 10.0);
                 Self::Wait { seconds }
@@ -237,7 +221,7 @@ pub(super) fn place(args: &Value) -> Result<Point> {
     point(x, y)
 }
 
-fn point(x: f64, y: f64) -> Result<Point> {
+pub(super) fn point(x: f64, y: f64) -> Result<Point> {
     let inside = 0.0..=FULL;
     if !inside.contains(&x) || !inside.contains(&y) {
         bail!("yer ekranın dışında, 0 ile 1000 arasında ver");

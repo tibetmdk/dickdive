@@ -102,7 +102,7 @@ pub fn question(deed: &Deed, place: &Surroundings) -> Option<String> {
             question_about_click(what, effect.as_deref(), place.found.as_deref())
         }
         Deed::SetSlider { what, .. } => question_at(what, place.found.as_deref()),
-        Deed::Drag { what, .. } => question_at(what, None),
+        Deed::Drag { what, .. } | Deed::Sketch { what, .. } => question_at(what, None),
         Deed::Type { text, .. } => (place.in_terminal() && text.contains(['\n', '\r']))
             .then(|| format!("Terminalde şu komutlar çalıştırılsın mı? {text}")),
         Deed::Press { keys, effect } => question_about_keys(keys, effect, place),
@@ -117,7 +117,7 @@ pub fn question(deed: &Deed, place: &Surroundings) -> Option<String> {
         | Deed::OtherScreen
         | Deed::FindWords { .. }
         | Deed::Fill { .. }
-        | Deed::Draw { .. }
+        | Deed::Frame { .. }
         | Deed::Wait { .. }
         | Deed::Finish { .. } => None,
     }

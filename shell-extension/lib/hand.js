@@ -10,6 +10,8 @@ const MS_PER_PIXEL = 0.35;
 const ARRIVAL_MS = 24;
 const PRESS_MS = 35;
 const BETWEEN_CLICKS_MS = 70;
+/** Applications look for the pointer once per picture. Any sooner, they miss a corner. */
+const STROKE_STEP_MS = 20;
 /** How long the person has to leave the mouse alone before it is taken. */
 const STILL_MS = 500;
 const MAX_WAIT_MS = 8000;
@@ -63,6 +65,20 @@ export class Hand {
             await this._sleep(PRESS_MS);
             await this._glide(toX, toY);
             await this._sleep(PRESS_MS);
+        });
+    }
+
+    /** Draws strokes, each of them a list of places. */
+    trace(strokes) {
+        return this._act(async () => {
+            for (const [start, ...rest] of strokes) {
+                await this._reach(...start);
+                this._press(Clutter.BUTTON_PRIMARY);
+                await this._sleep(PRESS_MS);
+                await this._follow(rest);
+                this._release();
+                await this._sleep(PRESS_MS);
+            }
         });
     }
 
@@ -142,6 +158,20 @@ export class Hand {
                 const eased = 1 - (1 - done) ** 3;
                 this._pointer.notify_absolute_motion(
                     now(), startX + (x - startX) * eased, startY + (y - startY) * eased);
+            }
+            await this._sleep(ARRIVAL_MS);
+        } finally {
+            this._isMoving = false;
+        }
+    }
+
+    /** Goes from place to place at an even pace. */
+    async _follow(places) {
+        this._isMoving = true;
+        try {
+            for (const [x, y] of places) {
+                this._pointer.notify_absolute_motion(now(), x, y);
+                await this._sleep(STROKE_STEP_MS);
             }
             await this._sleep(ARRIVAL_MS);
         } finally {

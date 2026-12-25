@@ -6,6 +6,12 @@ pub fn declarations() -> Value {
     let x = json!({ "type": "INTEGER", "description": "0 sol kenar, 1000 sağ kenar" });
     let y = json!({ "type": "INTEGER", "description": "0 üst kenar, 1000 alt kenar" });
     let text = |description: &str| json!({ "type": "STRING", "description": description });
+    let edge = |of: &str, name: &str| {
+        let description = format!("{of} {name} kenarı, ekranın bindesi olarak");
+        json!({ "type": "INTEGER", "description": description })
+    };
+    let side = |name: &str| edge("Öğenin", name);
+    let canvas = |name: &str| edge("Boş tuvalin", name);
     let last = json!({ "type": "BOOLEAN", "description": "Kişinin istediği her şey bu adımla bitiyorsa ve sonrasında söyleyecek bir şey yoksa true, daha yapılacak varsa false" });
     json!([
         tool(
@@ -154,15 +160,34 @@ pub fn declarations() -> Value {
             &["url", "last"]
         ),
         tool(
-            "draw",
-            "Ekranda bir yeri çerçeveyle gösterir.",
+            "show_frame",
+            "Kişiye bir şeyin yerini göstermek için ekranda onu çerçeveler. Resim çizmez.",
             json!({
-                "x": x, "y": y,
-                "width": { "type": "INTEGER", "description": "Binde olarak genişlik" },
-                "height": { "type": "INTEGER", "description": "Binde olarak yükseklik" },
+                "left": side("sol"), "top": side("üst"), "right": side("sağ"), "bottom": side("alt"),
+                "what": text("Gösterilen öğenin üzerinde yazan ad, yoksa ne olduğu"),
                 "note": text("Yanına yazılacak kısa not"),
             }),
-            &["x", "y", "width", "height", "note"]
+            &["left", "top", "right", "bottom", "what", "note"]
+        ),
+        tool(
+            "sketch",
+            "Açık çizim uygulamasının tuvaline gerçek fareyle resim çizer. Bütün resmi parçalarıyla bir kerede ver.",
+            json!({
+                "left": canvas("sol"), "top": canvas("üst"), "right": canvas("sağ"), "bottom": canvas("alt"),
+                "what": text("Ne çizildiği, örneğin: roket"),
+                "parts": {
+                    "type": "ARRAY",
+                    "items": {
+                        "type": "OBJECT",
+                        "properties": {
+                            "name": text("Parçanın adı, örneğin: gövde"),
+                            "path": text("SVG path verisi (M L C Q A Z). Tuval 1000x1000 bir karedir: 0,0 sol üst, 1000,1000 sağ alt köşe. Yalnızca çizgiler çizilir, içi boyanmaz. Kapalı şekilleri Z ile bitir"),
+                        },
+                        "required": ["name", "path"],
+                    },
+                },
+            }),
+            &["left", "top", "right", "bottom", "what", "parts"]
         ),
         tool(
             "wait",

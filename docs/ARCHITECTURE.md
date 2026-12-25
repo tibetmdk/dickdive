@@ -95,6 +95,24 @@ Adlar ve satırlar:
 - Çubuklarda ulaşılan değer geri okunur, tutmadıysa bir kez düzeltilir.
 - Onay, tahmin edilene değil gerçekten tıklanacak olana göre sorulur.
 
+**Göstermek ve çizmek**
+
+- `show_frame` yeri dört kenarıyla alır. Eskiden bir nokta ve boyut istenirdi: model
+  noktayı öğenin ortası diye verir, program sol üst köşe sayardı. Çerçeve bu yüzden hep
+  kendi yarısı kadar sağa ve aşağıya kayıyordu.
+- Çerçevelenen şeyin adını Brave ya da GNOME biliyorsa onun gerçek kenarları kullanılır
+  (`Finder::area_of`). Uygulamaların bildirdiği yerler kayık olduğu için onlara sorulmaz.
+- `sketch` bütün resmi tek çağrıda, SVG yollarından oluşan parçalar olarak alır
+  (`drawing.rs`). Tek tek `drag` ile hem yavaştı hem de roket ok gibi çıkıyordu.
+- Model 1000x1000'lik bir karede çizer. Kare, tuvalin ortasına oranı bozulmadan
+  yerleştirilir; böylece daire daire kalır ve sonradan eklenen parça yerini bulur.
+- El her noktada 20 ms durur. Uygulamalar fareye karede bir baktığı için daha hızlısı
+  köşeleri yuvarlar.
+- Alanın dört köşesi ve ortası aynı pencerede değilse çizilmez; yoksa fare tuttuğu şeyi
+  sürüklerdi.
+- Çizimden sonra ekranda çizgi belirmediyse modele çizilmediği söylenir. JS Paint
+  yüklenmemişken boş sayfaya çizip "Tamam" demişti.
+
 **Görmek**
 
 - Her adımdan sonra sonuç sessizce (`SILENT`), görüntü hemen ardından yeni bir

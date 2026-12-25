@@ -38,14 +38,18 @@ fn starts(deed: &Deed) -> Duration {
     Duration::from_millis(match deed {
         deed if loading_keys(deed).is_some() => 700,
         Deed::Click { .. } | Deed::Aim { .. } => 500,
-        Deed::Drag { .. } | Deed::Scroll { .. } | Deed::Type { .. } | Deed::Press { .. } => 300,
+        Deed::Drag { .. }
+        | Deed::Sketch { .. }
+        | Deed::Scroll { .. }
+        | Deed::Type { .. }
+        | Deed::Press { .. } => 300,
         Deed::FindWords { .. }
         | Deed::SetSlider { .. }
         | Deed::OpenApp { .. }
         | Deed::Fill { .. }
         | Deed::OpenAddress { .. } => 200,
         // Their effect is not on the screen, or it was already waited for.
-        Deed::SetSystem { .. } | Deed::SetMedia { .. } | Deed::Draw { .. } => 100,
+        Deed::SetSystem { .. } | Deed::SetMedia { .. } | Deed::Frame { .. } => 100,
         Deed::OtherScreen | Deed::Wait { .. } | Deed::Finish { .. } => 0,
     })
 }
@@ -72,6 +76,7 @@ impl Doer {
     pub(super) fn leaves_pointer_at(&self, deed: &Deed) -> Option<Point> {
         match deed {
             Deed::Scroll { at, .. } | Deed::Drag { to: at, .. } => Some(self.on_screen(*at)),
+            Deed::Sketch { area, parts, .. } => self.pen_leaves_at(*area, parts),
             _ => None,
         }
     }

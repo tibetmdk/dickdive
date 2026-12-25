@@ -13,6 +13,7 @@ mod converse;
 mod describe;
 mod doer;
 mod doubts;
+mod drawing;
 mod effect;
 mod ending;
 mod enough;

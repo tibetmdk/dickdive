@@ -214,7 +214,7 @@ impl Doer {
     }
 
     /// Returns nothing when that cannot be told.
-    async fn owner_of(&self, place: Point) -> Option<Owner> {
+    pub(super) async fn owner_of(&self, place: Point) -> Option<Owner> {
         let view = self.hand.look_at(place).await.ok()?;
         match (view.window, view.targets) {
             (Some(window), _) => Some(Some((window.pid, window.area))),

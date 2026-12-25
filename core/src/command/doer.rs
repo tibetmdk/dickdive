@@ -217,16 +217,8 @@ impl Doer {
                 self.hand.open_app("Brave").await?;
                 let _ = self.browser.settle().await;
             }
-            Deed::Draw { at, size, note } => {
-                let ((x, y), (width, height)) = (self.on_screen(at), self.sized(size));
-                let area = Rect {
-                    x,
-                    y,
-                    width,
-                    height,
-                };
-                self.overlay.draw(area, &note);
-            }
+            Deed::Frame { area, what, note } => self.frame(area, &what, &note).await,
+            Deed::Sketch { area, what, parts } => return self.sketch(area, &what, &parts).await,
             Deed::Wait { seconds } => {
                 tokio::time::sleep(Duration::from_secs_f64(seconds)).await;
             }
@@ -287,15 +279,8 @@ impl Doer {
         }
     }
 
-    pub(super) fn on_screen(&self, at: Point) -> (f64, f64) {
-        let (width, height) = self.sized(at);
-        (self.screen.area.x + width, self.screen.area.y + height)
-    }
-
-    fn sized(&self, (width, height): Point) -> (f64, f64) {
-        (
-            width * self.screen.area.width,
-            height * self.screen.area.height,
-        )
+    pub(super) fn on_screen(&self, (x, y): Point) -> (f64, f64) {
+        let screen = self.screen.area;
+        (screen.x + x * screen.width, screen.y + y * screen.height)
     }
 }

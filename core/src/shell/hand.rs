@@ -62,6 +62,11 @@ impl Hand {
         self.0.drag(from.0, from.1, to.0, to.1).await.map_err(plain)
     }
 
+    /// Draws each stroke without lifting the pointer in between.
+    pub async fn trace(&self, strokes: &[Vec<(f64, f64)>]) -> Result<()> {
+        self.0.trace(strokes).await.map_err(plain)
+    }
+
     pub async fn scroll(&self, (x, y): (f64, f64), down: bool, steps: u32) -> Result<()> {
         self.0.scroll(x, y, down, steps).await.map_err(plain)
     }

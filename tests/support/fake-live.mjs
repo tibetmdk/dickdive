@@ -115,5 +115,11 @@ export const press = (keys, effect) => call("press_keys", { keys, effect });
 export const openApp = (name) => call("open_app", { name });
 export const findOnPage = (words) => call("find_on_page", { words });
 export const scroll = ({ x, y }, direction, steps) => call("scroll", { x: Math.round(x * 1000), y: Math.round(y * 1000), direction, steps });
+const inThousandths = (sides) => Object.fromEntries(Object.entries(sides).map(([side, at]) => [side, Math.round(at * 1000)]));
+/** `sides` are left, top, right and bottom. */
+export const showFrame = (sides, what, note) => call("show_frame", { ...inThousandths(sides), what, note });
+/** `parts` maps names to SVG paths on a square of 1000. */
+export const sketch = (sides, what, parts) =>
+  call("sketch", { ...inThousandths(sides), what, parts: Object.entries(parts).map(([name, path]) => ({ name, path })) });
 export const otherScreen = () => call("other_screen", {});
 export const finish = (answer) => call("finish", { answer });

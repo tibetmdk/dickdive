@@ -153,6 +153,18 @@ impl Finder {
         })
     }
 
+    /// The real edges of what is meant in an area, when it goes by that name.
+    /// Applications do not know their places well enough to be asked.
+    pub async fn area_of(&self, area: Rect, what: &str) -> Option<Rect> {
+        let middle = (area.x + area.width / 2.0, area.y + area.height / 2.0);
+        let around = self.around(middle, what).await.into_iter();
+        let targets: Vec<Target> = around
+            .filter_map(|(target, node)| node.is_none().then_some(target))
+            .collect();
+        let target = choose(&targets, middle, what)?;
+        is_called(target, what).then_some(target.area)
+    }
+
     pub async fn press(&self, node: &Node) -> Result<()> {
         self.apps.press(node).await
     }

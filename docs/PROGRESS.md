@@ -17,6 +17,8 @@
 - [x] **Erken bitiş:** son adım işe yaradıysa model bir daha bakmaz
 - [x] **Dayanıklılık:** kopan bağlantı yenilenir, onaylanan iş iki kez yapılmaz
 - [x] **Sayfada arama:** görünmeyen bilgiye kaydırmadan gidilir
+- [x] **Çizim:** resim tek adımda, gerçek fareyle uygulamanın tuvaline çizilir
+- [x] **Gösterme:** çerçeve hedefin kendi kenarlarına oturur
 - [x] **Refleksler:** yazılan günlük istekler yapay zekâsız ve anında
 
 ## Gerçek oturumda denenecekler
@@ -31,6 +33,7 @@
 - [ ] Iskalama denetimi; kayıtta `nothing changed` ve `another window` satırları
 - [ ] Brave'de mıknatıs; 25 Aralık'a kadar eski eklenti yüzünden hiç çalışmamıştı
 - [ ] Discord, VS Code, Steam gibi uygulamalar
+- [ ] Çizim ve yeni çerçeve; kayıtta `framing` satırında `known` boşsa yer modelin tahminidir
 - [ ] Ücretsiz hakkın gün içinde ne kadar yettiği
 
 ## Ölçümler
@@ -54,6 +57,7 @@
 | Küçük hedefe yakınlaştırarak tıklama | yaklaşık 1,2 sn fazladan |
 | Üç alanlı formu doldurup gönderme | 9 sn; önce 39 sn |
 | Refleks ("şarkıyı durdur") | 10 ms civarı |
+| Açık JS Paint'te roket, ev ya da kedi yüzü çizme | 6-9 sn |
 
 `gemini-3.8-live` adım başına daha hızlı ama hesap makinesinde döngüye girdi.
 
@@ -71,6 +75,9 @@ Yakınlaştırma 1920x1080 ekranda, 10 piksellik kutularda denendi: doğru bölg
 bakılan 5 hedefin 5'i de vuruldu (en çok 1 piksel sapma). 3 hedefte kutunun 9
 piksellik harfi okunamadı ve yanlış yere basmak yerine "yok" dendi.
 
+Çerçeve, gerçek kullanımdan kalan 9 görüntüde denendi: önce 9'da 1, şimdi 9'da 8'i
+hedefin üstünde. Kalan birinde fiyatın yanındaki düğme çerçevelendi.
+
 ## Bilinen eksikler
 
 - Brave'in sekme çubuğu düğmelerinin yerini bildirmez; sekmenin sesi `set_media` ile
@@ -86,11 +93,15 @@ piksellik harfi okunamadı ve yanlış yere basmak yerine "yok" dendi.
   azaltır, bitirmez.
 - "Müzik durunca bana söyle" gibi beklemeli işleri yapamıyor.
 - Şifre alanını Brave'de ve bunu bildiren uygulamalarda tanır, hepsinde değil.
+- Çizimler basit çizgi resimlerdir: boyamaz, parçaları bazen üst üste bindirir ve tuvali
+  doldurmaz.
+- Ekranın üstüne yalnızca çerçeve koyar, resim çizmez.
 - Oyunlar için uygun değil.
 - Eski yolda Brave'in kenar çubuğu soldaysa çizimler kayar.
 
 ## Sırada
 
 1. Gerçek kullanımda çıkan hatalar
-2. Canlı yol yeterli bulunursa eski yolu kaldırmak
-3. Uygulama açma ve geçme için refleksler
+2. Aynı çizimi uygulama yerine ekranın üstüne yapabilmek
+3. Canlı yol yeterli bulunursa eski yolu kaldırmak
+4. Uygulama açma ve geçme için refleksler

@@ -1,8 +1,9 @@
 //! What the model wants done on the screen.
 
+use kurbo::BezPath;
 use serde::Deserialize;
 
-use crate::browser::MediaCommand;
+use crate::browser::{MediaCommand, Rect};
 use crate::system::{Change, Setting};
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -15,6 +16,13 @@ pub enum Button {
 
 /// A place or a size, as fractions of the screen.
 pub type Point = (f64, f64);
+
+/// One piece of a picture. Its outline is on a square of 1000 to each side.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Part {
+    pub name: String,
+    pub outline: BezPath,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Deed {
@@ -83,10 +91,17 @@ pub enum Deed {
     OpenAddress {
         address: String,
     },
-    Draw {
-        at: Point,
-        size: Point,
+    /// Shows where something is. `area` is in fractions of the screen.
+    Frame {
+        area: Rect,
+        what: String,
         note: String,
+    },
+    /// Draws into the application there, like somebody with a pen.
+    Sketch {
+        area: Rect,
+        what: String,
+        parts: Vec<Part>,
     },
     Wait {
         seconds: f64,

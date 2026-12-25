@@ -23,7 +23,8 @@ pub fn describe(deed: &Deed) -> String {
         Deed::OpenApp { name } => format!("{name} açılıyor"),
         Deed::OpenAddress { address } => format!("Açıyorum: {address}"),
         Deed::OtherScreen => "Öteki ekrana bakıyorum".to_owned(),
-        Deed::Draw { note, .. } => note.clone(),
+        Deed::Frame { note, .. } => note.clone(),
+        Deed::Sketch { what, .. } => format!("Çiziyorum: {what}"),
         Deed::Aim { .. } | Deed::Wait { .. } | Deed::Finish { .. } => "Bekliyorum…".to_owned(),
     }
 }

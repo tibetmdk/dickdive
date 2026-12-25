@@ -55,6 +55,9 @@ const INTERFACE = `
       <arg type="d" direction="in" name="to_x"/>
       <arg type="d" direction="in" name="to_y"/>
     </method>
+    <method name="Trace">
+      <arg type="aa(dd)" direction="in" name="strokes"/>
+    </method>
     <method name="Scroll">
       <arg type="d" direction="in" name="x"/>
       <arg type="d" direction="in" name="y"/>
@@ -191,6 +194,10 @@ export class OverlayService {
 
     DragAsync(places, invocation) {
         this._serve(invocation, () => this._hand.drag(...places));
+    }
+
+    TraceAsync([strokes], invocation) {
+        this._serve(invocation, () => this._hand.trace(strokes));
     }
 
     ScrollAsync([x, y, down, steps], invocation) {

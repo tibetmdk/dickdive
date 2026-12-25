@@ -29,6 +29,8 @@ pub trait Overlay {
     fn click(&self, x: f64, y: f64, button: u32, times: u32) -> zbus::Result<()>;
     fn point(&self, x: f64, y: f64) -> zbus::Result<()>;
     fn drag(&self, from_x: f64, from_y: f64, to_x: f64, to_y: f64) -> zbus::Result<()>;
+    /// Goes along each of the strokes with the button held down.
+    fn trace(&self, strokes: &[Vec<(f64, f64)>]) -> zbus::Result<()>;
     fn scroll(&self, x: f64, y: f64, down: bool, steps: u32) -> zbus::Result<()>;
     /// What is at a place on the screen, as JSON.
     fn look_at(&self, x: f64, y: f64) -> zbus::Result<String>;

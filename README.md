@@ -23,6 +23,7 @@ Normal cümleyle konuş:
 - `hesap makinesini aç ve 27 çarpı 14 hesapla`
 - `wikipedia'da Ankara maddesini aç`, ardından `tarihçe bölümüne in`
 - `bu ekranda ne var`, `ses ayarı nerede, göster`
+- `JS Paint'i aç ve roket çiz`
 - `youtube'dan lofi çal`, `şarkıyı durdur`, `geri dön`, `sekmeyi kapat`
 
 Fare tektir ve önce senindir: sen oynatırken asistan bekler. Çalışırken imlecin
