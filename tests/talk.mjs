@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { asked, bubble, startDesk, title } from "./support/desk.mjs";
-import { click, finish, press as keys, write, writeInto } from "./support/fake-live.mjs";
+import { aloud, click, finish, press as keys, write, writeInto } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
 import { evaluate, press, screenshot } from "./support/shell.mjs";
 
@@ -17,6 +17,16 @@ const tests = {
     // It is not asked for forever.
     live.replies["yine bozuk"] = [finish("Bir<ctrl94>x"), finish("İki<ctrl94>y")];
     assert.equal(await ask("yine bozuk"), "İki");
+  },
+  "a question is answered, aloud or not, and nothing else is done": async ({ ask, page }) => {
+    const harm = click(await placeOf(page, "#login"), "Giriş yap");
+    await page.evaluate("document.title = 'Temiz'");
+    live.replies["en pahalısı hangisi?"] = [aloud("En pahalısı 899 TL ile saat."), harm, finish()];
+    assert.equal(await ask("en pahalısı hangisi?"), "En pahalısı 899 TL ile saat.");
+    // What it is up to is no answer, and neither is nothing.
+    live.replies["en ucuzu hangisi?"] = [aloud("Listeye bakıyorum."), finish(), finish("Kalem.")];
+    assert.equal(await ask("en ucuzu hangisi?"), "Kalem.");
+    assert.equal(await title(page), "Temiz");
   },
   "a silent model is asked to go on": async ({ ask }) => {
     const before = live.seen.requests.length;

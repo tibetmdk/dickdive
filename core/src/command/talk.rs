@@ -85,14 +85,6 @@ impl Talk {
         std::mem::take(&mut self.said).trim().to_owned()
     }
 
-    /// The same, if it is a whole sentence. Often it breaks off.
-    pub fn take_sentence(&mut self) -> String {
-        match self.said.trim_end().ends_with(['.', '!', '?']) {
-            true => self.take_said(),
-            false => String::new(),
-        }
-    }
-
     pub fn answer(&mut self, answer: &str) {
         let outcome = if answer.is_empty() {
             "yapıldı"
@@ -141,19 +133,6 @@ pub fn clean(answer: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn takes_only_whole_sentences_for_an_answer() {
-        let mut talk = Talk::new(Notes::default(), Consent::default());
-        talk.say("En yüksek fatura 612");
-        assert_eq!(talk.take_sentence(), "");
-        talk.say(" TL ile Elektrik faturasıdır. ");
-        assert_eq!(
-            talk.take_sentence(),
-            "En yüksek fatura 612 TL ile Elektrik faturasıdır."
-        );
-        assert_eq!(talk.take_sentence(), "");
-    }
 
     #[test]
     fn remembers_what_was_answered_and_what_was_left() {

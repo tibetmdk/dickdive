@@ -3,8 +3,8 @@
 use anyhow::Result;
 
 use super::doer::Done;
-use super::enough::asks_something;
 use super::progress::is_all_done;
+use super::questions::{is_answer, wants_words};
 use super::queue::Outcome;
 use super::talk::{clean, is_garbled};
 use super::waiting::tell;
@@ -15,6 +15,8 @@ use crate::shell::Bubble;
 /// Sent when the model ends its turn without finishing the request.
 const REMINDER: &str =
     "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at.";
+/// Asked once when a question ends without an answer.
+const UNANSWERED: &str = "Kişi bir şey sordu ama cevap vermedin. Cevabı finish'in answer alanına yaz, başka bir şeye dokunma.";
 const MAX_REMINDERS: u32 = 3;
 
 /// Asked once when the model ends without a word after a step that did nothing.
@@ -36,15 +38,19 @@ impl Watch {
         let Deed::Finish { mut answer } = Deed::read(call)? else {
             return Ok(None);
         };
-        if answer.is_empty() && asks_something(&self.talk.request) {
-            answer = self.talk.take_sentence();
+        let wants_words = wants_words(&self.talk.request);
+        if answer.is_empty() && wants_words {
+            answer = Some(self.talk.take_said())
+                .filter(|it| is_answer(it))
+                .unwrap_or_default();
         }
-        if answer.is_empty() && self.queue.has_begun() && !self.is_checked {
+        if answer.is_empty() && (wants_words || self.queue.has_begun()) && !self.is_checked {
             self.is_checked = true;
             let apps = self.doer.hand.running_apps().await.unwrap_or_default();
             let request = self.talk.request.trim();
             let check = match self.queue.is_in_vain {
                 true => Some(IN_VAIN.to_owned()),
+                false if wants_words => Some(UNANSWERED.to_owned()),
                 false => self.queue.left_out(request).map(|it| left_out(&it)),
             };
             let check = check
@@ -78,6 +84,10 @@ impl Watch {
     /// sentence, or about something else, so it is asked for a proper one first.
     pub(super) async fn settle_turn(&mut self) -> Option<String> {
         let said = self.talk.take_said();
+        // Asked to go on, it would look for something to do.
+        if wants_words(&self.talk.request) && is_answer(&said) {
+            return self.answer(said);
+        }
         // Nothing may have been asked for yet.
         if self.microphone.is_some() && !(said.is_empty() && self.queue.has_begun()) {
             return (!said.is_empty()).then(|| self.answer(said)).flatten();

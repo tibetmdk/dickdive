@@ -2,15 +2,9 @@
 //! but it is quick to call the first of several steps the last one.
 
 use super::matching::{fold, words_of};
+use super::questions::asks_something;
 use crate::aim::is_same_word;
 use crate::live::{Call, Deed};
-
-/// Words of requests that want to be told something.
-const ASKING: [&str; 24] = [
-    "kac", "kacta", "ne", "neler", "nerede", "nereye", "nasil", "neden", "niye", "hangi",
-    "hangisi", "kim", "kimin", "mi", "mu", "soyle", "oku", "anlat", "acikla", "ozetle", "hesapla",
-    "goster", "bak", "kontrol",
-];
 
 /// Between two things to do.
 const BETWEEN: [&str; 5] = ["ve", "sonra", "ardindan", "ayrica", "de"];
@@ -52,12 +46,6 @@ pub fn is_enough(request: &str, done: &[Call]) -> bool {
             last_named.is_some_and(|words| words.iter().all(is_touched))
         }
     }
-}
-
-/// Whether the person wants to be told something.
-pub fn asks_something(request: &str) -> bool {
-    let request = fold(request);
-    request.contains('?') || words_of(&request).iter().any(|it| ASKING.contains(it))
 }
 
 /// The last of several things to do, when no step had to do with it. The model

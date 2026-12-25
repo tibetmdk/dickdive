@@ -12,6 +12,8 @@
 - [x] **Nişan:** sistem ayarları faresiz, düğmeler gerçek yerinden, küçük hedefler büyütülerek
 - [x] **Kayıt:** her adım ve modelin gördüğü görüntü 7 gün saklanır
 - [x] **İki ekran:** iş hangi ekrandaysa orası izlenir
+- [x] **Doğru satır:** aynı adlı düğmelerden istenen satırdakine basılır
+- [x] **Erken bitiş:** son adım işe yaradıysa model bir daha bakmaz
 - [x] **Dayanıklılık:** kopan bağlantı yenilenir, onaylanan iş iki kez yapılmaz
 - [x] **Sayfada arama:** görünmeyen bilgiye kaydırmadan gidilir
 - [x] **Refleksler:** yazılan günlük istekler yapay zekâsız ve anında
@@ -46,7 +48,8 @@
 | Durgun sayfada bir tıklama, sonucuyla | 0,58 sn; önce 0,78 sn |
 | Video oynarken bir tıklama, sonucuyla | 0,67-0,88 sn; önce 1,55 sn |
 | Tuşa basınca balonun gelmesi | yaklaşık 10 ms |
-| Sesi sonuna kadar açma | 3,6 sn, tek adım |
+| Sesi ayarlama, karanlık modu açma | 2 sn; önce 3,5 sn |
+| İş sırasında işlemci yükü, video oynarken | bir çekirdeğin %24'ü; önce %66'sı |
 | Küçük hedefe yakınlaştırarak tıklama | yaklaşık 1,2 sn fazladan |
 | Refleks ("şarkıyı durdur") | 10 ms civarı |
 

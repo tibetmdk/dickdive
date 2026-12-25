@@ -30,6 +30,7 @@ export async function startFakeLive(replies) {
       const step = steps.shift();
       if (step === null) return send({ serverContent: { turnComplete: true } });
       if (step === undefined) return;
+      if (step.aloud) return send({ serverContent: { outputTranscription: { text: step.aloud }, turnComplete: true } });
       const functionCalls = [step].flat().map((call) => ({ id: `call-${++calls}`, ...call }));
       setTimeout(() => {
         send({ toolCall: { functionCalls } });
@@ -88,6 +89,8 @@ function isLoud(data) {
 
 const call = (name, args) => ({ name, args });
 /** Places are fractions of the screen. */
+/** Only said, without calling anything. */
+export const aloud = (text) => ({ aloud: text });
 export const click = ({ x, y }, what, effect) =>
   call("click", { x: Math.round(x * 1000), y: Math.round(y * 1000), what, effect });
 /** A target too small to hit by guessing. */

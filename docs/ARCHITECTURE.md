@@ -66,14 +66,22 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Büyütülmüş görüntüde gösterdiği yer başka bir pencereye düşüyorsa basılmaz, bir kez
   daha sorulur.
 - Yeri tahmin edilen her tıklamanın öncesi ve sonrası karşılaştırılır (`missed.rs`, 5 ms).
-  İmlecin çevresi, balon ve oynayan videolar sayılmaz. Küçük hedefte bir şey değişmediyse imlecin altına
-  da bakılır: beğeni düğmesi yalnızca orada değişir, yeniden basmak onu geri alır. Orada
-  da değişiklik yoksa model yeniden yakından bakar; ikinci kez de olmazsa bırakır.
+  İmlecin çevresi, balon ve oynayan videolar sayılmaz. Küçük hedefte bir şey
+  değişmediyse imlecin altına da bakılır: beğeni düğmesi yalnızca orada değişir, yeniden
+  basmak onu geri alır. Orada da değişiklik yoksa model yeniden yakından bakar; ikinci
+  kez de olmazsa bırakır.
 - Büyütülmüş görüntü karedir. Geniş görüntüde model bazen yüksekliği, resim kareymiş
   gibi sayıp yukarı kaydı.
 
-- Adı birebir tutan tek bir düğme varsa 200 piksel uzakta da olsa ona gidilir. Model
-  hesap makinesinde 7 yerine 6'nın üstünü gösterebiliyor.
+Adlar ve satırlar:
+
+- Adı birebir tutan tek bir düğme varsa uzakta da olsa ona gidilir; Brave görünen
+  sayfanın tamamına bakar. Model adı doğru, yeri yanlış hatırlayabiliyor.
+- O adda bir düğme sayfada var ama görünmüyorsa tıklanmaz, önce ekrana getirilir.
+- Aynı addan çok varsa satırına bakılır (`rows.rs`). Brave her düğmenin satırında ne
+  yazdığını söyler, modelin "Banka postası silinir" sözüne uyan satır seçilir.
+  Büyütülmüş görüntüde yalnızca simgeler göründüğü için bir satır yukarıdaki silinmişti.
+- Program simgelerin adını bilir (`signs.rs`): "kalp" ♡, "üç nokta" ⋮ demektir.
 - Küçük bir düğmenin adı uymuyorsa mıknatıs karar vermez, yakından bakılır. Model
   "Like" derken sayfada "beğen" yazabilir, yandaki düğme de başka bir şey olabilir.
 - Uygulamaların bildirdiği yerler 24 piksele kadar kayıktır, "burada ne var"
@@ -96,7 +104,13 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
   oynarken her adım bu sınırı sonuna kadar bekliyordu.
 - Sayfada görünmeyen bir şey kaydırarak değil `find_on_page` ile aranır. Program sayfayı
   sözün olduğu yere getirir, yanında yazanı ve ekrandaki yerini söyler.
-- Kaydırma sona geldiyse modele söylenir, yoksa kaydırıp duruyordu.
+  Bulamazsa sayfadaki düğmelerin adlarını verir: "Cevapla" sayfada "Yanıtla" olabilir.
+- Her tıklamadan sonra sayfada yeni beliren yazı adım listesine eklenir (`news.rs`).
+  Model tutarı görüntüden okuyup iki adım sonra unutuyordu.
+- Kaydırma sona geldiyse ya da yukarı aşağı gidip geliniyorsa söylenir (`scrolls.rs`).
+- Ekranda saniyede yaklaşık 11 kare izlenir. Sınırı GNOME koyar; sonradan atmak her
+  karenin kopyalanmasını önlemiyordu. GNOME sınıra takılan son kareyi, ekranda başka bir
+  şey oynamadıkça göndermez. Bu yüzden sınır yalnızca topun olduğu ekranda vardır.
 - Penceresi gelmeyen uygulama açılmış sayılmaz. Modelin sesli söylediği değil,
   yalnızca `finish` ile verdiği cevap gösterilir.
 - Çalışılan pencere hangi ekrandaysa o izlenir. Model `other_screen` ile öteki ekrana
@@ -123,6 +137,12 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Modele neye ve ne için basıldığı söylenir. "Tıklandı" demek yetmiyordu; listedeki
   kalplerin hepsinin adı aynıdır.
 - Enter, geri gitme gibi tuşlardan sonra ekrana biraz daha geç bakılır (`effect.rs`).
+- Model bir adıma "son adım" diyebilir. İşe yaradığı görüldüyse ve istekteki her şeye
+  dokunulduysa istek o an biter (`enough.rs`), model yeniden bakmaz. Bu 1-2 saniye
+  kazandırır ve biten işi bozmasını önler. Tek başına modele güvenilmez: üç adımlık işin
+  ilkine de "son" diyebiliyor.
+- Son adım boşa gittiyse ya da istenenlerin sonuncusuna hiç dokunulmadıysa sessiz bitiş
+  bir kez geri çevrilir. Kişi "Tamam" görünce iş oldu sanır.
 - "Hepsi", "hariç" gibi birden çok iş isteyen sözlerde ilk `finish` kabul edilmez, açık
   uygulamalar söylenip bir kez daha baktırılır.
 - İş bitince cevap istenmez, top parlar (`Bubble::Ready`). Sorulara cevap verilir.
@@ -187,6 +207,9 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Bir düğmenin üzerinde yalnızca "At" yazabilir. Riskli tıklamalarda model kime ne
   olacağını yazmadan basamaz, soru da onu söyler (`click.rs`).
 - Mesaj kutusuna tıklamak göndermek sayılmaz.
+- Onay sorusunda düğmenin bulunduğu satır da yazar, yanlış satır hemen görülür.
+- Adında harf olmayan düğmeler sorulur, çünkü ne yapacakları belli değildir. `+` ve `⋮`
+  gibi zararsızlar sorulmaz; `↑` ve `→` sorulur, bazı sohbetlerde gönderme düğmesidir.
 - Onay kuralını program uygular, model değil: model sayfadaki bir yazıya kanabilir.
 - Model isteneni yapamayınca benzer bir şeyi değiştirebiliyor. Sözü edilmeyen bir
   sistem ayarına, örneğin bilgisayarın sesine, dokunmasını program engeller
