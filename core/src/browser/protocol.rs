@@ -140,9 +140,6 @@ pub struct Track {
 #[derive(Debug, Deserialize)]
 pub struct Around {
     pub targets: Vec<Target>,
-    /// What was asked for is on the page, but not in view.
-    #[serde(default)]
-    pub hidden: bool,
     pub layout: Layout,
 }
 
@@ -191,6 +188,16 @@ pub struct Named {
 #[derive(Debug, Deserialize)]
 pub struct News {
     pub text: String,
+    /// What has come to where it cannot be seen yet.
+    #[serde(default)]
+    pub below: Vec<String>,
+}
+
+/// Where something was brought into view, if it was.
+#[derive(Debug, Deserialize)]
+pub struct Brought {
+    pub area: Option<Rect>,
+    pub layout: Layout,
 }
 
 #[derive(Debug, Deserialize)]

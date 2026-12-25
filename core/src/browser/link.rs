@@ -13,8 +13,8 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
 use super::protocol::{
-    Around, Focus, FoundWords, Inspected, Media, MediaCommand, Named, News, Page, Place, Rect,
-    Request, Response, Revealed, Screenshot, Snapshot, Stale, Unsent,
+    Around, Brought, Focus, FoundWords, Inspected, Media, MediaCommand, Named, News, Page, Place,
+    Rect, Request, Response, Revealed, Screenshot, Snapshot, Stale, Unsent,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -83,9 +83,13 @@ impl BrowserLink {
     }
 
     /// What has appeared on the page in front since this was last asked.
-    pub async fn news(&self) -> Result<String> {
-        let News { text } = self.request("page.news", json!({})).await?;
-        Ok(text)
+    pub async fn news(&self) -> Result<News> {
+        self.request("page.news", json!({})).await
+    }
+
+    /// Scrolls to the only thing of this name, unless it is in view already.
+    pub async fn bring(&self, what: &str) -> Result<Brought> {
+        self.request("place.bring", json!({ "what": what })).await
     }
 
     /// Goes to where some words are on the page in front.

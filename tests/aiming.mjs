@@ -164,13 +164,14 @@ const tests = {
     await ask("ayarları aç");
     assert.equal(await title(page), "Basıldı: ⚙");
   },
-  "a button further down the page is not clicked where it is not": async ({ ask, page }) => {
+  "a button further down the page is brought into view and pressed": async ({ ask, page }) => {
     await put(page, "");
+    await page.evaluate("scrollTo(0, 0)");
     const place = onScreen(...(await fromPage(500 + 40, 250 + 24)));
-    live.replies["uzağa bas"] = [click(place, "Uzak düğme"), finish("Görünmüyor.")];
+    live.replies["uzağa bas"] = [click(place, "Uzak düğme"), finish("Bastım.")];
     await ask("uzağa bas");
-    assert.match(lastOutcome().error, /“Uzak düğme” sayfada var ama şu an görünmüyor/);
-    assert.equal(await title(page), "Temiz");
+    assert.equal(await title(page), "Tıklandı: Uzak düğme");
+    await page.evaluate("scrollTo(0, 0)");
   },
   "clicking the same thing again and again is stopped": async ({ ask, page }) => {
     await putCanvas(page);

@@ -15,6 +15,7 @@ const handlers = {
   "page.news": (params) => callPage("news", params),
   "page.focus": (params) => callPage("focused", params),
   "place.name": (params) => callPage("nameAt", params),
+  "place.bring": (params) => callPage("bring", params),
   "place.around": (params) => callPage("around", params),
   "place.inspect": (params) => callPage("inspect", params),
   "place.click": (params) => callPage("clickAt", params),

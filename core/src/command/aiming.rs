@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 
 use super::doer::{Doer, Done};
 use super::sight::without_bubble;
@@ -83,17 +83,20 @@ impl Doer {
             } => {
                 let about = about(&deed);
                 let guess = self.on_screen(*at);
-                let found = self.finder.find(guess, what, &about, *small).await;
+                let mut found = self.finder.find(guess, what, &about, *small).await;
+                if found.is_none() {
+                    found = self.finder.bring(guess, what).await;
+                    if found.is_some() {
+                        tracing::info!("it was out of view");
+                        self.approved.lock().unwrap().page_scrolled();
+                    }
+                }
                 if let Some(found) = &found {
                     let off = (found.spot.0 - guess.0).hypot(found.spot.1 - guess.1);
                     tracing::info!(?guess, spot = ?found.spot, off = off.round(), "found it");
                 } else {
                     tracing::info!(?guess, small, "nobody knows this place");
                 }
-                ensure!(
-                    found.is_some() || !self.finder.is_out_of_view(guess, what).await,
-                    "tıklanmadı: “{what}” sayfada var ama şu an görünmüyor. Önce find_on_page ile adını ara, ekrana gelince tıkla"
-                );
                 if found.is_none()
                     && *small
                     && let Some(done) = self.look_for(guess, what, &deed).await

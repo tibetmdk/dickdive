@@ -23,6 +23,7 @@
         "content/actions.js",
         "content/sight.js",
         "content/around.js",
+        "content/bring.js",
         "content/find.js",
         "content/news.js",
         "content/media.js",

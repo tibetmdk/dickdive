@@ -63,6 +63,14 @@ globalThis.dickdive ??= {};
     return sign && !HAS_WORDS.test(sign) ? `${inWords} ${sign}` : inWords;
   }
 
+  /** Whether this is exactly its name. Asking all of a long page for their names takes too long. */
+  function isCalled(element, name) {
+    const wanted = fold(name ?? "").trim();
+    const texts = [element.textContent, element.title, element.getAttribute("aria-label") ?? ""];
+    const mayBe = wanted && texts.some((text) => text.length <= MAX_NAME_LENGTH && fold(text).includes(wanted));
+    return Boolean(mayBe) && fold(nameOf(element)) === wanted;
+  }
+
   function roleOf(element) {
     const explicit = element.getAttribute("role");
     if (explicit) return explicit;
@@ -72,5 +80,5 @@ globalThis.dickdive ??= {};
     return "textbox";
   }
 
-  Object.assign(globalThis.dickdive, { fold, nameOf, roleOf });
+  Object.assign(globalThis.dickdive, { fold, nameOf, isCalled, roleOf });
 })();

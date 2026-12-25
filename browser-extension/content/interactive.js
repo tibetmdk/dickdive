@@ -32,5 +32,11 @@
     return element;
   }
 
-  Object.assign(globalThis.dickdive, { INTERACTIVE, interactiveElements, deepElementFromPoint });
+  /** Whether a click in the middle would really get there. */
+  function isOnTop(element, { x, y, width, height }) {
+    const hit = deepElementFromPoint({ x: x + width / 2, y: y + height / 2 });
+    return hit && (element.contains(hit) || hit.closest(INTERACTIVE) === element);
+  }
+
+  Object.assign(globalThis.dickdive, { INTERACTIVE, interactiveElements, deepElementFromPoint, isOnTop });
 })();

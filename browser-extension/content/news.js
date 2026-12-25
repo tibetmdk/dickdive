@@ -1,12 +1,15 @@
 // Tells what has newly appeared on the page since it was last asked.
 (() => {
-  const { passages } = globalThis.dickdive;
+  const { interactiveElements, isInViewport, isRendered, nameOf, passages, rectOf } = globalThis.dickdive;
 
   const LONGEST = 160;
+  const MOST_BELOW = 8;
   const HAS_WORDS = /[\p{L}\p{N}]/u;
 
   /** What could be read then. Nothing yet on a page that was just loaded. */
   let earlier = null;
+  /** What was out of view already. */
+  const known = new WeakSet();
 
   function isInView(node) {
     const range = document.createRange();
@@ -21,12 +24,23 @@
     return texts;
   }
 
+  /** The names of what can be operated further down, as far as that is new. */
+  function below() {
+    const names = new Set();
+    for (const element of interactiveElements(document)) {
+      if (known.has(element) || !isRendered(element) || isInViewport(rectOf(element))) continue;
+      known.add(element);
+      if (names.size < MOST_BELOW && rectOf(element).y > 0) names.add(nameOf(element).slice(0, 30));
+    }
+    return [...names].filter((name) => HAS_WORDS.test(name));
+  }
+
   function news() {
     const now = inView();
     const fresh = earlier ? [...now].filter((text) => !earlier.has(text)) : [document.title];
     earlier = now;
     const text = fresh.join(" | ");
-    return { text: text.length > LONGEST ? `${text.slice(0, LONGEST).trim()}…` : text };
+    return { text: text.length > LONGEST ? `${text.slice(0, LONGEST).trim()}…` : text, below: below() };
   }
 
   Object.assign(globalThis.dickdive, { news });

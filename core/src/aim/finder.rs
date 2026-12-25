@@ -18,6 +18,8 @@ type Spot = (f64, f64);
 const ANSWERS: Duration = Duration::from_millis(400);
 /// A slider that was clicked shows its new value after this long.
 const SLIDES: Duration = Duration::from_millis(120);
+/// Until a page that was scrolled can be seen in the pictures.
+const SCROLLS: Duration = Duration::from_millis(150);
 const CLOSE_ENOUGH: f64 = 0.015;
 
 #[derive(Clone)]
@@ -101,17 +103,24 @@ impl Finder {
         })
     }
 
-    /// Whether something of this name is on the page, but not in view.
-    pub async fn is_out_of_view(&self, at: Spot, what: &str) -> bool {
+    /// Finds something by its name that is on the page around a place, but not in
+    /// view. The page is scrolled to it.
+    pub async fn bring(&self, at: Spot, what: &str) -> Option<Found> {
         let asked = async {
-            let window = self.hand.look_at(at).await?.window;
-            let window = window.filter(|it| !it.opaque && it.class == BROWSER_CLASS);
-            let window = window.context("orada sayfa yok")?;
-            let layout = self.browser.focus().await?.layout;
-            let place = to_page(layout, window.area, at).context("orası sayfada değil")?;
-            anyhow::Ok(self.browser.around(place, what).await?.hidden)
+            let window = self.hand.look_at(at).await.ok()?.window?;
+            if window.opaque || window.class != BROWSER_CLASS {
+                return None;
+            }
+            let brought = self.browser.bring(what).await.ok()?;
+            let area = to_screen(brought.layout, window.area, brought.area?);
+            sleep(SCROLLS).await;
+            Some(Found {
+                spot: (area.x + area.width / 2.0, area.y + area.height / 2.0),
+                name: Some(what.to_owned()),
+                node: None,
+            })
         };
-        matches!(timeout(ANSWERS, asked).await, Ok(Ok(true)))
+        timeout(ANSWERS, asked).await.ok().flatten()
     }
 
     /// The same button in another row, when a place is in the wrong one.
