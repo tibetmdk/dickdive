@@ -8,12 +8,12 @@ use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until};
 
 use super::doer::{Doer, Done};
 use super::notes::Notes;
-use super::progress::{is_all_done, next};
+use super::progress::next;
 use super::queue::{Outcome, Queue, told};
 use super::sight::Sight;
-use super::talk::{Talk, Wish, clean};
-use super::waiting::{listen, tell, until};
-use crate::live::{Call, Deed, Event, Link};
+use super::talk::{Talk, Wish};
+use super::waiting::{listen, until};
+use crate::live::{Call, Event, Link};
 use crate::senses::{Microphone, Screen, loudness};
 use crate::shell::{Bubble, Overlay};
 
@@ -23,11 +23,6 @@ const BETWEEN_PICTURES: Duration = Duration::from_secs(1);
 const SILENCE: Duration = Duration::from_secs(20);
 /// A conversation ends when nothing was said or done for this long.
 const LULL: Duration = Duration::from_secs(15);
-
-/// Sent when the model ends its turn without finishing the request.
-const REMINDER: &str =
-    "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at.";
-const MAX_REMINDERS: u32 = 3;
 
 pub struct Watch {
     pub(super) link: Link,
@@ -44,9 +39,11 @@ pub struct Watch {
     /// The current turn of the model had a call in it, so its end means nothing.
     pub(super) has_called: bool,
     /// It was asked whether really everything is done.
-    is_checked: bool,
+    pub(super) is_checked: bool,
+    /// It was asked again for an answer that came in pieces.
+    pub(super) is_garbled: bool,
     pub(super) talk: Talk,
-    reminders: u32,
+    pub(super) reminders: u32,
     active_at: Instant,
     /// Since when the model has had everything it needs for its next step.
     asked_at: Instant,
@@ -69,6 +66,7 @@ impl Watch {
             is_answered: false,
             has_called: false,
             is_checked: false,
+            is_garbled: false,
             reminders: 0,
             active_at: Instant::now(),
             asked_at: Instant::now(),
@@ -191,71 +189,10 @@ impl Watch {
         Ok(None)
     }
 
-    async fn finish(&mut self, call: &Call) -> Result<Option<String>> {
-        let Deed::Finish { answer } = Deed::read(call)? else {
-            return Ok(None);
-        };
-        if answer.is_empty() && self.queue.has_begun() && !self.is_checked {
-            self.is_checked = true;
-            let apps = self.doer.hand.running_apps().await.unwrap_or_default();
-            if let Some(check) = is_all_done(&self.talk.request, &apps) {
-                self.has_called = true;
-                self.link.answer(call, &Ok("önce kontrol et".to_owned()));
-                self.ask(&check).await;
-                return Ok(None);
-            }
-        }
-        self.link.answer(call, &Ok("gösterildi".to_owned()));
-        let said = self.talk.take_said();
-        Ok(self.answer(match clean(&answer) {
-            // Nothing was done, so it was a question, and it was answered aloud.
-            answer if answer.is_empty() && !self.queue.has_begun() => said,
-            answer => answer,
-        }))
-    }
-
-    /// The model stopped without an answer. What it says aloud is often half a
-    /// sentence, or about something else, so it is asked for a proper one first.
-    async fn settle_turn(&mut self) -> Option<String> {
-        let said = self.talk.take_said();
-        // Nothing may have been asked for yet.
-        if self.microphone.is_some() && !(said.is_empty() && self.queue.has_begun()) {
-            return (!said.is_empty()).then(|| self.answer(said)).flatten();
-        }
-        self.reminders += 1;
-        if self.reminders > MAX_REMINDERS {
-            return self.answer(match said.is_empty() {
-                true => "Buna bir cevap bulamadım.".to_owned(),
-                false => said,
-            });
-        }
-        self.ask(REMINDER).await;
-        None
-    }
-
     pub(super) async fn ask(&mut self, text: &str) {
         let picture = self.sight.look(&self.doer.hand, &self.doer.screen).await;
         self.link.ask(text, &picture);
         self.asked_at = Instant::now();
-    }
-
-    /// Ends a typed request. A conversation goes on.
-    fn answer(&mut self, answer: String) -> Option<String> {
-        self.queue.start_over();
-        self.doer.elsewhere.lock().unwrap().take();
-        self.is_checked = false;
-        self.reminders = 0;
-        self.talk.answer(&answer);
-        if self.microphone.is_none() {
-            return Some(answer);
-        }
-        // The person may want to hear what they asked for.
-        tell(&self.doer.browser, "media.unhush");
-        match answer.is_empty() {
-            true => self.overlay().show_asked("", Bubble::Ready),
-            false => self.overlay().show(Bubble::Listening { said: answer }),
-        }
-        None
     }
 
     fn hear(&self, sound: &[u8]) {
@@ -290,7 +227,7 @@ impl Watch {
         self.active_at + limit
     }
 
-    fn overlay(&self) -> &Overlay {
+    pub(super) fn overlay(&self) -> &Overlay {
         &self.doer.overlay
     }
 }

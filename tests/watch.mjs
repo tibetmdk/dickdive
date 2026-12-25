@@ -5,35 +5,18 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { startAssistant } from "./support/assistant.mjs";
-import { click, finish, openApp, otherScreen, press as keys, startFakeLive, write } from "./support/fake-live.mjs";
+import { asked, bubble, startDesk, title } from "./support/desk.mjs";
+import { click, findOnPage, finish, openApp, otherScreen, scroll, press as keys, write } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
 import { clickPointer, evaluate, movePointer, press, screenshot } from "./support/shell.mjs";
 
-/** Where the middle of an element is, as fractions of the screen. */
-async function placeOf(page, selector) {
-  const [x, y] = await page.evaluate(`(() => {
-    const { x, y, width, height } = document.querySelector("${selector}").getBoundingClientRect();
-    return [x + width / 2, y + height / 2];
-  })()`);
-  const [left, top, width, height] = await evaluate(`
-    const w = global.display.get_tab_list(0, null)[0].get_frame_rect();
-    const m = Main.layoutManager.monitors[global.display.get_tab_list(0, null)[0].get_monitor()];
-    globalThis.at = [w.x - m.x, w.y + w.height - m.y, m.width, m.height]; globalThis.at`);
-  // The page fills the bottom of the window.
-  const worker = await assistant.worker();
-  const pageHeight = await worker.evaluate("chrome.tabs.query({ active: true }).then(([tab]) => tab.height)");
-  return { x: (left + x) / width, y: (top - pageHeight + y) / height };
-}
-
-const bubble = () => evaluate("ext._bubble._view.text");
-const asked = () => evaluate("ext._bubble._view.asked");
+const { live, assistant, placeOf } = await startDesk();
 const isWorking = () => evaluate("ext._stopKey._action !== 0");
 const stopButton = () => evaluate(`
   const stop = ext._bubble._view._pill._stop;
   const [x, y] = stop.get_transformed_position();
   globalThis.at = [x + stop.width / 2, y + stop.height / 2]; globalThis.at`);
-const title = (page) => page.evaluate("document.title");
+const lastOutcome = () => live.seen.outcomes.at(-2);
 const mail = (page) => page.evaluate("document.querySelector('#mail').value");
 
 const tests = {
@@ -185,6 +168,27 @@ const tests = {
     assert.ok((await phase()) > before + 1, "the orb stands still");
     await running;
   },
+  "something further down is found without scrolling around": async ({ ask, page }) => {
+    await page.evaluate("scrollTo(0, 0)");
+    live.replies["uzak düğme nerede"] = [findOnPage("UZAK dugme"), finish("Altta.")];
+    await ask("uzak düğme nerede");
+    assert.equal(lastOutcome().done, "bulundu, ekrana getirildi. Sayfada yazan: “Uzak düğme”");
+    assert.ok((await page.evaluate("document.querySelector('#far').getBoundingClientRect().top")) < 720);
+    live.replies["yok"] = [findOnPage("zürafa"), finish("Yok.")];
+    await ask("yok");
+    assert.equal(lastOutcome().done, "“zürafa” bu sayfada geçmiyor");
+  },
+  "the end of a page is noticed": async ({ ask, page }) => {
+    await page.evaluate("scrollTo(0, document.body.scrollHeight)");
+    const middle = { x: 0.5, y: 0.6 };
+    live.replies["en alt"] = [scroll(middle, "down", 3), finish()];
+    await ask("en alt");
+    assert.match(lastOutcome().done, /sonuna gelindi/);
+    live.replies["biraz yukarıya bak"] = [scroll(middle, "up", 3), finish()];
+    await ask("biraz yukarıya bak");
+    assert.equal(lastOutcome().done, "yapıldı");
+    await page.evaluate("scrollTo(0, 0)");
+  },
   "an application is only open once its window is there": async ({ ask }) => {
     live.replies["olmayan"] = [openApp("böyle bir uygulama yok"), finish("Yok.")];
     await ask("olmayan");
@@ -208,7 +212,7 @@ const tests = {
     await move(1);
     await sleep(400);
     const place = await placeOf(page, "#login");
-    live.replies["öbür ekran"] = [click(place, "Giriş yap"), finish("Tıkladım <ctrl94>thought")];
+    live.replies["öbür ekran"] = [click(place, "Giriş yap"), finish("Tıkladım")];
     await page.evaluate("document.title = 'Temiz'");
     assert.equal(await ask("öbür ekran"), "Tıkladım");
     assert.equal(await title(page), "Tıklandı: Giriş yap");
@@ -222,153 +226,6 @@ const tests = {
     assert.equal(lines.at(-1), "- İstek: öbür ekran | Sonuç: Tıkladım");
     assert.equal(lines.length, 6);
   },
-  "a silent model is asked to go on": async ({ ask }) => {
-    const before = live.seen.requests.length;
-    live.replies["sus"] = [null, finish("Bitti.")];
-    assert.equal(await ask("sus"), "Bitti.");
-    assert.match(live.seen.requests[before + 1], /finish/);
-  },
-  "speech is heard, carried out, and listened to again": async ({ page }) => {
-    await page.evaluate("document.title = 'Temiz'");
-    live.replies["*"] = [click(await placeOf(page, "#login"), "Giriş yap"), finish("Tıkladım.")];
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => (await title(page)) === "Tıklandı: Giriş yap", "the click", 80);
-    await until(async () => (await bubble()) === "Tıkladım.", "the answer");
-    assert.equal(await asked(), "Duyulan söz");
-    live.say("Başka söz");
-    await until(async () => (await asked()) === "Başka söz", "the new words");
-    assert.equal(await bubble(), "Dinliyorum");
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
-    const { sounds } = live.seen;
-    await sleep(300);
-    assert.ok(live.seen.sounds - sounds < 2, "the microphone is still on");
-  },
-  "a lost connection is made again, and the work goes on": async ({ ask, page }) => {
-    await page.evaluate("document.title = 'Temiz'");
-    const goOn = (step) => `İstek: uzun iş\n${step}Ekranın şimdiki hâli bu. Bağlantı koptu ve yeniden kuruldu, isteğin bir kısmı yapılmış olabilir. Görüntüye bak: olduysa finish'i çağır, olmadıysa kaldığın yerden devam et.`;
-    const place = await placeOf(page, "#login");
-    // Lost while the model thinks: it is asked again.
-    live.delay = 1500;
-    live.replies["uzun iş"] = [click(place, "Giriş yap"), finish()];
-    live.replies[goOn("")] = [click(place, "Giriş yap"), finish("Kaldığım yerden bitirdim.")];
-    const { connections } = live.seen;
-    let running = ask("uzun iş");
-    await until(() => live.seen.requests.at(-1) === "uzun iş", "the request");
-    live.drop();
-    assert.equal(await running, "Kaldığım yerden bitirdim.");
-    assert.equal(await title(page), "Tıklandı: Giriş yap");
-    assert.ok(live.seen.connections > connections);
-    // Lost while something is being done: the new model hears how that went.
-    live.delay = 0;
-    live.replies["uzun iş"] = [{ name: "wait", args: { seconds: 1.5 } }];
-    const answers = live.seen.outcomes.length;
-    running = ask("uzun iş");
-    await sleep(700);
-    live.drop();
-    await until(() => /^İstek: uzun iş\nSon adım: wait/.test(live.seen.requests.at(-1)), "the new model to be told", 60);
-    live.act(finish("Bitti."));
-    assert.equal(await running, "Bitti.");
-    assert.deepEqual(live.seen.outcomes.slice(answers).map(({ name }) => name), ["finish"]);
-  },
-  "the used up allowance is told plainly": async ({ ask }) => {
-    live.refusal = "You exceeded your current quota, please check your plan and billing details.";
-    // Those opened ahead before are still good, so they are used up first.
-    for (let i = 0; i < 3 && !/sınırı doldu/.test(await ask("bir şey yap")); i++);
-    assert.match(await ask("bir şey yap"), /dakikalık ücretsiz sınırı doldu/);
-    live.refusal = null;
-  },
-  "words said while the connection is made are not lost": async () => {
-    live.replies["*"] = [finish("Duydum.")];
-    live.opening = 1500;
-    const { sounds } = live.seen;
-    const started = performance.now();
-    await press("Control_L", "Alt_L", "v");
-    await until(() => evaluate("ext._bubble.isVisible"), "the bubble");
-    const shown = performance.now() - started;
-    await until(() => live.seen.sounds > sounds, "the first sound", 80);
-    const waited = performance.now() - started;
-    await sleep(150);
-    // A twentieth of a second each, most of them from before.
-    const heard = (live.seen.sounds - sounds) * 50;
-    assert.ok(shown < 500, `the bubble came after ${shown} ms`);
-    assert.ok(heard > (waited - 600) * 0.8, `${heard} ms of sound after ${waited} ms`);
-    await until(async () => (await bubble()) === "Duydum.", "the answer", 80);
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
-    // Pressed again before it is connected, it ends.
-    await press("Control_L", "Alt_L", "v");
-    await until(() => evaluate("ext._bubble.isVisible"), "the bubble");
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
-    live.opening = 0;
-    return `the bubble after ${Math.round(shown)} ms`;
-  },
-  "a question can be answered aloud": async ({ page }) => {
-    await page.evaluate("document.title = 'Temiz'");
-    const field = await placeOf(page, "[name=message]");
-    live.replies["*"] = [
-      [click(field, "Mesaj yaz"), keys("enter", "mesajı gönderir")], finish("Gönderdim."),
-    ];
-    await press("Control_L", "Alt_L", "v");
-    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
-    live.say("Ev");
-    live.say("et.");
-    await until(async () => /Gönderildi/.test(await title(page)), "the message to be sent");
-    await until(async () => (await bubble()) === "Gönderdim.", "the answer");
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
-  },
-  "a yes in other words is enough, whatever the model makes of it": async ({ page }) => {
-    await page.evaluate("document.title = 'Temiz'");
-    const field = await placeOf(page, "[name=message]");
-    live.replies["*"] = [[click(field, "Mesaj yaz"), write("selam"), keys("enter", "mesajı gönderir")], finish()];
-    await press("Control_L", "Alt_L", "v");
-    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
-    await until(() => evaluate("ext._bubble._view._orb._asking > 0.9"), "the orb to turn red");
-    if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-watch-red.png`);
-    live.say("Evet, gönder.");
-    live.act(finish("İşlem tamamlandı."));
-    await until(async () => /Gönderildi/.test(await title(page)), "the message to be sent");
-    assert.equal(live.seen.outcomes.findLast(({ name }) => name === "finish").error, "kişi programın sorusunu cevaplıyordu, bunu yapma");
-  },
-  "work turns the orb yellow, and it ends without a word": async ({ page }) => {
-    // Still in the conversation of the test before.
-    await until(() => evaluate("ext._bubble._view._orb._kind === 'ready'"), "the end of the work");
-    assert.equal(await bubble(), "Dinliyorum");
-    await until(() => evaluate("ext._bubble._view._orb._busy < 0.05 && ext._bubble._view._orb._asking < 0.05"), "the orb to be blue");
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
-    live.replies["bekle"] = [{ name: "wait", args: { seconds: 1 } }, finish()];
-    const running = assistant.ask("bekle");
-    await until(() => evaluate("ext._bubble._view._orb._busy > 0.9"), "the orb to turn yellow");
-    if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-watch-yellow.png`);
-    assert.equal(await running, "Tamam");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go by itself");
-  },
-  "throwing somebody out is told in full, and a no can say what is wanted instead": async ({ page }) => {
-    await page.evaluate(`(() => {
-      document.title = "Temiz";
-      const button = document.createElement("button");
-      button.id = "throw"; button.textContent = "At";
-      document.querySelector("main").prepend(button);
-    })()`);
-    const at = click(await placeOf(page, "#throw"), "At");
-    const told = { ...at, args: { ...at.args, effect: "Kedi sunucudan atılır" } };
-    live.replies["*"] = [at, told, finish("Atmadım.")];
-    await press("Control_L", "Alt_L", "v");
-    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
-    assert.match(live.seen.outcomes.at(-1).error, /effect alanına/);
-    assert.equal(await bubble(), "Kedi sunucudan atılır. Yapılsın mı? (“At” düğmesi)");
-    live.say("Hayır hayır hayır hayır hayır. Konuşmadan at sadece.");
-    await until(async () => (await bubble()) === "Atmadım.", "the answer");
-    assert.match(live.seen.outcomes.at(-2).error, /bunun yerine şunu istedi: “.*Konuşmadan at sadece/);
-    assert.match(live.seen.requests.at(-1), /^İstek: Duyulan söz .*Konuşmadan at sadece/);
-    assert.equal(await title(page), "Temiz");
-    await page.evaluate("document.querySelector('#throw').remove()");
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
-  },
   "the model can look at the other screen": async ({ ask }) => {
     assert.ok(live.seen.notes.some((note) => /other_screen/.test(note)));
     live.replies["öteki ekran"] = [otherScreen(), click({ x: 0.5, y: 0.5 }, "duvar kağıdı"), finish()];
@@ -380,25 +237,6 @@ const tests = {
     await ask("bu ekran");
     assert.ok((await evaluate("global.get_pointer()"))[0] < 1280);
   },
-  "a request for several things is checked before it ends": async ({ ask }) => {
-    live.replies["bütün pencereleri kapat"] = [{ name: "wait", args: { seconds: 0.2 } }, finish(), finish()];
-    assert.equal(await ask("bütün pencereleri kapat"), "Tamam");
-    assert.match(live.seen.requests.at(-1), /Şu an açık uygulamalar: .*Brave.*Tek tek bak/s);
-    assert.deepEqual(live.seen.setup.inputAudioTranscription.languageCodes, ["tr-TR"]);
-    assert.ok(live.seen.setup.inputAudioTranscription.customVocabulary.some((name) => /Brave Web/.test(name)));
-  },
-  "no is a no, also aloud": async ({ page }) => {
-    await page.evaluate("document.title = 'Temiz'");
-    const field = await placeOf(page, "[name=message]");
-    live.replies["*"] = [[click(field, "Mesaj yaz"), keys("enter", "mesajı gönderir")], finish("Göndermedim.")];
-    await press("Control_L", "Alt_L", "v");
-    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
-    live.say("Yok, gönderme.");
-    await until(async () => (await bubble()) === "Göndermedim.", "the answer");
-    assert.doesNotMatch(await title(page), /Gönderildi/);
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
-  },
   "the screen is only shared during a request": async () => {
     await until(() => evaluate("!Main.panel.statusArea.screenSharing?.visible"), "the sharing sign to go");
     const { pictures } = live.seen;
@@ -407,14 +245,5 @@ const tests = {
   },
 };
 
-const live = await startFakeLive({});
-process.env.DICKDIVE_LIVE_MICROPHONE = new URL("support/fake-microphone.mjs", import.meta.url).pathname;
-process.env.PCM16 = "1";
-const assistant = await startAssistant({ braveArgs: ["--ozone-platform=wayland"], live: live.url });
-await until(async () => {
-  await evaluate("const [w] = global.display.get_tab_list(0, null); w?.maximize(); if (w) Main.activateWindow(w);");
-  return assistant.page.evaluate("document.hasFocus()");
-}, "the window to be in front");
-await sleep(400);
 const passed = await runTests(tests, assistant).finally(assistant.close);
 process.exit(passed ? 0 : 1);

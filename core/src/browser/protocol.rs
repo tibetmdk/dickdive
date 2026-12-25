@@ -131,6 +131,15 @@ pub struct Around {
     pub layout: Layout,
 }
 
+/// Passages of the page with the words that were looked for, the best first.
+#[derive(Debug, Deserialize)]
+pub struct FoundWords {
+    pub found: Vec<String>,
+    /// Whether the first one has all of the words.
+    #[serde(default)]
+    pub complete: bool,
+}
+
 /// What to do with something that plays.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

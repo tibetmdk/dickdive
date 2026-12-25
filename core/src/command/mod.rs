@@ -10,6 +10,7 @@ mod converse;
 mod describe;
 mod doer;
 mod effect;
+mod ending;
 mod eyes;
 mod habits;
 mod learn;

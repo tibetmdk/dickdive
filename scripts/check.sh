@@ -55,6 +55,10 @@ watch() {
     SECOND_MONITOR=1024x768 isolated tests/support/shell-session.sh node tests/watch.mjs
 }
 
+talk() {
+    isolated tests/support/shell-session.sh node tests/talk.mjs
+}
+
 aiming() {
     SOUND=1 isolated tests/support/shell-session.sh node tests/aiming.mjs
 }
@@ -72,7 +76,7 @@ together() {
 }
 
 together lint core
-[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch aiming
+[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch talk aiming
 
 [ "$status" = 0 ] && echo "All checks passed" || echo "Checks failed"
 exit "$status"

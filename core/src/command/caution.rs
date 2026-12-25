@@ -103,6 +103,7 @@ pub fn question(deed: &Deed, place: &Surroundings) -> Option<String> {
         | Deed::SetMedia { .. }
         | Deed::OpenApp { .. }
         | Deed::OtherScreen
+        | Deed::FindWords { .. }
         | Deed::Draw { .. }
         | Deed::Wait { .. }
         | Deed::Finish { .. } => None,

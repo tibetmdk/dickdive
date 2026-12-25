@@ -1,0 +1,89 @@
+//! Decides when a request is over, and with which answer.
+
+use anyhow::Result;
+
+use super::progress::is_all_done;
+use super::talk::{clean, is_garbled};
+use super::waiting::tell;
+use super::watch::Watch;
+use crate::live::{Call, Deed};
+use crate::shell::Bubble;
+
+/// Sent when the model ends its turn without finishing the request.
+const REMINDER: &str =
+    "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at.";
+const MAX_REMINDERS: u32 = 3;
+
+impl Watch {
+    /// The model says that it is done. Returns the answer when that is so and
+    /// the request was a typed one.
+    pub(super) async fn finish(&mut self, call: &Call) -> Result<Option<String>> {
+        let Deed::Finish { answer } = Deed::read(call)? else {
+            return Ok(None);
+        };
+        if answer.is_empty() && self.queue.has_begun() && !self.is_checked {
+            self.is_checked = true;
+            let apps = self.doer.hand.running_apps().await.unwrap_or_default();
+            if let Some(check) = is_all_done(&self.talk.request, &apps) {
+                self.has_called = true;
+                self.link.answer(call, &Ok("önce kontrol et".to_owned()));
+                self.ask(&check).await;
+                return Ok(None);
+            }
+        }
+        if is_garbled(&answer) && !self.is_garbled {
+            self.is_garbled = true;
+            let reason = "cevap yarım geldi, yalnızca kısa cevabı yeniden yaz".to_owned();
+            self.has_called = true;
+            self.link.answer(call, &Err(reason));
+            self.ask(REMINDER).await;
+            return Ok(None);
+        }
+        self.link.answer(call, &Ok("gösterildi".to_owned()));
+        let said = self.talk.take_said();
+        Ok(self.answer(match clean(&answer) {
+            // Nothing was done, so it was a question, and it was answered aloud.
+            answer if answer.is_empty() && !self.queue.has_begun() => said,
+            answer => answer,
+        }))
+    }
+
+    /// The model stopped without an answer. What it says aloud is often half a
+    /// sentence, or about something else, so it is asked for a proper one first.
+    pub(super) async fn settle_turn(&mut self) -> Option<String> {
+        let said = self.talk.take_said();
+        // Nothing may have been asked for yet.
+        if self.microphone.is_some() && !(said.is_empty() && self.queue.has_begun()) {
+            return (!said.is_empty()).then(|| self.answer(said)).flatten();
+        }
+        self.reminders += 1;
+        if self.reminders > MAX_REMINDERS {
+            return self.answer(match said.is_empty() {
+                true => "Buna bir cevap bulamadım.".to_owned(),
+                false => said,
+            });
+        }
+        self.ask(REMINDER).await;
+        None
+    }
+
+    /// Ends a typed request. A conversation goes on.
+    fn answer(&mut self, answer: String) -> Option<String> {
+        self.queue.start_over();
+        self.doer.elsewhere.lock().unwrap().take();
+        self.is_checked = false;
+        self.is_garbled = false;
+        self.reminders = 0;
+        self.talk.answer(&answer);
+        if self.microphone.is_none() {
+            return Some(answer);
+        }
+        // The person may want to hear what they asked for.
+        tell(&self.doer.browser, "media.unhush");
+        match answer.is_empty() {
+            true => self.overlay().show_asked("", Bubble::Ready),
+            false => self.overlay().show(Bubble::Listening { said: answer }),
+        }
+        None
+    }
+}

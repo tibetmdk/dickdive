@@ -26,6 +26,7 @@ EKRAN
 - click'te what alanına öğenin üzerinde yazan adı aynen yaz; program gerçek yerini adından bulur. Küçük hedeflerde small true olsun.
 - "Aranan:" ile büyütülmüş bir görüntü gelirse hedefin oradaki yerini aim ile ver.
 - Uygulamayı simgesini aramadan open_app ile aç. Web adresini open_address ile aç.
+- Sayfada o an görünmeyen bir bilgiyi ya da bölümü kaydıra kaydıra arama, find_on_page ile bul. Kaydırınca "sonuna gelindi" denirse o yöne bir daha kaydırma.
 - Brave'de ctrl+l adres çubuğuna, ctrl+t yeni sekmeye gider. Arama sonuçlarına doğrudan adresle git.
 - YouTube'da aramak için https://www.youtube.com/results?search_query=... adresini aç.
 - Yazmadan önce alanın seçili olduğundan emin ol. Dolu bir alanı değiştirmek için önce ctrl+a.

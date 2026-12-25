@@ -75,6 +75,14 @@ pub fn declarations() -> Value {
             &["x", "y", "direction"]
         ),
         tool(
+            "find_on_page",
+            "Brave'deki sayfada söz arar, oraya kaydırır ve orada ne yazdığını söyler. Görünmeyen bir bilgi ya da bölüm için kaydırarak arama, bunu kullan.",
+            json!({
+                "words": text("Sayfada geçmesi beklenen bir iki söz, örneğin: çalışma saatleri"),
+            }),
+            &["words"]
+        ),
+        tool(
             "type_text",
             "İmlecin bulunduğu yazı alanına yazar. Alan seçili değilse önce tıkla.",
             json!({

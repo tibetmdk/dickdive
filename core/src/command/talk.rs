@@ -112,11 +112,18 @@ impl Drop for Talk {
     }
 }
 
-/// Now and then marks meant for the model itself slip into an answer, and what
-/// follows them makes no sense.
+/// Now and then marks meant for the model itself slip into an answer.
+const MARK: &str = "<ctrl";
+
+/// What comes before such a mark is often cut off as well.
+pub fn is_garbled(answer: &str) -> bool {
+    answer.contains(MARK)
+}
+
+/// Leaves out what follows a mark, which makes no sense.
 pub fn clean(answer: &str) -> String {
     answer
-        .split("<ctrl")
+        .split(MARK)
         .next()
         .unwrap_or_default()
         .trim()

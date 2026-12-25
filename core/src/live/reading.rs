@@ -158,6 +158,9 @@ impl Deed {
                     steps,
                 }
             }
+            "find_on_page" => Self::FindWords {
+                words: word(args, "words")?,
+            },
             "type_text" => Self::Type {
                 text: word(args, "text")?,
             },

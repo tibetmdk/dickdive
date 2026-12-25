@@ -11,7 +11,7 @@ use super::aiming::{Aimed, Target, Waiting};
 use super::caution::{Surroundings, question};
 use super::click::question_about_click;
 use super::consent::{Answer, Consent};
-use super::describe::{describe, state_of};
+use super::describe::{describe, passages, state_of};
 use super::scope::unasked;
 use super::sight::Elsewhere;
 use crate::aim::{Finder, Found};
@@ -122,7 +122,8 @@ impl Doer {
         let bubble = self.hand.bubble_areas().await.unwrap_or_default();
         self.overlay.show(Bubble::Working(describe(&deed)));
         let started = Instant::now();
-        let (landed, guessed) = (target.spot(), target.guessed());
+        let guessed = target.guessed();
+        let landed = target.spot().or_else(|| self.leaves_pointer_at(&deed));
         let before = settling.latest();
         let done = self.carry_out(deed.clone(), target).await?;
         let work = started.elapsed();
@@ -142,7 +143,7 @@ impl Doer {
         tracing::info!(?person, ?work, ?screen, "did it");
         match guessed {
             Some(spot) => self.check_click(deed, spot, before, settled).await,
-            None => Ok(Done::Said(done)),
+            None => self.check_scroll(&deed, before, settled, done).await,
         }
     }
 
@@ -187,6 +188,14 @@ impl Doer {
             }
             Deed::Scroll { at, down, steps } => {
                 self.hand.scroll(self.on_screen(at), down, steps).await?;
+            }
+            Deed::FindWords { words } => {
+                let front = self.hand.front_window().await?;
+                ensure!(
+                    front.class == BROWSER_CLASS,
+                    "bu yalnızca Brave'de olur, burada kaydırarak ara"
+                );
+                return Ok(passages(&words, &self.browser.find_words(&words).await?));
             }
             Deed::Type { text } => {
                 self.hand.write(&text).await?;

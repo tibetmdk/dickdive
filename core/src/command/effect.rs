@@ -39,7 +39,10 @@ fn starts(deed: &Deed) -> Duration {
         deed if loading_keys(deed).is_some() => 700,
         Deed::Click { .. } | Deed::Aim { .. } => 500,
         Deed::Drag { .. } | Deed::Scroll { .. } | Deed::Type { .. } | Deed::Press { .. } => 300,
-        Deed::SetSlider { .. } | Deed::OpenApp { .. } | Deed::OpenAddress { .. } => 200,
+        Deed::FindWords { .. }
+        | Deed::SetSlider { .. }
+        | Deed::OpenApp { .. }
+        | Deed::OpenAddress { .. } => 200,
         // Their effect is not on the screen, or it was already waited for.
         Deed::SetSystem { .. } | Deed::SetMedia { .. } | Deed::Draw { .. } => 100,
         Deed::OtherScreen | Deed::Wait { .. } | Deed::Finish { .. } => 0,
@@ -49,7 +52,8 @@ fn starts(deed: &Deed) -> Duration {
 impl Doer {
     /// `spot` is where was clicked.
     pub(super) fn effect_of(&self, deed: &Deed, spot: Option<Point>) -> Effect {
-        let button = spot.map(|(x, y)| {
+        let is_click = matches!(deed, Deed::Click { .. });
+        let button = spot.filter(|_| is_click).map(|(x, y)| {
             self.in_picture(Rect {
                 x: x - BUTTON.0,
                 y: y - BUTTON.1,
@@ -60,6 +64,14 @@ impl Doer {
         Effect {
             starts: starts(deed),
             button,
+        }
+    }
+
+    /// Where the pointer is after something else than a click.
+    pub(super) fn leaves_pointer_at(&self, deed: &Deed) -> Option<Point> {
+        match deed {
+            Deed::Scroll { at, .. } | Deed::Drag { to: at, .. } => Some(self.on_screen(*at)),
+            _ => None,
         }
     }
 

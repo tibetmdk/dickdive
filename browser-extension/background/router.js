@@ -11,6 +11,7 @@ const handlers = {
   "page.back": goBack,
   "page.settle": settle,
   "page.screenshot": takeScreenshot,
+  "page.find": (params) => callPage("find", params),
   "page.focus": (params) => callPage("focused", params),
   "place.name": (params) => callPage("nameAt", params),
   "place.around": (params) => callPage("around", params),

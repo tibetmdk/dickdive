@@ -13,8 +13,8 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
 use super::protocol::{
-    Around, Focus, Inspected, Media, MediaCommand, Named, Page, Place, Rect, Request, Response,
-    Revealed, Screenshot, Snapshot, Stale,
+    Around, Focus, FoundWords, Inspected, Media, MediaCommand, Named, Page, Place, Rect, Request,
+    Response, Revealed, Screenshot, Snapshot, Stale,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -73,6 +73,11 @@ impl BrowserLink {
 
     pub async fn focus(&self) -> Result<Focus> {
         self.request("page.focus", json!({})).await
+    }
+
+    /// Goes to where some words are on the page in front.
+    pub async fn find_words(&self, words: &str) -> Result<FoundWords> {
+        self.request("page.find", json!({ "words": words })).await
     }
 
     /// The name of what is at a place on the page in front.

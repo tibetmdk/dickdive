@@ -58,6 +58,10 @@ pub enum Deed {
         down: bool,
         steps: u32,
     },
+    /// Goes to where some words are on the page in Brave.
+    FindWords {
+        words: String,
+    },
     Type {
         text: String,
     },

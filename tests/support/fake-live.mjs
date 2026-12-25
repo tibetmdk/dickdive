@@ -104,5 +104,7 @@ export const setMedia = (action, args) => call("set_media", { action, ...args })
 export const write = (text) => call("type_text", { text });
 export const press = (keys, effect) => call("press_keys", { keys, effect });
 export const openApp = (name) => call("open_app", { name });
+export const findOnPage = (words) => call("find_on_page", { words });
+export const scroll = ({ x, y }, direction, steps) => call("scroll", { x: Math.round(x * 1000), y: Math.round(y * 1000), direction, steps });
 export const otherScreen = () => call("other_screen", {});
 export const finish = (answer) => call("finish", { answer });
