@@ -1,9 +1,13 @@
 //! Compares names the way people do.
 
+use super::signs::is_sign_for;
 use crate::command::fold;
 
 /// Names at least this much alike mean the same thing.
 pub const ALIKE: f64 = 0.5;
+
+/// For a sign that people have a word for.
+const SIGN: f64 = 0.9;
 
 /// Words that say what kind of thing it is rather than what it is called.
 const KINDS: [&str; 14] = [
@@ -19,6 +23,9 @@ pub fn likeness(what: &str, name: &str) -> f64 {
     }
     if what == name {
         return 1.0;
+    }
+    if is_sign_for(&name, &what) {
+        return SIGN;
     }
     let (what, name) = (words(&what), words(&name));
     if what.is_empty() || name.is_empty() {

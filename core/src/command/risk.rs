@@ -127,12 +127,19 @@ pub fn is_risky_name(name: &str) -> bool {
         .split(|letter: char| !letter.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .peekable();
-    words.peek().is_none()
+    words.peek().is_none() && !is_harmless_sign(&name)
         || ends_in_throwing(&name)
         || ORDERING.iter().any(|it| name.contains(it))
         || words.any(|word| {
             WHOLE_WORDS.contains(&word) || TURKISH_STEMS.iter().any(|stem| word.starts_with(stem))
         })
+}
+
+/// Whether there is nothing but signs that only unfold or count. An arrow may be
+/// what sends a message.
+fn is_harmless_sign(name: &str) -> bool {
+    const HARMLESS: &str = "+-−–‹›▲▼▸▾◂▴▹▿⋮⋯…☰≡⚙🔍🔎\u{fe0f} ";
+    !name.is_empty() && name.chars().all(|sign| HARMLESS.contains(sign))
 }
 
 /// An address can carry away what the model has read. Those with room for that
@@ -173,6 +180,10 @@ mod tests {
             "At",
             "Sunucudan At",
             "MilfShaker kullanıcısını at düğmesi",
+            "↑",
+            "→",
+            "♡",
+            "🗑",
             "Engelle",
             "Yasakla",
             "Ban",
@@ -195,6 +206,9 @@ mod tests {
             "Siparişlerim",
             "Atatürk",
             "Kategoriler",
+            "+",
+            "⋮",
+            "⚙️",
             "Model",
         ] {
             assert!(!is_risky_name(name), "{name}");

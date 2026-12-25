@@ -7,6 +7,7 @@ mod choose;
 mod finder;
 mod likeness;
 mod rows;
+mod signs;
 
 pub use finder::{Finder, Found, Slider};
 pub use likeness::is_same_word;
