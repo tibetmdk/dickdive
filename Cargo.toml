@@ -11,3 +11,10 @@ lto = "thin"
 # Far too slow without optimisation, and never debugged here.
 [profile.dev.package.whisper-rs-sys]
 opt-level = 3
+
+# Working on pictures takes too long otherwise, even for tests.
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+
+[profile.dev.package.jpeg-encoder]
+opt-level = 3

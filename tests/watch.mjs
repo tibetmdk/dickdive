@@ -1,7 +1,7 @@
 // The assistant working on the screen itself: the real pointer, the real
 // keyboard and real windows, with a stand-in for the model that watches.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -50,8 +50,32 @@ const tests = {
   "the model sees the screen with the request and after each step": async () => {
     assert.ok(live.seen.pictures > 0);
     assert.deepEqual(live.seen.blind, []);
-    assert.match(live.seen.requests[1], /^İstek: giriş yap\nEkranın şimdiki hâli/);
+    assert.match(live.seen.requests[1], /^İstek: giriş yap\nSon adım: click “Giriş yap”: .+\nEkranın şimdiki hâli bu\. Önce/);
     assert.equal(live.seen.key, "test-key");
+  },
+  "the model does not get to read our own bubble": async ({ ask, page }) => {
+    // The bubble has to say something while the picture is taken.
+    live.replies["öneriyi kapat"] = [{ name: "wait", args: { seconds: 0.3 } }, { name: "wait", args: { seconds: 2 } }];
+    const running = ask("öneriyi kapat");
+    await until(() => live.seen.requests.at(-1).startsWith("İstek: öneriyi kapat"), "the second picture");
+    const areas = await evaluate("globalThis.areas = ext._bubble.areas; areas");
+    assert.equal(areas.length, 2);
+    if (process.env.SCREENSHOT) writeFileSync(`${process.env.SCREENSHOT}-seen.jpg`, Buffer.from(live.seen.picture, "base64"));
+    const others = await page.evaluate(`(async () => {
+      const image = await createImageBitmap(await (await fetch("data:image/jpeg;base64,${live.seen.picture}")).blob());
+      const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      canvas.drawImage(image, 0, 0);
+      const scale = image.width / 1280;
+      return ${JSON.stringify(areas)}.map(({ x, y, width, height }) => {
+        const { data } = canvas.getImageData(x * scale, y * scale, width * scale, height * scale);
+        let others = 0;
+        for (let i = 0; i < data.length; i += 4) others += Math.abs(data[i] - 73) + Math.abs(data[i + 1] - 157) + Math.abs(data[i + 2] - 232) > 40;
+        return others;
+      });
+    })()`);
+    assert.deepEqual(others, areas.map(() => 0));
+    await press("Escape");
+    await running;
   },
   "what happened can be looked up later": async ({ journal }) => {
     const day = join(journal, readdirSync(journal)[0]);
@@ -146,14 +170,16 @@ const tests = {
   },
   "the moving orb is no change of the screen": async ({ ask, page }) => {
     await page.evaluate("document.activeElement.blur()");
-    live.replies["izle"] = [{ name: "wait", args: { seconds: 4 } }, finish("Bitti.")];
+    live.replies["izle"] = [{ name: "wait", args: { seconds: 7 } }, finish("Bitti.")];
     const running = ask("izle");
     await until(async () => (await bubble()) === "Bekliyorum…", "the step to be shown");
     await sleep(1500);
     const phase = () => evaluate("ext._bubble._view._orb._phase");
     const [{ pictures }, before] = [live.seen, await phase()];
     await sleep(2000);
-    assert.equal(live.seen.pictures, pictures);
+    const after = live.seen.pictures;
+    assert.equal(await bubble(), "Bekliyorum…", "the step ended too early to tell");
+    assert.equal(after, pictures);
     assert.ok((await phase()) > before + 1, "the orb stands still");
     await running;
   },

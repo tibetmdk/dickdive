@@ -77,6 +77,16 @@ export class BubbleView {
         return {x: x + (WIDTH - ORB_SIZE) / 2, y, width: ORB_SIZE, height: ORB_SIZE};
     }
 
+    /** Where the parts with text are. None while nothing is shown. */
+    get areas() {
+        return [this._pill, this._mine, this._theirs]
+            .filter(({actor}) => actor.mapped)
+            .map(({actor}) => {
+                const {origin, size} = actor.get_transformed_extents();
+                return {x: origin.x, y: origin.y, width: size.width, height: size.height};
+            });
+    }
+
     show(kind, asked, text) {
         const isStep = kind === 'working';
         this._pill.show(kind, isStep ? text : '');

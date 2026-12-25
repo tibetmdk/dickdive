@@ -9,6 +9,7 @@ use tokio::time::{Instant, timeout};
 use super::aiming::{Aimed, Target, Waiting};
 use super::caution::{Surroundings, question};
 use super::consent::Consent;
+use super::scope::unasked;
 use crate::aim::{Finder, Found};
 use crate::browser::{BrowserLink, Media, Rect};
 use crate::live::{Button, Deed, Point};
@@ -52,7 +53,7 @@ pub struct Doer {
 
 impl Doer {
     /// Does one thing and waits until its effect can be seen.
-    pub async fn perform(self, deed: Deed, settling: Settling) -> Result<Done> {
+    pub async fn perform(self, deed: Deed, request: &str, settling: Settling) -> Result<Done> {
         let (deed, target) = match self.take_aim(deed).await? {
             Aimed::At(deed, target) => (deed, target),
             Aimed::Unsure(done) => return Ok(done),
@@ -74,7 +75,8 @@ impl Doer {
             );
         }
         let asked_at = Instant::now();
-        if let Some(question) = question(&deed, &place) {
+        let question = question(&deed, &place).or_else(|| unasked(&deed, request));
+        if let Some(question) = question {
             self.overlay.show(Bubble::Question(question));
             ensure!(self.consent.wait().await, "kişi buna izin vermedi, vazgeç");
         }

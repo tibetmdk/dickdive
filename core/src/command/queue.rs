@@ -7,6 +7,7 @@ use futures_util::future::BoxFuture;
 use tokio::time::Instant;
 
 use super::doer::{Doer, Done};
+use super::progress::Circles;
 use super::scope::overreach;
 use crate::live::{Call, Deed};
 use crate::senses::Screen;
@@ -31,6 +32,7 @@ pub struct Queue {
     running: Option<BoxFuture<'static, (Call, Outcome)>>,
     /// Done for the current request.
     count: u32,
+    circles: Circles,
 }
 
 impl Queue {
@@ -50,6 +52,7 @@ impl Queue {
     /// The next deeds belong to a new request.
     pub fn start_over(&mut self) {
         self.count = 0;
+        self.circles.start_over();
     }
 
     /// Whether anything was done for the current request.
@@ -79,16 +82,19 @@ impl Queue {
         let (doer, request) = (doer.clone(), request.to_owned());
         let settling = screen.settling();
         let is_too_much = self.count > MAX_DEEDS;
+        let deed = Deed::read(&call);
+        let refusal = deed.as_ref().ok().and_then(|deed| {
+            overreach(deed, &request).or_else(|| self.circles.refuse(deed, &request))
+        });
         self.running = Some(Box::pin(async move {
             let outcome = async {
                 if is_too_much {
                     bail!("bu istek için çok fazla adım atıldı, finish ile bitir");
                 }
-                let deed = Deed::read(&call)?;
-                if let Some(reason) = overreach(&deed, &request) {
+                if let Some(reason) = refusal {
                     bail!(reason);
                 }
-                doer.perform(deed, settling).await
+                doer.perform(deed?, &request, settling).await
             };
             let outcome = outcome.await.map_err(|error| format!("{error:#}"));
             (call, outcome)

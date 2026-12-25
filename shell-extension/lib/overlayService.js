@@ -29,6 +29,9 @@ const INTERFACE = `
       <arg type="d" direction="out" name="width"/>
       <arg type="d" direction="out" name="height"/>
     </method>
+    <method name="BubbleAreas">
+      <arg type="a(dddd)" direction="out" name="areas"/>
+    </method>
     <method name="HideBubble"/>
     <method name="InsertText">
       <arg type="s" direction="in" name="text"/>
@@ -150,6 +153,11 @@ export class OverlayService {
     OrbArea() {
         const {x, y, width, height} = this._bubble.orbArea;
         return [x, y, width, height];
+    }
+
+    /** Everything of the bubble that can be read, for leaving it out of pictures. */
+    BubbleAreas() {
+        return this._bubble.areas.map(({x, y, width, height}) => [x, y, width, height]);
     }
 
     HideBubble() {

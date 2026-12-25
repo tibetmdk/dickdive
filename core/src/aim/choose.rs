@@ -46,9 +46,11 @@ pub fn choose<'a>(targets: &'a [Target], at: Spot, what: &str) -> Option<&'a Tar
 }
 
 /// Whether knowing this is enough to hit something small. A picture or a map
-/// knows its own place, but not that of what is drawn in it.
+/// knows its own place, but not that of what is drawn in it. Something small by
+/// another name may be the neighbour, or the same thing in another language.
 pub fn pins_down(target: &Target, what: &str) -> bool {
-    is_small(target.area) || target.track.is_some() || is_called(target, what)
+    let is_nameless = is_small(target.area) && target.name.trim().is_empty();
+    is_nameless || target.track.is_some() || is_called(target, what)
 }
 
 pub fn is_called(target: &Target, what: &str) -> bool {
@@ -245,6 +247,9 @@ mod tests {
         assert!(!pins_down(&map, "kırmızı nokta"));
         assert!(pins_down(&map, "harita"));
         assert!(pins_down(&target("", 0.0, 0.0, 20.0, 20.0), "nokta"));
+        // As it really happened on YouTube.
+        let translate = target("Türkçe diline çevir", 40.0, 555.0, 110.0, 18.0);
+        assert!(!pins_down(&translate, "Like comment by @emilio"));
     }
 
     #[test]

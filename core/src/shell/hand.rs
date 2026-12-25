@@ -94,6 +94,18 @@ impl Hand {
         self.0.closeup(x, y, width, height).await.map_err(plain)
     }
 
+    /// The parts of our own bubble with something to read in them.
+    pub async fn bubble_areas(&self) -> Result<Vec<Rect>> {
+        let areas = self.0.bubble_areas().await.map_err(plain)?;
+        let rect = |(x, y, width, height)| Rect {
+            x,
+            y,
+            width,
+            height,
+        };
+        Ok(areas.into_iter().map(rect).collect())
+    }
+
     pub async fn front_window(&self) -> Result<FrontWindow> {
         let (class, wants_password) = self.0.front_window().await.map_err(plain)?;
         Ok(FrontWindow {

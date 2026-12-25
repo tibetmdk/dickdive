@@ -124,11 +124,27 @@ const tests = {
     assert.deepEqual(await hits(page), [[200, 100]]);
     assert.match(live.seen.requests.at(-2), /Aranan: nokta/);
     // Nothing to complain about, and large things are clicked right away.
-    assert.equal(lastOutcome().done, "yapıldı");
+    assert.equal(lastOutcome().done, "tıklandı, ekran değişti");
     live.replies["alana bas"] = [click(onScreen(x, y), "alan"), finish("Bastım.")];
     const before = live.seen.requests.length;
     await ask("alana bas");
     assert.equal(live.seen.requests.length, before + 2);
+  },
+  "a small button by another name is looked at more closely": async ({ ask, page }) => {
+    await put(page, small("Türkçe diline çevir", 100) + small("Bu yorumu beğen", 140));
+    // On the wrong one, and in another language, as it really happened.
+    const [guess, target] = [await fromPage(500 + 108, 250 + 28), await fromPage(500 + 148, 250 + 28)];
+    live.replies["beğen"] = [clickSmall(onScreen(...guess), "Like comment"), aim(inCloseup(guess, target)), finish("Beğendim.")];
+    await ask("beğen");
+    assert.equal(await title(page), "Bu yorumu beğen");
+  },
+  "clicking the same thing again and again is stopped": async ({ ask, page }) => {
+    await putCanvas(page);
+    const place = onScreen(...(await fromPage(500 + 100, 250 + 100)));
+    live.replies["öneriyi kapat"] = [...Array.from({ length: 3 }, () => click(place, "çarpı")), finish("Kapattım.")];
+    await ask("öneriyi kapat");
+    assert.match(lastOutcome().error, /zaten 2 kez tıklandı/);
+    assert.equal((await hits(page)).length, 2);
   },
   "a click without any effect is noticed and corrected": async ({ ask, page }) => {
     await putCanvas(page);
@@ -140,7 +156,7 @@ const tests = {
     await ask("ıska");
     assert.match(live.seen.requests.at(-2), /büyük ihtimalle ıskalandı/);
     assert.deepEqual(await hits(page), [[180, 100]]);
-    assert.equal(lastOutcome().done, "yapıldı");
+    assert.equal(lastOutcome().done, "tıklandı, ekran değişti");
     // The second time in vain is the last one.
     live.replies["hep ıska"] = [
       clickSmall(onScreen(...beside), "leke"), aim(inCloseup(beside, beside)), aim(inCloseup(beside, beside)), finish("Yapamadım."),

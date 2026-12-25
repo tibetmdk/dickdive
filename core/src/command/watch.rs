@@ -9,11 +9,13 @@ use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until};
 
 use super::doer::{Doer, Done};
 use super::notes::Notes;
+use super::progress::next;
 use super::queue::{Outcome, Queue, told};
+use super::sight::Sight;
 use super::talk::{Talk, clean};
 use crate::browser::BrowserLink;
 use crate::live::{Call, Deed, Event, Link};
-use crate::senses::{Microphone, Picture, Screen, loudness};
+use crate::senses::{Microphone, Screen, loudness};
 use crate::shell::{Bubble, Overlay};
 
 /// The model takes no more pictures than this.
@@ -23,8 +25,6 @@ const SILENCE: Duration = Duration::from_secs(20);
 /// A conversation ends when nothing was said or done for this long.
 const LULL: Duration = Duration::from_secs(15);
 
-/// Sent with the picture after each step.
-const NEXT: &str = "Ekranın şimdiki hâli bu. Sıradaki adımı at, istek tamamsa finish'i çağır.";
 /// Sent when the model ends its turn without finishing the request.
 const REMINDER: &str =
     "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at.";
@@ -38,11 +38,10 @@ pub enum Wish<'a> {
 
 pub struct Watch {
     link: Link,
-    screen: Screen,
+    sight: Sight,
     doer: Doer,
     microphone: Option<Microphone>,
     queue: Queue,
-    shown: Picture,
     /// The last picture was an enlarged one, and no other may come between.
     is_close: bool,
     talk: Talk,
@@ -60,11 +59,10 @@ impl Watch {
         Self {
             talk: Talk::new(notes, doer.consent.clone()),
             link,
-            screen,
+            sight: Sight::new(screen),
             doer,
             microphone: None,
             queue: Queue::default(),
-            shown: Picture::default(),
             is_close: false,
             reminders: 0,
             active_at: Instant::now(),
@@ -77,10 +75,10 @@ impl Watch {
         match wish {
             Wish::Typed(request) => {
                 self.talk.hear(request);
-                self.ask(request);
+                self.ask(request).await;
             }
             Wish::Spoken => {
-                self.show_screen();
+                self.show_screen().await;
                 self.microphone = Some(Microphone::open()?);
                 self.show_listening();
                 tell(&self.doer.browser, "media.hush");
@@ -97,20 +95,24 @@ impl Watch {
         let mut pictures = interval(BETWEEN_PICTURES);
         pictures.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
-            self.queue
-                .start_next(&self.doer, &self.screen, &self.talk.request, self.asked_at);
+            self.queue.start_next(
+                &self.doer,
+                &self.sight.screen,
+                &self.talk.request,
+                self.asked_at,
+            );
             let patience = self.patience();
             tokio::select! {
                 event = self.link.next() => {
-                    if let Some(answer) = self.take_in(event?)? {
+                    if let Some(answer) = self.take_in(event?).await? {
                         return Ok(Some(answer));
                     }
                 }
                 (call, outcome) = self.queue.finished() => {
                     self.follow_window().await;
-                    self.report(&call, &outcome);
+                    self.report(&call, &outcome).await;
                 }
-                _ = pictures.tick() => self.show_screen(),
+                _ = pictures.tick() => self.show_screen().await,
                 sound = listen(&mut self.microphone) => self.hear(&sound?),
                 () = until(self.talk.reply_ends()) => self.talk.take_reply(),
                 () = sleep_until(patience), if !self.queue.is_running() => {
@@ -132,13 +134,13 @@ impl Watch {
             return;
         }
         match Screen::watch(&now).await {
-            Ok(screen) => (self.screen, self.doer.screen) = (screen, now),
+            Ok(screen) => (self.sight.screen, self.doer.screen) = (screen, now),
             Err(error) => tracing::warn!("cannot look at the other screen: {error:#}"),
         }
     }
 
     /// Tells the model how it went, and shows what it looks like now.
-    fn report(&mut self, call: &Call, outcome: &Outcome) {
+    async fn report(&mut self, call: &Call, outcome: &Outcome) {
         self.active_at = Instant::now();
         if let Err(reason) = outcome {
             tracing::warn!("deed failed: {reason}");
@@ -158,13 +160,12 @@ impl Watch {
             return;
         }
         if !self.queue.is_busy() {
-            // Repeated, because the model forgets the beginning of long tasks.
-            self.ask(&format!("İstek: {}\n{NEXT}", self.talk.request.trim()));
+            self.ask(&next(&self.talk.request, call, outcome)).await;
         }
     }
 
     /// Returns the answer when a typed request ends with this event.
-    fn take_in(&mut self, event: Event) -> Result<Option<String>> {
+    async fn take_in(&mut self, event: Event) -> Result<Option<String>> {
         self.active_at = Instant::now();
         self.is_close = false;
         match event {
@@ -182,7 +183,7 @@ impl Watch {
             }
             Event::Said(words) => self.talk.say(&words),
             Event::TurnOver if self.queue.is_busy() => {}
-            Event::TurnOver => return Ok(self.settle_turn()),
+            Event::TurnOver => return Ok(self.settle_turn().await),
             Event::Ready => {}
         }
         Ok(None)
@@ -199,7 +200,7 @@ impl Watch {
 
     /// The model stopped without an answer. What it says aloud is often half a
     /// sentence, or about something else, so it is asked for a proper one first.
-    fn settle_turn(&mut self) -> Option<String> {
+    async fn settle_turn(&mut self) -> Option<String> {
         let said = self.talk.take_said();
         // Nothing may have been asked for yet.
         if self.microphone.is_some() && !(said.is_empty() && self.queue.has_begun()) {
@@ -212,13 +213,13 @@ impl Watch {
                 false => said,
             });
         }
-        self.ask(REMINDER);
+        self.ask(REMINDER).await;
         None
     }
 
-    fn ask(&mut self, text: &str) {
-        self.shown = self.screen.latest();
-        self.link.ask(text, &self.shown);
+    async fn ask(&mut self, text: &str) {
+        let picture = self.sight.look(&self.doer.hand, &self.doer.screen).await;
+        self.link.ask(text, &picture);
         self.asked_at = Instant::now();
     }
 
@@ -247,11 +248,13 @@ impl Watch {
             .show_asked(&self.talk.request, Bubble::Listening { said });
     }
 
-    fn show_screen(&mut self) {
-        let latest = self.screen.latest();
-        if latest != self.shown && !self.is_close {
-            self.link.show(&latest);
-            self.shown = latest;
+    async fn show_screen(&mut self) {
+        if self.is_close {
+            return;
+        }
+        let (hand, screen) = (&self.doer.hand, &self.doer.screen);
+        if let Some(picture) = self.sight.look_again(hand, screen).await {
+            self.link.show(&picture);
         }
     }
 

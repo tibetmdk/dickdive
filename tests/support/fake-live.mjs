@@ -9,7 +9,7 @@ import { startSocketServer } from "./web-socket.mjs";
  * model hear further words.
  */
 export async function startFakeLive(replies) {
-  const seen = { requests: [], outcomes: [], pictures: 0, sounds: 0, notes: [], blind: [], key: null };
+  const seen = { requests: [], outcomes: [], pictures: 0, picture: null, sounds: 0, notes: [], blind: [], key: null };
   let say;
   let calls = 0;
 
@@ -40,8 +40,11 @@ export async function startFakeLive(replies) {
         // Something to know, not something to do.
         if (!clientContent.turnComplete) return seen.notes.push(parts[0].text);
         const request = parts.find((part) => part.text).text;
-        if (parts.some((part) => part.inlineData)) seen.pictures++;
-        else seen.blind.push(request);
+        const picture = parts.find((part) => part.inlineData)?.inlineData.data;
+        if (picture) {
+          seen.pictures++;
+          seen.picture = picture;
+        } else seen.blind.push(request);
         return start(request);
       }
       if (realtimeInput?.video) seen.pictures++;

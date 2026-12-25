@@ -71,6 +71,8 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Büyütülmüş görüntü karedir. Geniş görüntüde model bazen yüksekliği, resim kareymiş
   gibi sayıp yukarı kaydı.
 
+- Küçük bir düğmenin adı uymuyorsa mıknatıs karar vermez, yakından bakılır. Model
+  "Like" derken sayfada "beğen" yazabilir, yandaki düğme de başka bir şey olabilir.
 - Uygulamaların bildirdiği yerler 24 piksele kadar kayıktır, "burada ne var"
   sorusuna da aynı kayık yerlerle cevap verirler. Bu yüzden düğmeye uygulamanın
   kendisi basar, imleç yalnızca gösterir. Aynı addan iki tane varsa basmaz.
@@ -97,7 +99,17 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Top (`orbEffect.js`) ekran kartında çizilir ve hiç durmaz. Modele giden görüntüde
   üstü sabit bir kareyle örtülür. Yoksa ekran hiç durulmamış görünür: her adım
   0,4 saniye uzar ve her saniye boşuna bir görüntü gider.
+- Balonun yazıları modele giden görüntüde düz maviyle örtülür (`sight.rs`, 10 ms).
+  Model "çeviri önerisini kapat" yazan balonu, kapanmamış öneri sanıp etrafı
+  kurcalamıştı.
 - El tıklarken durdurma düğmesi tıklamayı alttaki pencereye geçirir.
+
+**Bitirmek**
+
+- Her adımdan sonra önce "istenen oldu mu" diye sorulur, sonra sıradaki adım istenir.
+  Tersi sırada model bitmiş işi bozuyordu.
+- Aynı yere üçüncü tıklama bir kez geri çevrilir, altıncısı reddedilir
+  (`progress.rs`). İstekte sayı ya da "defa", "kadar" gibi bir söz varsa sayılmaz.
 
 **Hatırlamak**
 
@@ -123,6 +135,7 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Düğmenin adı Brave'e de sorulur; modelin zararsız bir ad vermesi yetmez.
 - Enter mesaj gönderebilir, komut çalıştırabilir. Arama kutusu ve adres çubuğu
   gibi bilinen yerler dışında sorulur.
+- Kişi istemediği hâlde bir sekme ya da pencere kapatılacaksa sorulur.
 - Fareyi ve klavyeyi eklentiden yalnızca dickdive isteyebilir.
 - Codex'in araçları kapalıdır; dosyalara ve komutlara erişemez, yalnızca cevap verir.
 - Brave çekirdeğe native messaging ile bağlanır, web sayfaları ulaşamaz.

@@ -48,6 +48,11 @@ export class Bubble {
         return this._view.orbArea;
     }
 
+    /** Where there is something to read. */
+    get areas() {
+        return this._view.areas;
+    }
+
     /**
      * Shows what the person asked for and what the assistant says to it. `kind`
      * is what is going on: "listening", "working", "question" or "answer".

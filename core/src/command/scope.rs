@@ -22,10 +22,65 @@ pub fn overreach(deed: &Deed, request: &str) -> Option<&'static str> {
     )
 }
 
+/// Combinations that close a tab, a window or a whole program.
+const CLOSING_KEYS: [&str; 5] = ["ctrl+w", "ctrl+f4", "ctrl+shift+w", "alt+f4", "ctrl+q"];
+/// What the person may call the things that are closed.
+const CLOSABLE: [&str; 9] = [
+    "sekme", "pencere", "brave", "tarayici", "uygulama", "program", "bunu", "sunu", "hepsi",
+];
+
+/// Returns the question to ask before a tab or window is closed that nobody
+/// wanted closed. What was being written in it would be gone.
+pub fn unasked(deed: &Deed, request: &str) -> Option<String> {
+    let request = fold(request);
+    let wants_closing = request.contains("kapa");
+    let names_it = CLOSABLE.iter().any(|word| request.contains(word));
+    match deed {
+        Deed::Click { what, .. } => {
+            let name = fold(what);
+            let closes = ["kapa", "carpi", "close"]
+                .iter()
+                .any(|it| name.contains(it));
+            (closes && name.contains("sekme") && !(wants_closing && names_it))
+                .then(|| format!("Sekme kapatılsın mı? ({what})"))
+        }
+        Deed::Press { keys, effect } => {
+            let keys = keys.join("+");
+            (CLOSING_KEYS.contains(&keys.as_str()) && !wants_closing)
+                .then(|| format!("{keys} ile kapatılsın mı? ({effect})"))
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::live::Button;
     use crate::system::Change;
+
+    #[test]
+    fn asks_before_closing_what_nobody_wanted_closed() {
+        let click = |what: &str| Deed::Click {
+            at: (0.1, 0.1),
+            what: what.to_owned(),
+            button: Button::Left,
+            times: 1,
+            small: true,
+        };
+        let cross = click("Video sekmesinin kapatma çarpısı");
+        assert!(unasked(&cross, "Tamam, tekrar videoya gel").is_some());
+        assert!(unasked(&cross, "YouTube'un sesini kapat").is_some());
+        assert!(unasked(&cross, "Şu sekmeyi kapat").is_none());
+        assert!(unasked(&click("YouTube sekmesi"), "YouTube'a geç").is_none());
+        assert!(unasked(&click("çeviri önerisini kapatma çarpısı"), "öneriyi kapat").is_none());
+        let keys = Deed::Press {
+            keys: vec!["ctrl".into(), "w".into()],
+            effect: "sekmeyi kapatır".into(),
+        };
+        assert!(unasked(&keys, "videoya dön").is_some());
+        assert!(unasked(&keys, "sekmeyi kapat").is_none());
+    }
 
     #[test]
     fn leaves_the_computer_alone_when_a_video_is_meant() {

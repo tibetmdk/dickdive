@@ -31,7 +31,7 @@ impl Doer {
         let left = self.pointer.lock().unwrap().replace(spot);
         let missed = self.missed.lock().unwrap().take();
         if has_changed(before, after, self.ours(spot, left)).await {
-            return Ok(Done::Said("yapıldı".to_owned()));
+            return Ok(Done::Said("tıklandı, ekran değişti".to_owned()));
         }
         let Deed::Click { what, small, .. } = &click else {
             return Ok(Done::Said("yapıldı".to_owned()));

@@ -14,6 +14,9 @@ pub trait Overlay {
 
     /// The part of the screen where the bubble never stands still.
     fn orb_area(&self) -> zbus::Result<(f64, f64, f64, f64)>;
+
+    /// The parts of the bubble that can be read.
+    fn bubble_areas(&self) -> zbus::Result<Vec<(f64, f64, f64, f64)>>;
     fn hide_bubble(&self) -> zbus::Result<()>;
 
     /// Types a text into the application in front.
