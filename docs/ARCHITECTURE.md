@@ -120,14 +120,17 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
   Tersi sırada model bitmiş işi bozuyordu.
 - Bir işe ikinci kez girişmeden önce ekran, modelin karar verdiği görüntüyle
   karşılaştırılır. Geç açılan bir menü ya da geç giden bir mesaj böyle fark edilir.
-- Modele neye basıldığı adıyla söylenir. "Tıklandı" demek yetmiyordu.
+- Modele neye ve ne için basıldığı söylenir. "Tıklandı" demek yetmiyordu; listedeki
+  kalplerin hepsinin adı aynıdır.
 - Enter, geri gitme gibi tuşlardan sonra ekrana biraz daha geç bakılır (`effect.rs`).
 - "Hepsi", "hariç" gibi birden çok iş isteyen sözlerde ilk `finish` kabul edilmez, açık
   uygulamalar söylenip bir kez daha baktırılır.
 - İş bitince cevap istenmez, top parlar (`Bubble::Ready`). Sorulara cevap verilir.
 - "Biraz daha" bir kez kaydırmaktır.
-- Aynı yere üçüncü tıklama bir kez geri çevrilir, altıncısı reddedilir
-  (`circles.rs`). İstekte sayı ya da "defa", "kadar" gibi bir söz varsa sayılmaz.
+- Aynı yere iki kez tıklandıysa üçüncüsü bir kez geri çevrilir, dörtten sonrası
+  reddedilir (`circles.rs`). Yalnızca gerçekten yapılan tıklamalar sayılır: "iki kez
+  tıklandı" denince model beğeniyi geri alındı sanıp yeniden basmıştı. İstekte sayı ya
+  da "defa", "kadar" gibi bir söz varsa bu sınır yoktur.
 
 **Yazmak**
 
@@ -177,7 +180,7 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
   "hayır, önce şunu yap" sözünün devamı modele yeni istek olarak gider.
 - Onaylanıp yapılan bir iş aynı istekte yeniden istenirse önce geri çevrilir (`asking.rs`).
   Boşalan formu model hiç gönderilmemiş sanıyordu. Aynı iş, aynı adla aynı yerdeki
-  düğmedir; listedeki kalpler birbirinden ayrılır.
+  düğmedir; sayfa kaydıysa adı yeter. İşe yaramayan tıklama yapılmış sayılmaz.
 - Bir düğmenin üzerinde yalnızca "At" yazabilir. Riskli tıklamalarda model kime ne
   olacağını yazmadan basamaz, soru da onu söyler (`click.rs`).
 - Mesaj kutusuna tıklamak göndermek sayılmaz.

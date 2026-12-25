@@ -159,11 +159,13 @@ const tests = {
   "hearts in a list are not taken for the same one": async ({ ask, page }) => {
     await page.evaluate(`(() => {
       document.body.insertAdjacentHTML("afterbegin", '<p id="hearts"><button>♡</button><button style="margin-left:300px">♡</button></p>');
-      for (const heart of document.querySelectorAll("#hearts button")) heart.onclick = () => (heart.textContent = "♥");
+      for (const heart of document.querySelectorAll("#hearts button")) heart.onclick = () => (heart.textContent = heart.textContent === "♡" ? "♥" : "♡");
     })()`);
     const hearts = ["#hearts button:first-child", "#hearts button:last-child"];
     const [first, second] = [await placeOf(page, hearts[0]), await placeOf(page, hearts[1])];
-    live.replies["ikisini de beğen"] = [click(first, "kalp", "Lamba beğenilir"), click(second, "kalp", "Kalem beğenilir"), finish()];
+    live.replies["ikisini de beğen"] = [click(first, "kalp", "Lamba beğenilir"), click(second, "kalp", "Kalem beğenilir")];
+    // The model does not trust its eyes and wants the last one again.
+    live.replies["ikisini de beğen"].push(live.replies["ikisini de beğen"][1], finish());
     const running = ask("ikisini de beğen");
     for (const thing of [/Lamba/, /Kalem/]) {
       await until(async () => thing.test(await evaluate("ext._bubble._view.text")), "the question", 80);
@@ -171,6 +173,7 @@ const tests = {
     }
     await running;
     assert.equal(await page.evaluate("document.querySelector('#hearts').textContent"), "♥♥");
+    assert.match(live.seen.outcomes.at(-2).error, /yapılanı geri alabilir/);
     // What each was for is told, because they look the same.
     assert.match(live.seen.requests.at(-1), /1\. “kalp” tıklandı \(Lamba beğenilir\).+yineleme.+\n2\. “kalp” tıklandı \(Kalem beğenilir\)/);
     await page.evaluate("document.querySelector('#hearts').remove(); 0");

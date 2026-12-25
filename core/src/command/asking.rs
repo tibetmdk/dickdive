@@ -19,10 +19,9 @@ use crate::shell::Bubble;
 const QUESTION_LEAVES: Duration = Duration::from_millis(300);
 
 const EXPLAIN: &str = "henüz tıklanmadı: bunu geri almak zor olabilir. Ekranda yazana bak, kime ne olacağını effect alanına yazıp yeniden çağır";
-const ALREADY: &str = "yapılmadı: kişi bunu bu istekte zaten onayladı ve yapıldı. Kutu ya da form boşaldıysa gönderilmiş demektir, baştan doldurma. İstenen olduysa finish'i çağır, gerçekten bir kez daha gerekiyorsa yeniden çağır";
+const ALREADY: &str = "yapılmadı: kişi bunu bu istekte zaten onayladı ve yapıldı. İkinci kez basmak yapılanı geri alabilir. Form boşaldıysa gönderilmiş demektir, baştan doldurma. Sıradaki adıma geç, kalmadıysa finish'i çağır. Gerçekten bir kez daha gerekiyorsa yeniden çağır";
 
-const ONCE: &str =
-    "Kişinin onayladığı bu iş yapıldı, yineleme. Kutu ya da form boşaldıysa gönderilmiş demektir";
+const ONCE: &str = "Onaylanan iş yapıldı, yineleme; form boşaldıysa gönderilmiş demektir";
 
 /// Told of a click on a page where nothing is known to be operable.
 const NOWHERE: &str = "Ama sayfada orada bilinen bir düğme yok, gerçekten oldu mu diye bak";
@@ -45,6 +44,8 @@ pub struct Approved {
 #[derive(Debug, Clone)]
 pub struct Subject {
     name: String,
+    /// A heart that was pressed has another name, but is there for the same.
+    effect: Option<String>,
     /// Tells things of the same name apart, like the hearts in a list.
     spot: Option<Point>,
 }
@@ -83,15 +84,21 @@ impl Subject {
             }
             deed => format!("{deed:?}"),
         };
+        let effect = match deed {
+            Deed::Click { effect, .. } => effect.as_deref().map(fold),
+            _ => None,
+        };
         let spot = place.spot;
-        Self { name, spot }
+        Self { name, effect, spot }
     }
 
     fn is_same(&self, other: &Self, has_scrolled: bool) -> bool {
         let is_close = |(a, b): (Point, Point)| (a.0 - b.0).hypot(a.1 - b.1) <= SAME_PLACE;
         let is_there = self.spot.zip(other.spot).is_none_or(is_close);
+        let is_name = self.name == other.name;
+        let is_effect = self.effect.is_some() && self.effect == other.effect;
         let has_words = self.name.contains(char::is_alphabetic);
-        self.name == other.name && (is_there || has_scrolled && has_words)
+        is_there && (is_name || is_effect) || has_scrolled && has_words && is_name
     }
 }
 
@@ -160,7 +167,8 @@ mod tests {
 
     fn subject(name: &str, spot: Point) -> Subject {
         let (name, spot) = (name.to_owned(), Some(spot));
-        Subject { name, spot }
+        let effect = None;
+        Subject { name, effect, spot }
     }
 
     #[test]
@@ -189,6 +197,18 @@ mod tests {
         assert!(!approved.is_again(&subject("♡", (588.0, 560.0))));
         approved.page_scrolled();
         assert!(!approved.is_again(&subject("♡", (588.0, 560.0))));
+    }
+
+    #[test]
+    fn knows_a_button_that_has_changed_its_name() {
+        let heart = |name: &str, effect: &str| Subject {
+            effect: Some(effect.to_owned()),
+            ..subject(name, (588.0, 560.0))
+        };
+        let mut approved = Approved::default();
+        approved.add(heart("♡", "semsiye begenilir"));
+        assert!(!approved.is_again(&heart("♥", "begeni geri alinir")));
+        assert!(approved.is_again(&heart("♥", "semsiye begenilir")));
     }
 
     #[test]

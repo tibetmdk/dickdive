@@ -11,7 +11,7 @@ const NEXT: &str = "Ekranın şimdiki hâli bu. Önce istenen oldu mu diye bak. 
 
 /// This many of the latest steps are told. Those before hardly matter any more.
 const TOLD: usize = 10;
-const LONGEST: usize = 160;
+const LONGEST: usize = 220;
 
 /// What was done for the current request. The model forgets the beginning of long
 /// tasks, and then does it once more.
@@ -170,7 +170,7 @@ mod tests {
         }
         let text = steps.so_far("yaz");
         assert!(!text.contains("4. “4") && text.contains("5. “5") && text.contains("14. “14"));
-        assert!(text.lines().all(|line| line.chars().count() < 180));
+        assert!(text.lines().all(|line| line.chars().count() < 240));
     }
 
     #[test]
