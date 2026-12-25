@@ -189,7 +189,7 @@ impl Deed {
                 Self::Wait { seconds }
             }
             "finish" => Self::Finish {
-                answer: word(args, "answer")?,
+                answer: args["answer"].as_str().unwrap_or_default().to_owned(),
             },
             other => bail!("{other} diye bir araç yok"),
         })

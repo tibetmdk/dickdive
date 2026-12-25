@@ -8,7 +8,7 @@ use super::consent::Consent;
 use super::notes::Notes;
 
 /// Words come in pieces, and "evet" may go on with "yapma".
-const PAUSE: Duration = Duration::from_millis(600);
+const PAUSE: Duration = Duration::from_millis(500);
 
 pub struct Talk {
     notes: Notes,
@@ -53,10 +53,10 @@ impl Talk {
     }
 
     /// What is neither yes nor no is forgotten, so that it can be said again.
-    pub fn take_reply(&mut self) {
-        if let Some((reply, _)) = self.reply.take() {
-            self.consent.settle(&reply);
-        }
+    /// Returns whether it was one of them.
+    pub fn take_reply(&mut self) -> bool {
+        let reply = self.reply.take();
+        reply.is_some_and(|(reply, _)| self.consent.settle(&reply))
     }
 
     pub fn say(&mut self, words: &str) {
@@ -69,9 +69,14 @@ impl Talk {
     }
 
     pub fn answer(&mut self, answer: &str) {
-        self.notes.add(&self.request, answer);
+        let outcome = if answer.is_empty() {
+            "yapıldı"
+        } else {
+            answer
+        };
+        self.notes.add(&self.request, outcome);
         self.request.clear();
-        self.answer = Some(answer.to_owned());
+        self.answer = Some(answer.to_owned()).filter(|answer| !answer.is_empty());
     }
 
     /// What the person may still be reading.
@@ -133,8 +138,7 @@ mod tests {
             for word in words {
                 talk.hear(word);
             }
-            talk.take_reply();
-            assert_eq!(!consent.is_awaited(), expected);
+            assert!(talk.take_reply() && !consent.is_awaited());
             drop(talk);
             assert_eq!(question.await.unwrap(), expected);
         }

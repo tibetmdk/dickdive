@@ -93,7 +93,10 @@ impl Commander {
             tracing::warn!("the request broke off: {error:#}");
             Some(format!("Olmadı: {error:#}"))
         });
-        Ok(answer.unwrap_or_default().into())
+        Ok(match answer.unwrap_or_default() {
+            answer if answer.is_empty() => Reply::Done("Tamam".to_owned()),
+            answer => answer.into(),
+        })
     }
 
     /// Listens and acts until the person is done or stops it. Fails before
@@ -132,6 +135,7 @@ impl Commander {
             waiting: Arc::default(),
             missed: Arc::default(),
             pointer: Arc::default(),
+            closeup: Arc::default(),
             browser: self.browser.clone(),
             overlay: self.overlay.clone(),
             hand,
@@ -140,6 +144,14 @@ impl Commander {
             typed: Arc::default(),
             previous: Arc::default(),
         };
+        // Names are easily misheard. These are likely to be meant.
+        match doer.hand.running_apps().await {
+            Ok(apps) if !apps.is_empty() => link.mention(&format!(
+                "Açık uygulamalar: {}. Kişinin söylediği ad bunlardan birine benziyorsa onu kastediyordur.",
+                apps.join(", ")
+            )),
+            _ => {}
+        }
         Ok(Watch::new(link, screen, doer, self.live.notes.clone()))
     }
 }

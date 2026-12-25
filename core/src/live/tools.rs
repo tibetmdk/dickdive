@@ -127,11 +127,11 @@ pub fn declarations() -> Value {
         ),
         tool(
             "finish",
-            "İstek tamamlanınca ya da cevap hazır olunca bir kez çağrılır.",
+            "İstek tamamlanınca bir kez çağrılır. Bir iş yapıldıysa boş, soru sorulduysa answer ile.",
             json!({
-                "answer": text("Kişiye gösterilecek kısa cevap"),
+                "answer": text("Kişi bir şey sorduysa, sohbet ettiyse ya da iş yapılamadıysa kısa cevap, bunlarda zorunlu. Bir iş yapıldıysa hiç verme"),
             }),
-            &["answer"]
+            &[]
         ),
     ])
 }

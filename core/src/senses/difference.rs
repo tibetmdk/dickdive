@@ -19,34 +19,47 @@ const NEGLIGIBLE: usize = 4;
 /// Leaves out the areas that change because of us. They are given in fractions
 /// of the picture. Says yes when in doubt.
 pub async fn has_changed(before: Picture, after: Picture, ours: Vec<Rect>) -> bool {
+    let counts = move |square: Rect| !ours.iter().any(|area| overlap(area, &square));
+    count_changes(before, after, counts).await > NEGLIGIBLE
+}
+
+/// Looks at a single place in enlarged pictures. Says yes when in doubt.
+pub async fn has_changed_at(before: Picture, after: Picture, place: Rect) -> bool {
+    count_changes(before, after, move |square| overlap(&place, &square)).await > 1
+}
+
+fn overlap(a: &Rect, b: &Rect) -> bool {
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+async fn count_changes(
+    before: Picture,
+    after: Picture,
+    counts: impl Fn(Rect) -> bool + Send + 'static,
+) -> usize {
     if before == after {
-        return false;
+        return 0;
     }
-    let compare = move || compare(&before, &after, &ours);
+    let compare = move || compare(&before, &after, counts);
     match tokio::task::spawn_blocking(compare).await {
         Ok(Ok(changed)) => {
             tracing::debug!(changed, "squares changed");
-            changed > NEGLIGIBLE
+            changed
         }
-        _ => true,
+        _ => usize::MAX,
     }
 }
 
 /// Counts the squares that are not the same any more.
-fn compare(before: &[u8], after: &[u8], ours: &[Rect]) -> Result<usize> {
+fn compare(before: &[u8], after: &[u8], counts: impl Fn(Rect) -> bool) -> Result<usize> {
     let (before, width, height) = brightness(before)?;
     let (after, ..) = brightness(after)?;
     anyhow::ensure!(before.len() == after.len(), "the pictures differ in size");
-    let is_ours = |x: usize, y: usize| {
-        let (left, top) = (x as f64 / width as f64, y as f64 / height as f64);
-        let right = (x + BLOCK) as f64 / width as f64;
-        let bottom = (y + BLOCK) as f64 / height as f64;
-        ours.iter().any(|area| {
-            left < area.x + area.width
-                && right > area.x
-                && top < area.y + area.height
-                && bottom > area.y
-        })
+    let square = |x: usize, y: usize| Rect {
+        x: x as f64 / width as f64,
+        y: y as f64 / height as f64,
+        width: BLOCK as f64 / width as f64,
+        height: BLOCK as f64 / height as f64,
     };
     let differs = |x: usize, y: usize| {
         (y..(y + BLOCK).min(height)).any(|line| {
@@ -58,7 +71,7 @@ fn compare(before: &[u8], after: &[u8], ours: &[Rect]) -> Result<usize> {
     Ok((0..height)
         .step_by(BLOCK)
         .flat_map(|y| (0..width).step_by(BLOCK).map(move |x| (x, y)))
-        .filter(|(x, y)| differs(*x, *y) && !is_ours(*x, *y))
+        .filter(|(x, y)| differs(*x, *y) && counts(square(*x, *y)))
         .count())
 }
 

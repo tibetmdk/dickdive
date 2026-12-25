@@ -13,12 +13,16 @@ use super::scope::unasked;
 use crate::aim::{Finder, Found};
 use crate::browser::{BrowserLink, Media, Rect};
 use crate::live::{Button, Deed, Point};
-use crate::senses::Settling;
+use crate::senses::{EFFECT_STARTS, Picture, Settling};
 use crate::shell::{BROWSER_CLASS, Bubble, Hand, Overlay, WorkScreen};
 
 /// A page that takes longer to answer is acted on without its opinion.
 const PAGE_ANSWERS: Duration = Duration::from_millis(400);
 const APP_FILLS: Duration = Duration::from_millis(400);
+/// A message that was sent, or a page that was asked for, takes longer to show.
+const ENTER_SHOWS: Duration = Duration::from_millis(600);
+/// Until then the question can still be seen in pictures.
+const QUESTION_LEAVES: Duration = Duration::from_millis(300);
 
 /// What came of a deed.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,6 +44,8 @@ pub struct Doer {
     pub missed: Arc<Mutex<Option<(String, u32)>>>,
     /// Where the pointer was left.
     pub pointer: Arc<Mutex<Option<Point>>>,
+    /// The last enlarged picture, and the part of the screen in it.
+    pub closeup: Arc<Mutex<Option<(Rect, Picture)>>>,
     pub browser: BrowserLink,
     pub overlay: Overlay,
     pub hand: Hand,
@@ -75,12 +81,18 @@ impl Doer {
             );
         }
         let asked_at = Instant::now();
-        let question = question(&deed, &place).or_else(|| unasked(&deed, request));
+        let question =
+            question(&deed, &place).or_else(|| unasked(&deed, place.found.as_deref(), request));
         if let Some(question) = question {
             self.overlay.show(Bubble::Question(question));
-            ensure!(self.consent.wait().await, "kişi buna izin vermedi, vazgeç");
+            if !self.consent.wait().await {
+                self.overlay.show(Bubble::Working(String::new()));
+                tokio::time::sleep(QUESTION_LEAVES).await;
+                bail!("kişi buna izin vermedi, vazgeç");
+            }
         }
         let person = asked_at.elapsed();
+        let bubble = self.hand.bubble_areas().await.unwrap_or_default();
         self.overlay.show(Bubble::Working(describe(&deed)));
         let started = Instant::now();
         let (landed, guessed) = (target.spot(), target.guessed());
@@ -88,12 +100,17 @@ impl Doer {
         let done = self.carry_out(deed.clone(), target).await?;
         let work = started.elapsed();
         *self.previous.lock().unwrap() = Some(deed.clone());
-        let after = settling.wait().await;
+        let effect_starts = if presses_enter(&deed) {
+            ENTER_SHOWS
+        } else {
+            EFFECT_STARTS
+        };
+        let after = settling.wait(effect_starts).await;
         let screen = started.elapsed() - work;
         // Tells what a slow step was waiting for.
         tracing::info!(?person, ?work, ?screen, "did it");
         match guessed {
-            Some(spot) => self.check_click(deed, spot, before, after).await,
+            Some(spot) => self.check_click(deed, spot, before, after, bubble).await,
             None => {
                 if let Some(spot) = landed {
                     self.pointer.lock().unwrap().replace(spot);
@@ -151,7 +168,7 @@ impl Doer {
             }
             Deed::Press { keys, .. } => {
                 self.hand.press(&keys).await?;
-                if keys.iter().any(|key| key == "enter" || key == "return") {
+                if has_enter(&keys) {
                     self.typed.lock().unwrap().take();
                 }
             }
@@ -228,6 +245,14 @@ impl Doer {
             height * self.screen.area.height,
         )
     }
+}
+
+pub(super) fn presses_enter(deed: &Deed) -> bool {
+    matches!(deed, Deed::Press { keys, .. } if has_enter(keys))
+}
+
+fn has_enter(keys: &[String]) -> bool {
+    keys.iter().any(|key| key == "enter" || key == "return")
 }
 
 fn state_of(media: &Media) -> String {

@@ -28,8 +28,13 @@ Normal cümleyle konuş:
 Fare tektir ve önce senindir: sen oynatırken asistan bekler. Çalışırken imlecin
 çevresinde mavi bir halka olur.
 
+Top beklerken mavi, çalışırken sarıdır; iş bitince parlayıp maviye döner, ayrıca
+haber vermez. Kırmızıysa onayını bekliyordur: "evet" ya da "hayır" diyebilir veya
+düğmelere basabilirsin. Yazarak verdiğin isteklerde mikrofon kapalıdır.
+
 Silme, gönderme, ödeme ve tanımadığı karmaşık adresleri açma öncesinde onay
-ister. Tanıdığı şifre alanlarına yazmaz.
+ister. İstemediğin bir şeyi kaydedecekse ya da sekme kapatacaksa da sorar.
+Tanıdığı şifre alanlarına yazmaz.
 
 Kapatmak için simgesine sağ tıklayıp **Kapat**'ı seç ya da `çık` yaz.
 Uçbirimden de çalışır: `dickdive ask bu sayfa ne hakkında`

@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {frontWindow, openApp, workScreen} from './apps.js';
+import {frontWindow, openApp, runningApps, workScreen} from './apps.js';
 import {takeCloseup} from './closeup.js';
 import {insertText} from './dictation.js';
 import {pressKeys} from './keyboard.js';
@@ -79,6 +79,9 @@ const INTERFACE = `
     <method name="OpenApp">
       <arg type="s" direction="in" name="name"/>
       <arg type="s" direction="out" name="opened"/>
+    </method>
+    <method name="RunningApps">
+      <arg type="as" direction="out" name="names"/>
     </method>
     <method name="FrontWindow">
       <arg type="s" direction="out" name="wm_class"/>
@@ -204,7 +207,10 @@ export class OverlayService {
     }
 
     CloseupAsync([x, y, width, height], invocation) {
-        this._serve(invocation, () => takeCloseup(x, y, width, height), 'ay');
+        this._serve(invocation, () => {
+            this._hand.hideRing();
+            return takeCloseup(x, y, width, height);
+        }, 'ay');
     }
 
     PressKeysAsync([names], invocation) {
@@ -216,6 +222,10 @@ export class OverlayService {
 
     OpenAppAsync([name], invocation) {
         this._serve(invocation, () => openApp(name), 's');
+    }
+
+    RunningApps() {
+        return runningApps();
     }
 
     FrontWindow() {

@@ -257,6 +257,45 @@ const tests = {
     await press("Control_L", "Alt_L", "v");
     await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
   },
+  "a yes in other words is enough, whatever the model makes of it": async ({ page }) => {
+    await page.evaluate("document.title = 'Temiz'");
+    const field = await placeOf(page, "[name=message]");
+    live.replies["*"] = [[click(field, "Mesaj yaz"), write("selam"), keys("enter", "mesajı gönderir")], finish()];
+    await press("Control_L", "Alt_L", "v");
+    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
+    await until(() => evaluate("ext._bubble._view._orb._asking > 0.9"), "the orb to turn red");
+    if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-watch-red.png`);
+    live.say("Evet, gönder.");
+    live.act(finish("İşlem tamamlandı."));
+    await until(async () => /Gönderildi/.test(await title(page)), "the message to be sent");
+    assert.equal(live.seen.outcomes.findLast(({ name }) => name === "finish").error, "kişi programın sorusunu cevaplıyordu, bunu yapma");
+  },
+  "work turns the orb yellow, and it ends without a word": async ({ page }) => {
+    // Still in the conversation of the test before.
+    await until(() => evaluate("ext._bubble._view._orb._kind === 'ready'"), "the end of the work");
+    assert.equal(await bubble(), "Dinliyorum");
+    await until(() => evaluate("ext._bubble._view._orb._busy < 0.05 && ext._bubble._view._orb._asking < 0.05"), "the orb to be blue");
+    await press("Control_L", "Alt_L", "v");
+    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    live.replies["bekle"] = [{ name: "wait", args: { seconds: 1 } }, finish()];
+    const running = assistant.ask("bekle");
+    await until(() => evaluate("ext._bubble._view._orb._busy > 0.9"), "the orb to turn yellow");
+    if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-watch-yellow.png`);
+    assert.equal(await running, "Tamam");
+    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go by itself");
+  },
+  "no is a no, also aloud": async ({ page }) => {
+    await page.evaluate("document.title = 'Temiz'");
+    const field = await placeOf(page, "[name=message]");
+    live.replies["*"] = [[click(field, "Mesaj yaz"), keys("enter", "mesajı gönderir")], finish("Göndermedim.")];
+    await press("Control_L", "Alt_L", "v");
+    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
+    live.say("Yok, gönderme.");
+    await until(async () => (await bubble()) === "Göndermedim.", "the answer");
+    assert.doesNotMatch(await title(page), /Gönderildi/);
+    await press("Control_L", "Alt_L", "v");
+    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+  },
   "the screen is only shared during a request": async () => {
     await until(() => evaluate("!Main.panel.statusArea.screenSharing?.visible"), "the sharing sign to go");
     const { pictures } = live.seen;

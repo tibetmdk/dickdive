@@ -27,7 +27,7 @@ const ORB_COVER: &[u8] = include_bytes!("orb-cover.png");
 const END_OF_JPEG: [u8; 2] = [0xff, 0xd9];
 
 /// An action shows its effect after this long, if it has one.
-const EFFECT_STARTS: Duration = Duration::from_millis(180);
+pub const EFFECT_STARTS: Duration = Duration::from_millis(180);
 /// The screen has settled when nothing changed for this long.
 const QUIET: Duration = Duration::from_millis(150);
 /// Videos never settle.
@@ -85,9 +85,9 @@ impl Settling {
     }
 
     /// Waits until the effect of an action can be seen, and returns the picture of it.
-    pub async fn wait(mut self) -> Picture {
+    pub async fn wait(mut self, effect_starts: Duration) -> Picture {
         let started = Instant::now();
-        let mut quiet_at = started + EFFECT_STARTS;
+        let mut quiet_at = started + effect_starts;
         self.0.mark_unchanged();
         loop {
             tokio::select! {

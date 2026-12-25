@@ -9,6 +9,7 @@ import {History} from './history.js';
 const LETTERS_READ_PER_SECOND = 14;
 const MIN_ANSWER_SECONDS = 6;
 const QUESTION_SECONDS = 60;
+const DONE_SECONDS = 1;
 
 /**
  * The bubble at the top of the screen: takes a request, shows what is going on
@@ -55,7 +56,9 @@ export class Bubble {
 
     /**
      * Shows what the person asked for and what the assistant says to it. `kind`
-     * is what is going on: "listening", "working", "question" or "answer".
+     * is what is going on: "listening", "working", "question", "answer", or
+     * without words that something is "done". "ready" means that as well, and
+     * that it goes on listening.
      */
     show(kind, asked, text) {
         // The person is typing the next request; do not disturb them.
@@ -65,6 +68,8 @@ export class Bubble {
         this._view.show(kind, asked, text);
         if (kind === 'answer')
             this._hideAfter(Math.max(MIN_ANSWER_SECONDS, Math.ceil(text.length / LETTERS_READ_PER_SECOND)));
+        else if (kind === 'done')
+            this._hideAfter(DONE_SECONDS);
         else if (kind === 'question')
             this._hideAfter(QUESTION_SECONDS);
     }

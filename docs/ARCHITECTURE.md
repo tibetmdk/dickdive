@@ -66,8 +66,9 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Büyütülmüş görüntüde gösterdiği yer başka bir pencereye düşüyorsa basılmaz, bir kez
   daha sorulur.
 - Yeri tahmin edilen her tıklamanın öncesi ve sonrası karşılaştırılır (`missed.rs`, 5 ms).
-  İmlecin çevresi ve balon sayılmaz. Küçük hedefte bir şey değişmediyse model yeniden
-  yakından bakar; ikinci kez de olmazsa başka bir şeye dokunmadan bırakması söylenir.
+  İmlecin çevresi ve balon sayılmaz. Küçük hedefte bir şey değişmediyse imlecin altına
+  da bakılır: beğeni düğmesi yalnızca orada değişir, yeniden basmak onu geri alır. Orada
+  da değişiklik yoksa model yeniden yakından bakar; ikinci kez de olmazsa bırakır.
 - Büyütülmüş görüntü karedir. Geniş görüntüde model bazen yüksekliği, resim kareymiş
   gibi sayıp yukarı kaydı.
 
@@ -108,6 +109,11 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 
 - Her adımdan sonra önce "istenen oldu mu" diye sorulur, sonra sıradaki adım istenir.
   Tersi sırada model bitmiş işi bozuyordu.
+- Bir işe ikinci kez girişmeden önce ekran, modelin karar verdiği görüntüyle
+  karşılaştırılır. Geç açılan bir menü ya da geç giden bir mesaj böyle fark edilir.
+- Modele neye basıldığı adıyla söylenir. "Tıklandı" demek yetmiyordu.
+- İş bitince cevap istenmez, top parlar (`Bubble::Ready`). Sorulara cevap verilir.
+- "Biraz daha" bir kez kaydırmaktır.
 - Aynı yere üçüncü tıklama bir kez geri çevrilir, altıncısı reddedilir
   (`progress.rs`). İstekte sayı ya da "defa", "kadar" gibi bir söz varsa sayılmaz.
 
@@ -129,6 +135,8 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 
 **Güvenlik**
 
+- Onay konuşarak da verilir (`consent.rs`). Model o sözü yeni istek sandığı için onay
+  beklenirken modelin istedikleri yapılmaz. Cümlede "hayır" anlamı varsa o sayılır.
 - Onay kuralını program uygular, model değil: model sayfadaki bir yazıya kanabilir.
 - Model isteneni yapamayınca benzer bir şeyi değiştirebiliyor. Video ya da sekme
   sesi istenmişken bilgisayarın sesini değiştirmesini program engeller (`scope.rs`).

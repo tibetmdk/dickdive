@@ -4,7 +4,6 @@
 use std::time::Duration;
 
 use anyhow::{Result, anyhow};
-use serde_json::json;
 use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until};
 
 use super::doer::{Doer, Done};
@@ -13,7 +12,7 @@ use super::progress::next;
 use super::queue::{Outcome, Queue, told};
 use super::sight::Sight;
 use super::talk::{Talk, clean};
-use crate::browser::BrowserLink;
+use super::waiting::{listen, tell, until};
 use crate::live::{Call, Deed, Event, Link};
 use crate::senses::{Microphone, Screen, loudness};
 use crate::shell::{Bubble, Overlay};
@@ -44,6 +43,10 @@ pub struct Watch {
     queue: Queue,
     /// The last picture was an enlarged one, and no other may come between.
     is_close: bool,
+    /// The person has answered a question, and what it was about is not done yet.
+    is_answered: bool,
+    /// The current turn of the model had a call in it, so its end means nothing.
+    has_called: bool,
     talk: Talk,
     reminders: u32,
     active_at: Instant,
@@ -64,6 +67,8 @@ impl Watch {
             microphone: None,
             queue: Queue::default(),
             is_close: false,
+            is_answered: false,
+            has_called: false,
             reminders: 0,
             active_at: Instant::now(),
             asked_at: Instant::now(),
@@ -95,12 +100,10 @@ impl Watch {
         let mut pictures = interval(BETWEEN_PICTURES);
         pictures.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
-            self.queue.start_next(
-                &self.doer,
-                &self.sight.screen,
-                &self.talk.request,
-                self.asked_at,
-            );
+            let request = &self.talk.request;
+            self.queue
+                .start_next(&self.doer, &self.sight, request, self.asked_at)
+                .await;
             let patience = self.patience();
             tokio::select! {
                 event = self.link.next() => {
@@ -114,7 +117,7 @@ impl Watch {
                 }
                 _ = pictures.tick() => self.show_screen().await,
                 sound = listen(&mut self.microphone) => self.hear(&sound?),
-                () = until(self.talk.reply_ends()) => self.talk.take_reply(),
+                () = until(self.talk.reply_ends()) => self.is_answered |= self.talk.take_reply(),
                 () = sleep_until(patience), if !self.queue.is_running() => {
                     return match self.microphone {
                         Some(_) => Ok(self.talk.take_answer()),
@@ -142,6 +145,7 @@ impl Watch {
     /// Tells the model how it went, and shows what it looks like now.
     async fn report(&mut self, call: &Call, outcome: &Outcome) {
         self.active_at = Instant::now();
+        self.is_answered = false;
         if let Err(reason) = outcome {
             tracing::warn!("deed failed: {reason}");
         }
@@ -168,9 +172,21 @@ impl Watch {
     async fn take_in(&mut self, event: Event) -> Result<Option<String>> {
         self.active_at = Instant::now();
         self.is_close = false;
+        // The model takes the person's yes or no for a new request.
+        let is_for_us = self.is_answered || self.doer.consent.is_awaited();
         match event {
+            Event::Call(call) if is_for_us => {
+                let reason = "kişi programın sorusunu cevaplıyordu, bunu yapma".to_owned();
+                self.link.answer(&call, &Err(reason));
+            }
+            Event::Said(_) | Event::TurnOver if is_for_us => {}
+            // The end of a turn may come after its call was already carried out.
+            Event::TurnOver if std::mem::take(&mut self.has_called) => {}
             Event::Call(call) if call.name == "finish" => return self.finish(&call),
-            Event::Call(call) => self.queue.add(call),
+            Event::Call(call) => {
+                self.has_called = true;
+                self.queue.add(call);
+            }
             Event::Cancelled(ids) => self.queue.cancel(&ids),
             Event::Heard(words) => {
                 self.talk.hear(&words);
@@ -181,7 +197,10 @@ impl Watch {
                     self.show_listening();
                 }
             }
-            Event::Said(words) => self.talk.say(&words),
+            Event::Said(words) => {
+                self.has_called = false;
+                self.talk.say(&words);
+            }
             Event::TurnOver if self.queue.is_busy() => {}
             Event::TurnOver => return Ok(self.settle_turn().await),
             Event::Ready => {}
@@ -194,8 +213,12 @@ impl Watch {
             return Ok(None);
         };
         self.link.answer(call, &Ok("gösterildi".to_owned()));
-        self.talk.take_said();
-        Ok(self.answer(clean(&answer)))
+        let said = self.talk.take_said();
+        Ok(self.answer(match clean(&answer) {
+            // Nothing was done, so it was a question, and it was answered aloud.
+            answer if answer.is_empty() && !self.queue.has_begun() => said,
+            answer => answer,
+        }))
     }
 
     /// The model stopped without an answer. What it says aloud is often half a
@@ -233,7 +256,10 @@ impl Watch {
         }
         // The person may want to hear what they asked for.
         tell(&self.doer.browser, "media.unhush");
-        self.overlay().show(Bubble::Listening { said: answer });
+        match answer.is_empty() {
+            true => self.overlay().show_asked("", Bubble::Ready),
+            false => self.overlay().show(Bubble::Listening { said: answer }),
+        }
         None
     }
 
@@ -269,26 +295,4 @@ impl Watch {
     fn overlay(&self) -> &Overlay {
         &self.doer.overlay
     }
-}
-
-/// Waits forever when there is no such moment.
-async fn until(moment: Option<Instant>) {
-    match moment {
-        Some(moment) => sleep_until(moment).await,
-        None => std::future::pending().await,
-    }
-}
-
-/// Waits forever without a microphone.
-async fn listen(microphone: &mut Option<Microphone>) -> Result<Vec<u8>> {
-    match microphone {
-        Some(microphone) => microphone.listen().await,
-        None => std::future::pending().await,
-    }
-}
-
-/// The browser may not be there, so nothing waits for it.
-pub fn tell(browser: &BrowserLink, method: &'static str) {
-    let browser = browser.clone();
-    tokio::spawn(async move { browser.perform(method, json!({})).await });
 }

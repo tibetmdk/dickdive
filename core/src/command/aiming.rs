@@ -1,5 +1,7 @@
 //! Works out where on the screen a deed really belongs before it is done.
 
+use std::sync::Arc;
+
 use anyhow::{Context, Result};
 
 use super::doer::{Doer, Done};
@@ -147,6 +149,7 @@ impl Doer {
             }
         };
         let jpeg = without_bubble(jpeg, &self.hand, area).await;
+        *self.closeup.lock().unwrap() = Some((area, Arc::new(jpeg.clone())));
         let click = click.clone();
         *self.waiting.lock().unwrap() = Some(Waiting { click, area, owner });
         Some(Done::Closeup { told, ask, jpeg })

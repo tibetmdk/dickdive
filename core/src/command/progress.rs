@@ -1,6 +1,7 @@
 //! Keeps the model on its way through a request: reminds it of what was done,
 //! and notices when it goes round in circles.
 
+use super::doer::presses_enter;
 use super::matching::fold;
 use super::queue::{Outcome, told};
 use crate::live::{Call, Deed, Point};
@@ -35,27 +36,78 @@ const REPEATING: [&str; 10] = [
     "kez", "kere", "defa", "kadar", "hepsi", "tum", "butun", "surekli", "her", "tekrar",
 ];
 
-/// The clicks of the current request.
+/// Words of requests that are about scrolling and nothing else.
+const SCROLLING: [&str; 18] = [
+    "asagi",
+    "asagiya",
+    "yukari",
+    "yukariya",
+    "saga",
+    "sola",
+    "kaydir",
+    "kaydirsana",
+    "biraz",
+    "daha",
+    "in",
+    "cik",
+    "sayfayi",
+    "sayfa",
+    "burada",
+    "tamam",
+    "azicik",
+    "simdi",
+];
+
+pub const MOVED_ON: &str = "yapılmadı: sen karar verirken ekran değişti, önceki adım geç de olsa işlemiş olabilir. Yeni görüntüye bak";
+
+/// What was done for the current request.
 #[derive(Default)]
-pub struct Circles(Vec<Point>);
+pub struct Circles {
+    clicks: Vec<Point>,
+    scrolls: usize,
+    entered: bool,
+    /// Looked again before doing something twice. That is done once.
+    is_rechecked: bool,
+}
 
 impl Circles {
     pub fn start_over(&mut self) {
-        self.0.clear();
+        *self = Self::default();
+    }
+
+    /// Whether something is about to be done a second time, so that it is worth
+    /// to look first whether the first time has worked by now.
+    pub fn is_again(&mut self, deed: &Deed, request: &str) -> bool {
+        let is_again = match deed {
+            Deed::Click { at, .. } => self.clicks.iter().any(|click| is_same(click, at)),
+            deed => self.entered && presses_enter(deed),
+        };
+        let is_worth_it = is_again && !self.is_rechecked && !wants_repetition(request);
+        self.is_rechecked |= is_worth_it;
+        is_worth_it
     }
 
     /// Returns why a deed is not carried out when it was done often enough.
     pub fn refuse(&mut self, deed: &Deed, request: &str) -> Option<&'static str> {
+        self.entered |= presses_enter(deed);
+        if let Deed::Scroll { .. } = deed {
+            self.scrolls += 1;
+            return (self.scrolls > scrolls_wanted(request)?)
+                .then_some("zaten kaydırıldı, bu kadar yeter. finish'i çağır");
+        }
         let Deed::Click { at, .. } = deed else {
             return None;
         };
-        self.0.push(*at);
+        self.clicks.push(*at);
         if wants_repetition(request) {
             return None;
         }
-        let is_same =
-            |(x, y): &&Point| (x - at.0).abs() < SAME_PLACE && (y - at.1).abs() < SAME_PLACE;
-        match self.0.iter().filter(is_same).count() {
+        match self
+            .clicks
+            .iter()
+            .filter(|click| is_same(click, at))
+            .count()
+        {
             QUESTIONED => Some(
                 "tıklanmadı: buraya bu istek için zaten 2 kez tıklandı. İstenen olmuş olabilir, görüntüye bak; olduysa finish'i çağır. Olmadıysa başka bir yol dene, mutlaka gerekiyorsa yeniden çağır",
             ),
@@ -65,6 +117,24 @@ impl Circles {
             _ => None,
         }
     }
+}
+
+fn is_same(a: &Point, b: &Point) -> bool {
+    (a.0 - b.0).abs() < SAME_PLACE && (a.1 - b.1).abs() < SAME_PLACE
+}
+
+/// How often a request says to scroll, or nothing when it is about more.
+fn scrolls_wanted(request: &str) -> Option<usize> {
+    let request = fold(request);
+    let words: Vec<&str> = request
+        .split(|letter: char| !letter.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let times = |wanted: &str| words.iter().filter(|word| word.starts_with(wanted)).count();
+    words
+        .iter()
+        .all(|word| SCROLLING.contains(word))
+        .then(|| times("kaydir").max(times("daha")).max(1))
 }
 
 fn wants_repetition(request: &str) -> bool {
@@ -124,6 +194,45 @@ mod tests {
             let mut clicks = (0..9).map(|_| circles.refuse(&click(10.0, 10.0), request));
             assert!(clicks.all(|refusal| refusal.is_none()), "{request}");
         }
+    }
+
+    #[test]
+    fn scrolls_as_often_as_was_said() {
+        let scroll = |circles: &mut Circles, request: &str| {
+            let args = json!({ "x": 500, "y": 500, "direction": "down" });
+            let deed = Deed::read(&call("scroll", args)).unwrap();
+            circles.refuse(&deed, request).is_none()
+        };
+        for (request, expected) in [
+            ("Biraz daha.", 1),
+            ("Biraz daha.Biraz daha.", 2),
+            ("Aşağı kaydır biraz.", 1),
+        ] {
+            let mut circles = Circles::default();
+            let done = (0..5).filter(|_| scroll(&mut circles, request)).count();
+            assert_eq!(done, expected, "{request}");
+        }
+        let mut circles = Circles::default();
+        assert!((0..5).all(|_| scroll(&mut circles, "fiyatını bul")));
+    }
+
+    #[test]
+    fn looks_again_once_before_doing_the_same_twice() {
+        let mut circles = Circles::default();
+        let menu = click(500.0, 500.0);
+        assert!(!circles.is_again(&menu, "menüyü aç"));
+        circles.refuse(&menu, "menüyü aç");
+        assert!(circles.is_again(&menu, "menüyü aç"));
+        assert!(!circles.is_again(&menu, "menüyü aç"));
+        let enter = Deed::read(&call(
+            "press_keys",
+            json!({ "keys": "enter", "effect": "gönderir" }),
+        ))
+        .unwrap();
+        let mut circles = Circles::default();
+        assert!(!circles.is_again(&enter, "mesajı gönder"));
+        circles.refuse(&enter, "mesajı gönder");
+        assert!(circles.is_again(&enter, "mesajı gönder"));
     }
 
     #[test]

@@ -29,6 +29,7 @@ mod sight;
 mod sites;
 mod talk;
 mod task;
+mod waiting;
 mod watch;
 
 pub use habits::Habits;

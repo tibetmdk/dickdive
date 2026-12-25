@@ -89,6 +89,11 @@ export class Hand {
         this._halo.hide();
     }
 
+    /** Takes the ring off the screen, so that a picture shows what is in it. */
+    hideRing() {
+        this._halo.hide();
+    }
+
     destroy() {
         this.rest();
         this._tracker.disconnect(this._watch);

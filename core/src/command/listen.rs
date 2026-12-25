@@ -4,7 +4,7 @@ use anyhow::{Result, bail};
 
 use super::reply::Reply;
 use super::run::Commander;
-use super::watch::tell;
+use super::waiting::tell;
 use crate::settings;
 use crate::shell::Bubble;
 use crate::voice::{Heard, Listening};

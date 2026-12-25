@@ -102,7 +102,7 @@ impl Commander {
     async fn respond(&self, request: &str) -> Result<Reply> {
         if let Some(reflex) = reflex::recognise(request) {
             match self.react(&reflex).await {
-                Ok(done) => return Ok(done.into()),
+                Ok(done) => return Ok(Reply::Done(done)),
                 Err(error) => tracing::info!("left to the model: {error:#}"),
             }
         }
@@ -115,7 +115,7 @@ impl Commander {
             }
         }
         if let Some(done) = self.follow_habit(request).await {
-            return Ok(done.into());
+            return Ok(Reply::Done(done));
         }
         self.followed.lock().unwrap().take();
         self.overlay

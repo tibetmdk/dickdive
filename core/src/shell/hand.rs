@@ -94,6 +94,10 @@ impl Hand {
         self.0.closeup(x, y, width, height).await.map_err(plain)
     }
 
+    pub async fn running_apps(&self) -> Result<Vec<String>> {
+        self.0.running_apps().await.map_err(plain)
+    }
+
     /// The parts of our own bubble with something to read in them.
     pub async fn bubble_areas(&self) -> Result<Vec<Rect>> {
         let areas = self.0.bubble_areas().await.map_err(plain)?;

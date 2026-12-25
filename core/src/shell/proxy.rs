@@ -41,6 +41,9 @@ pub trait Overlay {
     /// Opens an application or brings it to the front. Returns its full name.
     fn open_app(&self, name: &str) -> zbus::Result<String>;
 
+    /// Names of the applications with a window.
+    fn running_apps(&self) -> zbus::Result<Vec<String>>;
+
     /// Window class, and whether a password is asked for.
     fn front_window(&self) -> zbus::Result<(String, bool)>;
 

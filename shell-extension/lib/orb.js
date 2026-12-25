@@ -9,15 +9,19 @@ const APPEAR_MS = 320;
 /** The voice is followed at once and let go of slowly. */
 const RISE_MS = 45;
 const FALL_MS = 220;
-const WARM_MS = 180;
+const COLOR_MS = 180;
+const FLASH_MS = 260;
+const NOD = 1.16;
+const NOD_MS = 110;
 /** Quieter than this is the room, not the person. */
 const ROOM = 0.04;
 /** How fast it moves by itself. */
-const PACE = {listening: 1, working: 2.4, question: 1.3};
+const PACE = {listening: 1, ready: 1, working: 2.4, question: 1.3};
 
 /**
  * The face of the assistant. It floats while it waits, hurries while it works,
- * waves with the voice of the person and turns golden when it has a question.
+ * waves with the voice of the person. Blue at rest, it is yellow while it works
+ * and red while it waits for a yes or no. When something is done it nods.
  */
 export class Orb {
     constructor() {
@@ -37,12 +41,12 @@ export class Orb {
         this._kind = '';
         this._phase = 0;
         this._level = 0;
-        this._warmth = 0;
+        this._busy = this._asking = this._flash = 0;
         this._loudness = 0;
     }
 
     show(kind) {
-        if (kind !== 'listening' && kind !== 'working')
+        if (kind === 'answer' || kind === 'done')
             this._loudness = 0;
         this._kind = kind;
         if (!this._timeline.is_playing())
@@ -52,6 +56,21 @@ export class Orb {
     /** How loud the person is, from 0 to 1. */
     hear(loudness) {
         this._loudness = Math.max(0, (loudness - ROOM) / (1 - ROOM)) ** 0.6;
+    }
+
+    /** Says without words that something is done. */
+    nod() {
+        this._flash = 1;
+        this.actor.ease({
+            scaleX: NOD, scaleY: NOD,
+            duration: NOD_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onComplete: () => this.actor.ease({
+                scaleX: 1, scaleY: 1,
+                duration: APPEAR_MS,
+                mode: Clutter.AnimationMode.EASE_OUT_BACK,
+            }),
+        });
     }
 
     pop() {
@@ -70,11 +89,16 @@ export class Orb {
 
     _move(ms) {
         this._level = approach(this._level, this._loudness, ms, this._loudness > this._level ? RISE_MS : FALL_MS);
-        this._warmth = approach(this._warmth, this._kind === 'question' ? 1 : 0, ms, WARM_MS);
+        this._busy = approach(this._busy, this._kind === 'working' ? 1 : 0, ms, COLOR_MS);
+        this._asking = approach(this._asking, this._kind === 'question' ? 1 : 0, ms, COLOR_MS);
+        this._flash = approach(this._flash, 0, ms, FLASH_MS);
         // Whoever turned animations off still sees that they are heard.
         if (St.Settings.get().enableAnimations)
             this._phase += ms / 1000 * ((PACE[this._kind] ?? 0.8) + 2 * this._level);
-        this._effect.paintWith({phase: this._phase, level: this._level, warmth: this._warmth});
+        this._effect.paintWith({
+            phase: this._phase, level: this._level,
+            busy: this._busy, asking: this._asking, flash: this._flash,
+        });
     }
 }
 

@@ -11,6 +11,8 @@ pub struct Sight {
     pub screen: Screen,
     /// The last picture the model was shown, as it was taken.
     shown: Picture,
+    /// The one it was asked about, which is what it goes by.
+    asked: Picture,
 }
 
 impl Sight {
@@ -18,20 +20,29 @@ impl Sight {
         Self {
             screen,
             shown: Picture::default(),
+            asked: Picture::default(),
         }
     }
 
+    pub fn asked(&self) -> Picture {
+        self.asked.clone()
+    }
+
+    /// For asking the model about.
     pub async fn look(&mut self, hand: &Hand, screen: &WorkScreen) -> Vec<u8> {
         self.shown = self.screen.latest();
+        self.asked = self.shown.clone();
         without_bubble(self.shown.to_vec(), hand, screen.area).await
     }
 
-    /// Returns nothing when the model has seen it already.
+    /// For in between. Returns nothing when the model has seen it already.
     pub async fn look_again(&mut self, hand: &Hand, screen: &WorkScreen) -> Option<Vec<u8>> {
-        if self.screen.latest() == self.shown {
+        let latest = self.screen.latest();
+        if latest == self.shown {
             return None;
         }
-        Some(self.look(hand, screen).await)
+        self.shown = latest;
+        Some(without_bubble(self.shown.to_vec(), hand, screen.area).await)
     }
 }
 

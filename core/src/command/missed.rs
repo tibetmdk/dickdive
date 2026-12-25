@@ -1,20 +1,26 @@
 //! Notices when a click had no effect. The model takes every click for a hit,
 //! and goes on to change other things when it does not get what it expected.
 
+use std::sync::Arc;
+
 use anyhow::{Result, bail};
 
 use super::doer::{Doer, Done};
+use super::sight::without_bubble;
 use crate::browser::Rect;
 use crate::live::{Deed, Point};
-use crate::senses::{Picture, has_changed};
+use crate::senses::{Picture, enlarge, has_changed, has_changed_at};
 
 /// After this many clicks in vain it is given up.
 const MOST: u32 = 2;
 
 /// The ring around the pointer and the pointer itself, on the screen.
 const POINTER: f64 = 30.0;
-/// What the bubble takes up at most, below the orb and to both sides of it.
-const BUBBLE: (f64, f64) = (340.0, 420.0);
+/// The bubble has a shadow around it.
+const SHADOW: f64 = 20.0;
+
+/// What a pointer covers of a small button, in both directions.
+const COVERED: f64 = 14.0;
 
 const CLICKED: &str = "tıklandı, ama ekranda bir şey değişmedi";
 const LOOK: &str = "Tıklandı ama ekranda bir şey değişmedi, büyük ihtimalle ıskalandı. Bu, tıklanan yerin büyütülmüş görüntüsü. Hedef zaten istenen hâle geldiyse devam et. Gelmediyse hedefin tam ortasını aim ile ver. Yerine başka bir şeyi değiştirme.";
@@ -27,18 +33,26 @@ impl Doer {
         spot: Point,
         before: Picture,
         after: Picture,
+        bubble: Vec<Rect>,
     ) -> Result<Done> {
         let left = self.pointer.lock().unwrap().replace(spot);
         let missed = self.missed.lock().unwrap().take();
-        if has_changed(before, after, self.ours(spot, left)).await {
-            return Ok(Done::Said("tıklandı, ekran değişti".to_owned()));
-        }
         let Deed::Click { what, small, .. } = &click else {
             return Ok(Done::Said("yapıldı".to_owned()));
         };
+        // Said by name, because the step may only have been called "aim".
+        let ours = self.ours(spot, left, bubble).await;
+        if has_changed(before, after, ours).await {
+            return Ok(Done::Said(format!("“{what}” tıklandı, ekran değişti")));
+        }
         if !small {
             // Clicking into a field, for example, shows no more than a caret.
             return Ok(Done::Said(CLICKED.to_owned()));
+        }
+        // A small button may show under the pointer that it was hit. Clicked again
+        // it would go back to what it was.
+        if self.changed_under(spot).await {
+            return Ok(Done::Said(format!("“{what}” tıklandı, görünüşü değişti")));
         }
         let times = match missed {
             Some((before, times)) if before == *what => times + 1,
@@ -56,8 +70,36 @@ impl Doer {
         Ok(look.await.unwrap_or(Done::Said(CLICKED.to_owned())))
     }
 
-    /// Where the screen changes because of us, as fractions of it.
-    fn ours(&self, spot: Point, left: Option<Point>) -> Vec<Rect> {
+    /// Compares the place with how it looked before the click. Says yes when
+    /// that is not known.
+    async fn changed_under(&self, spot: Point) -> bool {
+        let Some((area, before)) = self.closeup.lock().unwrap().take() else {
+            return true;
+        };
+        let picture = async { enlarge(&self.hand.closeup(area).await?).await };
+        let Ok(after) = picture.await else {
+            return true;
+        };
+        let after = without_bubble(after, &self.hand, area).await;
+        let place = Rect {
+            x: (spot.0 - COVERED - area.x) / area.width,
+            y: (spot.1 - COVERED - area.y) / area.height,
+            width: 2.0 * COVERED / area.width,
+            height: 2.0 * COVERED / area.height,
+        };
+        has_changed_at(before, Arc::new(after), place).await
+    }
+
+    /// Whether the screen is not any more what the model last saw.
+    pub(super) async fn has_moved_on(&self, seen: Picture, now: Picture) -> bool {
+        let pointer = *self.pointer.lock().unwrap();
+        let ours = self.ours(pointer.unwrap_or_default(), None, Vec::new());
+        has_changed(seen, now, ours.await).await
+    }
+
+    /// Where the screen changes because of us, as fractions of it: around the
+    /// pointer, and wherever the bubble is or was.
+    async fn ours(&self, spot: Point, left: Option<Point>, bubble: Vec<Rect>) -> Vec<Rect> {
         let screen = self.screen.area;
         let pointer = |(x, y): Point| Rect {
             x: x - POINTER,
@@ -65,20 +107,21 @@ impl Doer {
             width: 2.0 * POINTER,
             height: 2.0 * POINTER,
         };
-        let orb = self.screen.orb;
-        let bubble = Rect {
-            x: orb.x + orb.width / 2.0 - BUBBLE.0,
-            y: orb.y,
-            width: 2.0 * BUBBLE.0,
-            height: BUBBLE.1,
+        let grown = |area: Rect| Rect {
+            x: area.x - SHADOW,
+            y: area.y - SHADOW,
+            width: area.width + 2.0 * SHADOW,
+            height: area.height + 2.0 * SHADOW,
         };
-        let areas = [Some(pointer(spot)), left.map(pointer), Some(bubble)];
         let on_screen = |area: Rect| Rect {
             x: (area.x - screen.x) / screen.width,
             y: (area.y - screen.y) / screen.height,
             width: area.width / screen.width,
             height: area.height / screen.height,
         };
-        areas.into_iter().flatten().map(on_screen).collect()
+        let now = self.hand.bubble_areas().await.unwrap_or_default();
+        let pointers = [Some(spot), left].into_iter().flatten().map(pointer);
+        let bubbles = bubble.into_iter().chain(now).chain([self.screen.orb]);
+        pointers.chain(bubbles.map(grown)).map(on_screen).collect()
     }
 }

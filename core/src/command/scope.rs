@@ -29,15 +29,27 @@ const CLOSABLE: [&str; 9] = [
     "sekme", "pencere", "brave", "tarayici", "uygulama", "program", "bunu", "sunu", "hepsi",
 ];
 
+/// Buttons that make changes last.
+const SAVING: [&str; 4] = ["kaydet", "uygula", "save", "apply"];
+
 /// Returns the question to ask before a tab or window is closed that nobody
-/// wanted closed. What was being written in it would be gone.
-pub fn unasked(deed: &Deed, request: &str) -> Option<String> {
+/// wanted closed, or something is saved that nobody wanted saved.
+/// `found` is what something is really called, when that is known.
+pub fn unasked(deed: &Deed, found: Option<&str>, request: &str) -> Option<String> {
     let request = fold(request);
     let wants_closing = request.contains("kapa");
     let names_it = CLOSABLE.iter().any(|word| request.contains(word));
     match deed {
         Deed::Click { what, .. } => {
             let name = fold(what);
+            let real_name = fold(found.unwrap_or_default());
+            let is_saving = |text: &str| {
+                let mut words = text.split(|letter: char| !letter.is_alphanumeric());
+                words.any(|word| SAVING.contains(&word))
+            };
+            if (is_saving(&name) || is_saving(&real_name)) && !is_saving(&request) {
+                return Some(format!("Kaydedilsin mi? ({what})"));
+            }
             let closes = ["kapa", "carpi", "close"]
                 .iter()
                 .any(|it| name.contains(it));
@@ -69,17 +81,27 @@ mod tests {
             small: true,
         };
         let cross = click("Video sekmesinin kapatma çarpısı");
-        assert!(unasked(&cross, "Tamam, tekrar videoya gel").is_some());
-        assert!(unasked(&cross, "YouTube'un sesini kapat").is_some());
-        assert!(unasked(&cross, "Şu sekmeyi kapat").is_none());
-        assert!(unasked(&click("YouTube sekmesi"), "YouTube'a geç").is_none());
-        assert!(unasked(&click("çeviri önerisini kapatma çarpısı"), "öneriyi kapat").is_none());
+        assert!(unasked(&cross, None, "Tamam, tekrar videoya gel").is_some());
+        assert!(unasked(&cross, None, "YouTube'un sesini kapat").is_some());
+        assert!(unasked(&cross, None, "Şu sekmeyi kapat").is_none());
+        assert!(unasked(&click("YouTube sekmesi"), None, "YouTube'a geç").is_none());
+        assert!(
+            unasked(
+                &click("çeviri önerisini kapatma çarpısı"),
+                None,
+                "öneriyi kapat"
+            )
+            .is_none()
+        );
+        assert!(unasked(&click("Kaydet"), None, "Beni sarılaştır").is_some());
+        assert!(unasked(&click("mavi düğme"), Some("Save"), "Beni sarılaştır").is_some());
+        assert!(unasked(&click("Kaydet"), None, "Rengi sarı yap ve kaydet").is_none());
         let keys = Deed::Press {
             keys: vec!["ctrl".into(), "w".into()],
             effect: "sekmeyi kapatır".into(),
         };
-        assert!(unasked(&keys, "videoya dön").is_some());
-        assert!(unasked(&keys, "sekmeyi kapat").is_none());
+        assert!(unasked(&keys, None, "videoya dön").is_some());
+        assert!(unasked(&keys, None, "sekmeyi kapat").is_none());
     }
 
     #[test]

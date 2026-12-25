@@ -96,6 +96,8 @@ export class BubbleView {
         this._theirs.actor.reactive = kind === 'answer' || kind === 'question';
         this._replies.visible = kind === 'question';
         this._orb.show(kind);
+        if (kind === 'done' || kind === 'ready')
+            this._orb.nod();
         this._appear();
     }
 

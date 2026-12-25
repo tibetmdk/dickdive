@@ -6,15 +6,19 @@ import { startSocketServer } from "./web-socket.mjs";
  * `replies` maps a request to steps, which are done one after another. A step
  * is a call, a list of calls made at once, or null for ending the turn without
  * a word. Speech counts as the request "*" once it gets loud. `say` makes the
- * model hear further words.
+ * model hear further words, and `act` makes it do something out of turn.
  */
 export async function startFakeLive(replies) {
   const seen = { requests: [], outcomes: [], pictures: 0, picture: null, sounds: 0, notes: [], blind: [], key: null };
+  // How long the model thinks before each step.
+  const handle = { delay: 0 };
   let say;
+  let act;
   let calls = 0;
 
   const server = await startSocketServer(({ headers, send }) => {
     say = (text) => send({ serverContent: { inputTranscription: { text } } });
+    act = (call) => send({ toolCall: { functionCalls: [{ id: `extra-${++calls}`, ...call }] } });
     seen.key = headers["x-goog-api-key"];
     let steps = [];
     let hasHeard = false;
@@ -24,7 +28,11 @@ export async function startFakeLive(replies) {
       if (step === null) return send({ serverContent: { turnComplete: true } });
       if (step === undefined) return;
       const functionCalls = [step].flat().map((call) => ({ id: `call-${++calls}`, ...call }));
-      send({ toolCall: { functionCalls } });
+      setTimeout(() => {
+        send({ toolCall: { functionCalls } });
+        // Like the real one, which ends its turn a little after its call.
+        setTimeout(() => send({ serverContent: { turnComplete: true } }), 60);
+      }, handle.delay);
     }
 
     function start(request) {
@@ -61,7 +69,7 @@ export async function startFakeLive(replies) {
       }
     };
   });
-  return { ...server, replies, seen, say: (text) => say(text) };
+  return Object.assign(handle, server, { replies, seen, say: (text) => say(text), act: (call) => act(call) });
 }
 
 function isLoud(data) {

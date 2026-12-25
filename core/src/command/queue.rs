@@ -7,10 +7,10 @@ use futures_util::future::BoxFuture;
 use tokio::time::Instant;
 
 use super::doer::{Doer, Done};
-use super::progress::Circles;
+use super::progress::{Circles, MOVED_ON};
 use super::scope::overreach;
+use super::sight::Sight;
 use crate::live::{Call, Deed};
-use crate::senses::Screen;
 
 /// More than any sensible request takes.
 const MAX_DEEDS: u32 = 40;
@@ -70,7 +70,13 @@ impl Queue {
 
     /// Starts the next thing, unless something is going on. `asked_at` is when
     /// the model could begin to think about it.
-    pub fn start_next(&mut self, doer: &Doer, screen: &Screen, request: &str, asked_at: Instant) {
+    pub async fn start_next(
+        &mut self,
+        doer: &Doer,
+        sight: &Sight,
+        request: &str,
+        asked_at: Instant,
+    ) {
         if self.is_running() {
             return;
         }
@@ -79,18 +85,15 @@ impl Queue {
         };
         self.count += 1;
         tracing::info!(name = call.name, model = ?asked_at.elapsed(), "doing");
-        let (doer, request) = (doer.clone(), request.to_owned());
-        let settling = screen.settling();
-        let is_too_much = self.count > MAX_DEEDS;
         let deed = Deed::read(&call);
-        let refusal = deed.as_ref().ok().and_then(|deed| {
-            overreach(deed, &request).or_else(|| self.circles.refuse(deed, &request))
-        });
+        let refusal = match &deed {
+            Ok(deed) => self.object_to(deed, doer, sight, request).await,
+            Err(_) => None,
+        };
+        let (doer, request) = (doer.clone(), request.to_owned());
+        let settling = sight.screen.settling();
         self.running = Some(Box::pin(async move {
             let outcome = async {
-                if is_too_much {
-                    bail!("bu istek için çok fazla adım atıldı, finish ile bitir");
-                }
                 if let Some(reason) = refusal {
                     bail!(reason);
                 }
@@ -99,6 +102,30 @@ impl Queue {
             let outcome = outcome.await.map_err(|error| format!("{error:#}"));
             (call, outcome)
         }));
+    }
+
+    /// Returns why something is better left undone.
+    async fn object_to(
+        &mut self,
+        deed: &Deed,
+        doer: &Doer,
+        sight: &Sight,
+        request: &str,
+    ) -> Option<&'static str> {
+        if self.count > MAX_DEEDS {
+            return Some("bu istek için çok fazla adım atıldı, finish ile bitir");
+        }
+        if let Some(reason) = overreach(deed, request) {
+            return Some(reason);
+        }
+        if self.circles.is_again(deed, request)
+            && doer
+                .has_moved_on(sight.asked(), sight.screen.latest())
+                .await
+        {
+            return Some(MOVED_ON);
+        }
+        self.circles.refuse(deed, request)
     }
 
     /// Waits for what is going on, forever when that is nothing.

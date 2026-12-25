@@ -4,6 +4,7 @@ import St from 'gi://St';
 
 const PLACEHOLDERS = {
     listening: 'Dinliyorum',
+    ready: 'Dinliyorum',
     working: 'Bakıyorum…',
     question: 'Onayını bekliyorum',
 };
@@ -56,7 +57,7 @@ export class Pill {
         const isEntry = kind === 'entry';
         this._entry.visible = this._microphone.visible = isEntry;
         this._status.visible = !isEntry;
-        this._stop.visible = kind === 'listening' || kind === 'working';
+        this._stop.visible = ['listening', 'ready', 'working'].includes(kind);
         this._status.text = step || PLACEHOLDERS[kind] || '';
         this.actor.visible = isEntry || this._status.text !== '';
     }

@@ -124,7 +124,7 @@ const tests = {
     assert.deepEqual(await hits(page), [[200, 100]]);
     assert.match(live.seen.requests.at(-2), /Aranan: nokta/);
     // Nothing to complain about, and large things are clicked right away.
-    assert.equal(lastOutcome().done, "tıklandı, ekran değişti");
+    assert.equal(lastOutcome().done, "“nokta” tıklandı, ekran değişti");
     live.replies["alana bas"] = [click(onScreen(x, y), "alan"), finish("Bastım.")];
     const before = live.seen.requests.length;
     await ask("alana bas");
@@ -156,7 +156,7 @@ const tests = {
     await ask("ıska");
     assert.match(live.seen.requests.at(-2), /büyük ihtimalle ıskalandı/);
     assert.deepEqual(await hits(page), [[180, 100]]);
-    assert.equal(lastOutcome().done, "tıklandı, ekran değişti");
+    assert.equal(lastOutcome().done, "“nokta” tıklandı, ekran değişti");
     // The second time in vain is the last one.
     live.replies["hep ıska"] = [
       clickSmall(onScreen(...beside), "leke"), aim(inCloseup(beside, beside)), aim(inCloseup(beside, beside)), finish("Yapamadım."),
@@ -164,6 +164,37 @@ const tests = {
     await ask("hep ıska");
     assert.match(lastOutcome().error, /2 kez tıklandı/);
     assert.equal((await hits(page)).length, 1);
+  },
+  "a small button that was hit is not hit again": async ({ ask, page }) => {
+    // A thumb that fills up under the pointer, and nothing else changes.
+    await put(page, `<canvas width="420" height="200"></canvas>`);
+    await page.evaluate(`(() => {
+      const canvas = document.querySelector("canvas"), pen = canvas.getContext("2d");
+      globalThis.liked = false;
+      const draw = () => { pen.clearRect(190, 90, 20, 20); pen.strokeRect(194, 94, 12, 12); if (liked) pen.fillRect(194, 94, 12, 12); };
+      canvas.addEventListener("click", () => { liked = !liked; draw(); });
+      draw();
+    })()`);
+    const place = await fromPage(500 + 200, 250 + 100);
+    live.replies["beğen bunu"] = [clickSmall(onScreen(...place), "beğen"), aim(inCloseup(place, place)), finish()];
+    await ask("beğen bunu");
+    assert.equal(lastOutcome().done, "“beğen” tıklandı, görünüşü değişti");
+    assert.equal(await page.evaluate("liked"), true);
+  },
+  "a menu that opens late is not closed again": async ({ ask, page }) => {
+    await put(page, `<canvas width="420" height="200"></canvas>`);
+    await page.evaluate(`(() => {
+      const canvas = document.querySelector("canvas"), pen = canvas.getContext("2d");
+      globalThis.clicked = 0;
+      canvas.addEventListener("click", () => { clicked++; setTimeout(() => pen.fillRect(100, 20, 200, 160), 1500); });
+    })()`);
+    const place = onScreen(...(await fromPage(500 + 50, 250 + 100)));
+    live.replies["menüyü aç"] = [click(place, "üç nokta"), click(place, "üç nokta"), finish()];
+    // The menu comes while the model still thinks about the picture without it.
+    live.delay = 1900;
+    await ask("menüyü aç").finally(() => (live.delay = 0));
+    assert.match(lastOutcome().error, /ekran değişti/);
+    assert.equal(await page.evaluate("clicked"), 1);
   },
   "a place in another window is not clicked": async ({ ask, page }) => {
     await put(page, "");

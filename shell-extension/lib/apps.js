@@ -17,7 +17,7 @@ export async function openApp(name) {
         .map(id => system.lookup_app(id))
         .find(found => found?.get_app_info().should_show());
     if (!app)
-        throw new Error(`“${name}” adında bir uygulama yok, İngilizce adıyla dene`);
+        throw new Error(`“${name}” adında bir uygulama yok, İngilizce adıyla dene. Açık olanlar: ${runningApps().join(', ')}`);
     Main.overview.hide();
     if (!app.get_windows().length)
         app.activate();
@@ -53,6 +53,11 @@ function isInFront(app) {
             return true;
     }
     return false;
+}
+
+/** The names of the applications with a window. */
+export function runningApps() {
+    return Shell.AppSystem.get_default().get_running().map(app => app.get_name());
 }
 
 /** What the keyboard is talking to right now. The class is empty for nothing. */

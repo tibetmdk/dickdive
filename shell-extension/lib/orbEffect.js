@@ -5,7 +5,9 @@ import Shell from 'gi://Shell';
 const DECLARATIONS = `
 uniform float phase;
 uniform float level;
-uniform float warmth;
+uniform float busy;
+uniform float asking;
+uniform float flash;
 
 // How far the edge is from the middle in a direction.
 float edge(float angle) {
@@ -35,9 +37,12 @@ float dark = exp(-6.0 * dot(at - second, at - second));
 vec3 calm = mix(vec3(0.33, 0.78, 1.00), vec3(0.20, 0.55, 1.00), smoothstep(-0.5, 0.5, at.y));
 calm = mix(calm, vec3(0.45, 0.95, 1.00), 0.85 * light);
 calm = mix(calm, vec3(0.24, 0.32, 0.98), 0.80 * dark);
-vec3 warm = mix(vec3(1.00, 0.80, 0.36), vec3(1.00, 0.55, 0.20), smoothstep(-0.5, 0.5, at.y));
-warm = mix(warm, vec3(1.00, 0.93, 0.62), 0.85 * light);
-vec3 color = mix(calm, warm, warmth);
+vec3 yellow = mix(vec3(1.00, 0.88, 0.34), vec3(1.00, 0.70, 0.10), smoothstep(-0.5, 0.5, at.y));
+yellow = mix(yellow, vec3(1.00, 0.97, 0.66), 0.85 * light);
+vec3 red = mix(vec3(1.00, 0.45, 0.42), vec3(0.94, 0.16, 0.22), smoothstep(-0.5, 0.5, at.y));
+red = mix(red, vec3(1.00, 0.68, 0.60), 0.85 * light);
+vec3 color = mix(mix(calm, yellow, busy), red, asking);
+color = mix(color, vec3(1.0), 0.40 * flash);
 
 // A bright, soft skin like that of a soap bubble.
 float skin = exp(-11.0 * max(inside, 0.0));
@@ -47,9 +52,9 @@ color = mix(color, vec3(1.0), 0.55 * gleam);
 
 // Nothing may be left of the glow at the border of the square.
 float fade = 1.0 - smoothstep(0.80, 1.0, length(at));
-float glow = (0.30 + 0.45 * level) * exp(-8.0 * max(-inside, 0.0)) * fade;
+float glow = min(0.95, 0.30 + 0.45 * level + 0.60 * flash) * exp(-8.0 * max(-inside, 0.0)) * fade;
 float shadow = 0.28 * exp(-9.0 * max(-depth(at - vec2(0.0, 0.07)), 0.0)) * fade;
-vec3 glowing = mix(vec3(0.25, 0.68, 1.0), vec3(1.0, 0.68, 0.25), warmth);
+vec3 glowing = mix(mix(vec3(0.25, 0.68, 1.0), vec3(1.0, 0.78, 0.20), busy), vec3(1.0, 0.28, 0.28), asking);
 
 vec4 around = vec4(glowing * glow, glow) + vec4(0.0, 0.03, 0.12, 1.0) * shadow * (1.0 - glow);
 cogl_color_out = mix(around, vec4(color, 1.0), cover) * cogl_color_in.a;
@@ -64,7 +69,7 @@ class DickdiveOrbEffect extends Shell.GLSLEffect {
     _init(params) {
         super._init(params);
         this._places = {};
-        for (const name of ['phase', 'level', 'warmth'])
+        for (const name of ['phase', 'level', 'busy', 'asking', 'flash'])
             this._places[name] = this.get_uniform_location(name);
     }
 
@@ -72,7 +77,7 @@ class DickdiveOrbEffect extends Shell.GLSLEffect {
         this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, DECLARATIONS, CODE, true);
     }
 
-    /** Takes any of phase, level and warmth. */
+    /** Takes any of phase, level, busy, asking and flash. */
     paintWith(values) {
         for (const [name, value] of Object.entries(values))
             this.set_uniform_float(this._places[name], 1, [value]);

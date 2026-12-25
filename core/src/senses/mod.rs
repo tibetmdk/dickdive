@@ -8,6 +8,6 @@ mod screen;
 
 pub use closeup::enlarge;
 pub use cover::paint_over;
-pub use difference::has_changed;
+pub use difference::{has_changed, has_changed_at};
 pub use microphone::{Microphone, loudness};
-pub use screen::{Picture, Screen, Settling};
+pub use screen::{EFFECT_STARTS, Picture, Screen, Settling};

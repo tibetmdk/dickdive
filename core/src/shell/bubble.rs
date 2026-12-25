@@ -13,6 +13,10 @@ pub enum Bubble {
     Working(String),
     /// Something to be answered with yes or no.
     Question(String),
+    /// Something was done, and there is nothing to say about it.
+    Done,
+    /// The same, and it goes on listening.
+    Ready,
     /// It hears the person. What it said last stays until they go on.
     Listening { said: String },
 }
@@ -38,6 +42,8 @@ impl Bubble {
             Self::Answer(text) => ("answer", shorten(text)),
             Self::Working(text) => ("working", shorten(text)),
             Self::Question(text) => ("question", shorten(text)),
+            Self::Done => ("done", String::new()),
+            Self::Ready => ("ready", String::new()),
             Self::Listening { said } => ("listening", shorten(said)),
         }
     }
