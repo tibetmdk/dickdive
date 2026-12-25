@@ -19,6 +19,7 @@ mod lookup;
 mod matching;
 mod missed;
 mod notes;
+mod overreach;
 mod parse;
 mod phrase;
 mod progress;

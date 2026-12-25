@@ -94,9 +94,8 @@ impl Watch {
         let mut pictures = interval(BETWEEN_PICTURES);
         pictures.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
-            let request = &self.talk.request;
             self.queue
-                .start_next(&self.doer, &self.sight, request, self.asked_at)
+                .start_next(&self.doer, &self.sight, &self.talk, self.asked_at)
                 .await;
             let patience = self.patience();
             tokio::select! {

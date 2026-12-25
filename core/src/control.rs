@@ -35,6 +35,10 @@ pub async fn serve(listener: UnixListener, commander: Commander) -> Result<()> {
 async fn answer(mut stream: UnixStream, commander: Commander) -> Result<()> {
     let mut text = String::new();
     stream.read_to_string(&mut text).await?;
+    // A new request replaces the one being worked on, unless it answers it.
+    if !text.trim().is_empty() && !commander.is_asking() {
+        commander.stop();
+    }
     let answer = commander.execute(&text).await.to_string();
     stream.write_all(answer.as_bytes()).await?;
     Ok(())

@@ -258,20 +258,23 @@ const tests = {
     assert.deepEqual(await ended, { code: 0, output: "100" });
   },
   "system settings need no mouse": async ({ ask }) => {
-    const set = async (setting, value) => {
-      live.replies["ayar"] = [setSystem(setting, value), finish("Tamam.")];
-      await ask("ayar");
+    const set = async (request, setting, value) => {
+      live.replies[request] = [setSystem(setting, value), finish("Tamam.")];
+      await ask(request);
       return lastOutcome();
     };
-    assert.equal((await set("volume", "40")).done, "Ses: %40");
-    assert.equal((await set("volume", "-15")).done, "Ses: %25");
-    assert.equal((await set("volume", "off")).done, "Ses: %25, kapalı");
-    assert.equal((await set("volume", "100")).done, "Ses: %100");
-    assert.equal((await set("volume", "+20")).done, "Ses: %100");
+    const setVolume = (value) => set("bilgisayarın sesini ayarla", "volume", value);
+    assert.equal((await setVolume("40")).done, "Ses: %40");
+    assert.equal((await setVolume("-15")).done, "Ses: %25");
+    assert.equal((await setVolume("off")).done, "Ses: %25, kapalı");
+    assert.equal((await setVolume("100")).done, "Ses: %100");
+    assert.equal((await setVolume("+20")).done, "Ses: %100");
     assert.equal(await volume(), "Volume: 1.00");
-    assert.equal((await set("dark_mode", "on")).done, "Karanlık mod: açık");
-    assert.equal((await set("dark_mode", "off")).done, "Karanlık mod: kapalı");
-    assert.match((await set("dark_mode", "50")).error, /on ya da off/);
+    assert.equal((await set("karanlık modu aç", "dark_mode", "on")).done, "Karanlık mod: açık");
+    assert.equal((await set("karanlık modu kapat", "dark_mode", "off")).done, "Karanlık mod: kapalı");
+    assert.match((await set("karanlık modu ayarla", "dark_mode", "50")).error, /on ya da off/);
+    // Nothing else is changed instead of what cannot be done.
+    assert.match((await set("parlaklığı artır", "night_light", "on")).error, /“Gece ışığı” ayarını istemedi/);
   },
   "a video is controlled from another tab, and the computer left alone": async ({ ask }) => {
     const worker = await assistant.worker();

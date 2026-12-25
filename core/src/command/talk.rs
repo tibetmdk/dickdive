@@ -54,6 +54,11 @@ impl Talk {
         self.request.push_str(words);
     }
 
+    /// What was asked for before the current request.
+    pub fn earlier_request(&self) -> Option<String> {
+        self.notes.latest_request()
+    }
+
     /// When the reply to a question can be taken as complete.
     pub fn reply_ends(&self) -> Option<Instant> {
         self.reply.as_ref().map(|(_, at)| *at + PAUSE)

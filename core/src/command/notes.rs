@@ -32,6 +32,15 @@ impl Notes {
         });
     }
 
+    /// What was asked for last, unless that is long ago.
+    pub fn latest_request(&self) -> Option<String> {
+        let notes = self.0.lock().unwrap();
+        let latest = notes
+            .back()
+            .filter(|note| note.since.elapsed() < REMEMBERED);
+        latest.map(|note| note.request.clone())
+    }
+
     /// Returns nothing when there is nothing recent.
     pub fn recent(&self) -> Option<String> {
         let notes = self.0.lock().unwrap();
@@ -62,6 +71,7 @@ mod tests {
     fn keeps_the_latest_few_in_short() {
         let notes = Notes::default();
         assert_eq!(notes.recent(), None);
+        assert_eq!(notes.latest_request(), None);
         for number in 0..=MOST {
             notes.add(&format!("istek {number}"), &"uzun\ncevap ".repeat(100));
         }

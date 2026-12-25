@@ -75,6 +75,11 @@ impl Commander {
         self.quit.notified().await;
     }
 
+    /// Whether the person has a question to answer.
+    pub fn is_asking(&self) -> bool {
+        self.live.consent.is_awaited()
+    }
+
     /// Takes a yes or no when that is what is waited for.
     pub fn settle_question(&self, text: &str) -> bool {
         self.live.consent.settle(text).is_some()

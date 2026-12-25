@@ -7,9 +7,10 @@ use futures_util::future::BoxFuture;
 use tokio::time::Instant;
 
 use super::doer::{Doer, Done};
+use super::overreach::overreach;
 use super::progress::{Circles, MOVED_ON};
-use super::scope::overreach;
 use super::sight::Sight;
+use super::talk::Talk;
 use crate::live::{Call, Deed};
 
 /// More than any sensible request takes.
@@ -83,13 +84,7 @@ impl Queue {
 
     /// Starts the next thing, unless something is going on. `asked_at` is when
     /// the model could begin to think about it.
-    pub async fn start_next(
-        &mut self,
-        doer: &Doer,
-        sight: &Sight,
-        request: &str,
-        asked_at: Instant,
-    ) {
+    pub async fn start_next(&mut self, doer: &Doer, sight: &Sight, talk: &Talk, asked_at: Instant) {
         if self.is_running() {
             return;
         }
@@ -100,10 +95,10 @@ impl Queue {
         tracing::info!(name = call.name, model = ?asked_at.elapsed(), "doing");
         let deed = Deed::read(&call);
         let refusal = match &deed {
-            Ok(deed) => self.object_to(deed, doer, sight, request).await,
+            Ok(deed) => self.object_to(deed, doer, sight, talk).await,
             Err(_) => None,
         };
-        let (doer, request) = (doer.clone(), request.to_owned());
+        let (doer, request) = (doer.clone(), talk.request.clone());
         let settling = sight.screen.settling();
         self.running = Some(Box::pin(async move {
             let outcome = async {
@@ -123,20 +118,22 @@ impl Queue {
         deed: &Deed,
         doer: &Doer,
         sight: &Sight,
-        request: &str,
-    ) -> Option<&'static str> {
+        talk: &Talk,
+    ) -> Option<String> {
         if self.count > MAX_DEEDS {
-            return Some("bu istek için çok fazla adım atıldı, finish ile bitir");
+            return Some("bu istek için çok fazla adım atıldı, finish ile bitir".to_owned());
         }
-        if let Some(reason) = overreach(deed, request) {
+        let request = &talk.request;
+        let earlier = talk.earlier_request();
+        if let Some(reason) = overreach(deed, request, earlier.as_deref()) {
             return Some(reason);
         }
         if self.circles.is_again(deed, request)
             && doer.has_moved_on(sight.asked(), &sight.screen).await
         {
-            return Some(MOVED_ON);
+            return Some(MOVED_ON.to_owned());
         }
-        self.circles.refuse(deed, request)
+        self.circles.refuse(deed, request).map(str::to_owned)
     }
 
     /// Waits for what is going on, forever when that is nothing.
