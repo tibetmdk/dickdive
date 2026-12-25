@@ -8,7 +8,6 @@ use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until};
 
 use super::doer::{Doer, Done};
 use super::notes::Notes;
-use super::progress::next;
 use super::queue::{Outcome, Queue, told};
 use super::sight::Sight;
 use super::talk::{Talk, Wish};
@@ -144,8 +143,9 @@ impl Watch {
             self.asked_at = Instant::now();
             return;
         }
+        self.queue.steps.add(call, outcome);
         if !self.queue.is_busy() {
-            self.ask(&next(&self.talk.request, call, outcome)).await;
+            self.ask(&self.queue.steps.next(&self.talk.request)).await;
         }
     }
 

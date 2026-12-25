@@ -25,16 +25,21 @@ pub fn describe(deed: &Deed) -> String {
 }
 
 /// What is on the page is told as such: it is not a wish of the person.
-pub fn passages(words: &str, found: &FoundWords) -> String {
+/// `place` is where the first one is, in thousandths of the screen.
+pub fn passages(words: &str, found: &FoundWords, place: Option<(f64, f64)>) -> String {
     if found.found.is_empty() {
         return format!("“{words}” bu sayfada geçmiyor");
     }
     let passages: Vec<String> = found.found.iter().map(|it| format!("“{it}”")).collect();
     let start = match found.complete {
-        true => "bulundu, ekrana getirildi. Sayfada yazan",
-        false => "tam olarak geçmiyor, en yakını ekrana getirildi. Sayfada yazan",
+        true => format!("“{words}” bulundu"),
+        false => format!("“{words}” tam olarak geçmiyor, en yakını bulundu"),
     };
-    format!("{start}: {}", passages.join(" | "))
+    let place = place.map_or(String::new(), |(x, y)| format!(" (x {x:.0}, y {y:.0})"));
+    format!(
+        "{start}, ekrana getirildi{place}. Sayfada yazan: {}",
+        passages.join(" | ")
+    )
 }
 
 pub fn state_of(media: &Media) -> String {

@@ -33,7 +33,7 @@ const tests = {
   "the model sees the screen with the request and after each step": async () => {
     assert.ok(live.seen.pictures > 0);
     assert.deepEqual(live.seen.blind, []);
-    assert.match(live.seen.requests[1], /^İstek: giriş yap\nSon adım: click “Giriş yap”: .+\nEkranın şimdiki hâli bu\. Önce/);
+    assert.match(live.seen.requests[1], /^İstek: giriş yap\nŞimdiye kadar yaptıkların:\n1\. “Giriş yap” tıklandı, ekran değişti\nEkranın şimdiki hâli bu\. Önce/);
     assert.equal(live.seen.key, "test-key");
   },
   "the model does not get to read our own bubble": async ({ ask, page }) => {
@@ -172,7 +172,9 @@ const tests = {
     await page.evaluate("scrollTo(0, 0)");
     live.replies["uzak düğme nerede"] = [findOnPage("UZAK dugme"), finish("Altta.")];
     await ask("uzak düğme nerede");
-    assert.equal(lastOutcome().done, "bulundu, ekrana getirildi. Sayfada yazan: “Uzak düğme”");
+    const [, x, y] = lastOutcome().done.match(/^“UZAK dugme” bulundu, ekrana getirildi \(x (\d+), y (\d+)\)\. Sayfada yazan: “Uzak düğme”$/);
+    const place = await placeOf(page, "#far");
+    assert.ok(Math.hypot(x / 1000 - place.x, y / 1000 - place.y) < 0.02, `said ${x}, ${y}`);
     assert.ok((await page.evaluate("document.querySelector('#far').getBoundingClientRect().top")) < 720);
     live.replies["yok"] = [findOnPage("zürafa"), finish("Yok.")];
     await ask("yok");

@@ -25,6 +25,7 @@ EKRAN
 - Kaydırıcıyı tıklayarak ya da sürükleyerek değil set_slider ile ayarla.
 - click'te what alanına öğenin üzerinde yazan adı aynen yaz; program gerçek yerini adından bulur. Küçük hedeflerde small true olsun.
 - "Aranan:" ile büyütülmüş bir görüntü gelirse hedefin oradaki yerini aim ile ver.
+- Hesap makinesinde tuşlara tek tek tıklama, işlemi type_text ile yaz (47*6), sonra enter.
 - Uygulamayı simgesini aramadan open_app ile aç. Web adresini open_address ile aç.
 - Sayfada o an görünmeyen bir bilgiyi ya da bölümü kaydıra kaydıra arama, find_on_page ile bul. Kaydırınca "sonuna gelindi" denirse o yöne bir daha kaydırma.
 - Brave'de ctrl+l adres çubuğuna, ctrl+t yeni sekmeye gider. Arama sonuçlarına doğrudan adresle git.

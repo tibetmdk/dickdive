@@ -1,14 +1,15 @@
 //! Decides which of the things around a place was meant.
 
+use super::likeness::{ALIKE, likeness};
 use crate::browser::{Rect, Target};
 use crate::command::fold;
 
 type Spot = (f64, f64);
 
-/// Names at least this much alike mean the same thing.
-const ALIKE: f64 = 0.5;
 /// Something meant by its name may be this far from where it was thought to be.
 const REACH: f64 = 60.0;
+/// The very name, when nothing else around has it, counts from further away.
+const FAR: f64 = 200.0;
 /// Without a name to go by, only a near miss is put right.
 const NEAR_MISS: f64 = 10.0;
 /// Larger things are clicked where the model wants, because it may matter there.
@@ -17,12 +18,6 @@ const SMALL: f64 = 130.0;
 const MARGIN: f64 = 4.0;
 /// A slider is long and thin, and often its end is what was aimed at.
 const SLIDER_REACH: f64 = 120.0;
-
-/// Words that say what kind of thing it is rather than what it is called.
-const KINDS: [&str; 14] = [
-    "dugme", "buton", "simge", "ikon", "sekme", "link", "baglanti", "menu", "kutu", "alan",
-    "button", "icon", "tab", "secenek",
-];
 
 /// The thing that was meant, or nothing when that is not clear.
 pub fn choose<'a>(targets: &'a [Target], at: Spot, what: &str) -> Option<&'a Target> {
@@ -42,7 +37,20 @@ pub fn choose<'a>(targets: &'a [Target], at: Spot, what: &str) -> Option<&'a Tar
             how_b.total_cmp(how_a).then(nearer)
         })
         .map(|(target, _)| target);
-    by_name.or(inside).or_else(|| nearest(targets, at))
+    by_name
+        .or_else(|| the_only(targets, at, what))
+        .or(inside)
+        .or_else(|| nearest(targets, at))
+}
+
+/// The one thing around that is called exactly like that.
+fn the_only<'a>(targets: &'a [Target], at: Spot, what: &str) -> Option<&'a Target> {
+    let mut same = targets
+        .iter()
+        .filter(|it| likeness(what, &it.name) == 1.0 && distance(it.area, at) <= FAR);
+    let only = same.next()?;
+    same.all(|other| contains(other.area, only.area) || contains(only.area, other.area))
+        .then_some(only)
 }
 
 /// Whether knowing this is enough to hit something small. A picture or a map
@@ -132,43 +140,6 @@ pub fn distance(area: Rect, (x, y): Spot) -> f64 {
     past(area.x, area.width, x).hypot(past(area.y, area.height, y))
 }
 
-/// How much the model's word for something is like its real name, from 0 to 1.
-pub fn likeness(what: &str, name: &str) -> f64 {
-    let (what, name) = (fold(what.trim()), fold(name.trim()));
-    if name.is_empty() || what.is_empty() {
-        return 0.0;
-    }
-    if what == name {
-        return 1.0;
-    }
-    let (what, name) = (words(&what), words(&name));
-    if what.is_empty() || name.is_empty() {
-        return 0.0;
-    }
-    let shared = what
-        .iter()
-        .filter(|word| name.iter().any(|other| is_same_word(word, other)))
-        .count();
-    // Not quite equal, so an equal name goes first.
-    0.95 * 2.0 * shared as f64 / (what.len() + name.len()) as f64
-}
-
-fn words(text: &str) -> Vec<&str> {
-    let is_kind = |word: &&str| KINDS.iter().any(|kind| word.starts_with(kind));
-    let all: Vec<&str> = text
-        .split(|letter: char| !letter.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .collect();
-    let telling: Vec<&str> = all.iter().copied().filter(|word| !is_kind(word)).collect();
-    if telling.is_empty() { all } else { telling }
-}
-
-/// Turkish words take endings: "ayar", "ayarlar", "ayarları".
-fn is_same_word(a: &str, b: &str) -> bool {
-    let (short, long) = if a.len() < b.len() { (a, b) } else { (b, a) };
-    short == long || short.chars().count() >= 4 && long.starts_with(short)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,10 +187,24 @@ mod tests {
     }
 
     #[test]
+    fn finds_the_only_one_of_that_name_further_away() {
+        // As on a calculator: the model points at the 6 and means the 7.
+        let mut keys = vec![
+            target("7", 0.0, 0.0, 60.0, 50.0),
+            target("6", 130.0, 70.0, 60.0, 50.0),
+        ];
+        assert_eq!(choose(&keys, (160.0, 95.0), "7").unwrap().name, "7");
+        assert_eq!(choose(&keys, (160.0, 95.0), "6").unwrap().name, "6");
+        // With two of them nobody knows which one was meant.
+        keys.push(target("7", 130.0, 200.0, 60.0, 50.0));
+        assert_eq!(choose(&keys, (160.0, 95.0), "7").unwrap().name, "6");
+    }
+
+    #[test]
     fn stays_where_it_is_without_a_better_idea() {
         let buttons = [
             target("Geri", 0.0, 0.0, 30.0, 30.0),
-            target("Ayarlar", 300.0, 0.0, 30.0, 30.0),
+            target("Ayarlar", 400.0, 0.0, 30.0, 30.0),
         ];
         assert_eq!(choose(&buttons, (5.0, 5.0), "ok").unwrap().name, "Geri");
         // Too far away, whatever it is called.
@@ -262,14 +247,5 @@ mod tests {
         ];
         assert!(!is_unmistakable(&rows, &rows[0], (30.0, 15.0)));
         assert!(is_unmistakable(&rows, &rows[2], (30.0, 95.0)));
-    }
-
-    #[test]
-    fn compares_names_like_a_person() {
-        assert_eq!(likeness("Kaydet", "KAYDET"), 1.0);
-        assert!(likeness("ayarlar simgesi", "Ayar") >= ALIKE);
-        assert!(likeness("Giriş yap düğmesi", "Giriş yap") > 0.9);
-        assert!(likeness("sil", "Silent mode") < ALIKE);
-        assert_eq!(likeness("ok", ""), 0.0);
     }
 }

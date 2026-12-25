@@ -56,15 +56,12 @@ impl Doer {
             true => Difference::Unclear,
             false => compare(before, picture, ignored).await,
         };
-        // Said by name, because the step may only have been called "aim".
-        match difference {
-            Difference::Changed => {
-                return Ok(Done::Said(format!("“{what}” tıklandı, ekran değişti")));
+        if let Some(told) = told_by(difference, what) {
+            // Of a small button it is said below what became of it.
+            if !small || difference != Difference::Slightly {
+                return Ok(Done::Said(told));
             }
-            Difference::Unclear => return Ok(Done::Said(format!("“{what}” tıklandı"))),
-            Difference::Unchanged => {}
-        }
-        if !small {
+        } else if !small {
             // Clicking into a field, for example, shows no more than a caret.
             return Ok(Done::Said(CLICKED.to_owned()));
         }
@@ -87,6 +84,20 @@ impl Doer {
         let ask = format!("Aranan: {what}\n{LOOK}");
         let look = self.look_closer(self.around(spot), None, &click, CLICKED, ask);
         Ok(look.await.unwrap_or(Done::Said(CLICKED.to_owned())))
+    }
+
+    /// Tells what came of a click on something whose place was known.
+    pub(super) async fn check_found(
+        &self,
+        what: &str,
+        before: Picture,
+        settled: Settled,
+    ) -> Result<Done> {
+        let difference = compare(before, settled.picture, settled.ignored).await;
+        let told = told_by(difference, what);
+        Ok(Done::Said(
+            told.unwrap_or_else(|| format!("“{what}” tıklandı")),
+        ))
     }
 
     /// Tells when there was nothing left to scroll to. The model goes on and on
@@ -169,4 +180,15 @@ impl Doer {
             .map(|area| self.in_picture(area))
             .collect()
     }
+}
+
+/// How a change is put to the model, or nothing when there was none. Said by
+/// name, because the step may only have been called "aim".
+fn told_by(difference: Difference, what: &str) -> Option<String> {
+    Some(match difference {
+        Difference::Changed => format!("“{what}” tıklandı, ekran değişti"),
+        Difference::Slightly => format!("“{what}” tıklandı, ekranda küçük bir yer değişti"),
+        Difference::Unclear => format!("“{what}” tıklandı"),
+        Difference::Unchanged => return None,
+    })
 }

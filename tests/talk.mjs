@@ -62,7 +62,7 @@ const tests = {
     running = ask("uzun iş");
     await sleep(700);
     live.drop();
-    await until(() => /^İstek: uzun iş\nSon adım: wait/.test(live.seen.requests.at(-1)), "the new model to be told", 60);
+    await until(() => /^İstek: uzun iş\nŞimdiye kadar yaptıkların:\n1\. beklendi/.test(live.seen.requests.at(-1)), "the new model to be told", 60);
     live.act(finish("Bitti."));
     assert.equal(await running, "Bitti.");
     assert.deepEqual(live.seen.outcomes.slice(answers).map(({ name }) => name), ["finish"]);
@@ -141,6 +141,20 @@ const tests = {
     if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-watch-yellow.png`);
     assert.equal(await running, "Tamam");
     await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go by itself");
+  },
+  "what was approved and done is not done again": async ({ ask, page }) => {
+    await page.evaluate("document.title = 'Temiz'");
+    const fill = [click(await placeOf(page, "[name=message]"), "Mesaj yaz"), write("selam"), keys("enter", "mesajı gönderir")];
+    // The field is empty again, so the model takes the message for not sent.
+    live.replies["selam yolla"] = [...fill, keys("tab", "geçer"), ...fill, finish("Gönderilmiş.")];
+    const running = ask("selam yolla");
+    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
+    await evaluate("ext._bubble._view._replies.get_first_child().emit('clicked', 0);");
+    await until(async () => /Gönderildi/.test(await title(page)), "the message to be sent");
+    await page.evaluate("document.title = 'Temiz'");
+    assert.equal(await running, "Gönderilmiş.");
+    assert.match(live.seen.outcomes.at(-2).error, /zaten onayladı ve yapıldı/);
+    assert.doesNotMatch(await title(page), /Gönderildi/);
   },
   "throwing somebody out is told in full, and a no can say what is wanted instead": async ({ page }) => {
     await page.evaluate(`(() => {

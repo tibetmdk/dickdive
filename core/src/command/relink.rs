@@ -33,8 +33,8 @@ impl Watch {
         self.queue.disown();
         // What is being done is reported to the new model when it is over.
         if !self.queue.is_running() && self.is_asked() {
-            let request = self.talk.request.trim();
-            self.ask(&format!("İstek: {request}\n{GO_ON}")).await;
+            let so_far = self.queue.steps.so_far(&self.talk.request);
+            self.ask(&format!("{so_far}\n{GO_ON}")).await;
         }
         Ok(())
     }

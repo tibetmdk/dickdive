@@ -138,6 +138,9 @@ pub struct FoundWords {
     /// Whether the first one has all of the words.
     #[serde(default)]
     pub complete: bool,
+    /// Where the first one is on the page now.
+    pub area: Option<Rect>,
+    pub layout: Layout,
 }
 
 /// What to do with something that plays.

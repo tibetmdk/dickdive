@@ -21,6 +21,8 @@ pub struct Ignored {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Difference {
     Changed,
+    /// Only a small part, like a digit or a caret.
+    Slightly,
     Unchanged,
     /// Something did, but maybe only a video went on.
     Unclear,
@@ -44,7 +46,8 @@ pub async fn compare(before: Picture, after: Picture, ignored: Ignored) -> Diffe
         Ok(match (all, beside_videos) {
             (_, beside) if beside > NEGLIGIBLE => Difference::Changed,
             (all, _) if all > NEGLIGIBLE => Difference::Unclear,
-            _ => Difference::Unchanged,
+            (0..=1, _) => Difference::Unchanged,
+            _ => Difference::Slightly,
         })
     });
     match work.await {

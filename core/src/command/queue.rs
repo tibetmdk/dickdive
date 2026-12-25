@@ -6,9 +6,10 @@ use anyhow::bail;
 use futures_util::future::BoxFuture;
 use tokio::time::Instant;
 
+use super::circles::{Circles, MOVED_ON};
 use super::doer::{Doer, Done};
 use super::overreach::overreach;
-use super::progress::{Circles, MOVED_ON};
+use super::progress::Steps;
 use super::sight::Sight;
 use super::talk::Talk;
 use crate::live::{Call, Deed};
@@ -34,6 +35,7 @@ pub struct Queue {
     /// Done for the current request.
     count: u32,
     circles: Circles,
+    pub steps: Steps,
     /// What is running was wanted by a model that is gone.
     is_disowned: bool,
 }
@@ -67,6 +69,7 @@ impl Queue {
     pub fn start_over(&mut self) {
         self.count = 0;
         self.circles.start_over();
+        self.steps.start_over();
     }
 
     /// Whether anything was done for the current request.

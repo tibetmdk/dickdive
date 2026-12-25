@@ -1,6 +1,6 @@
 //! Carries out what the live model wants done, with the real mouse and keyboard.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -8,14 +8,13 @@ use anyhow::{Result, bail, ensure};
 use tokio::time::{Instant, timeout};
 
 use super::aiming::{Aimed, Target, Waiting};
-use super::caution::{Surroundings, question};
-use super::click::question_about_click;
-use super::consent::{Answer, Consent};
+use super::asking::Approved;
+use super::caution::Surroundings;
+use super::consent::Consent;
 use super::describe::{describe, passages, state_of};
-use super::scope::unasked;
 use super::sight::Elsewhere;
 use crate::aim::{Finder, Found};
-use crate::browser::{BrowserLink, Rect};
+use crate::browser::{BrowserLink, FoundWords, Rect};
 use crate::live::{Button, Deed, Point};
 use crate::senses::{Ignored, Picture, Settling};
 use crate::shell::{BROWSER_CLASS, Bubble, Hand, Overlay, WorkScreen};
@@ -23,8 +22,6 @@ use crate::shell::{BROWSER_CLASS, Bubble, Hand, Overlay, WorkScreen};
 /// A page that takes longer to answer is acted on without its opinion.
 const PAGE_ANSWERS: Duration = Duration::from_millis(400);
 const APP_FILLS: Duration = Duration::from_millis(400);
-/// Until then the question can still be seen in pictures.
-const QUESTION_LEAVES: Duration = Duration::from_millis(300);
 
 /// What came of a deed.
 #[derive(Debug, Clone, PartialEq)]
@@ -59,6 +56,8 @@ pub struct Doer {
     pub previous: Arc<Mutex<Option<Deed>>>,
     /// The model was asked what comes of a click that may be hard to undo.
     pub is_explained: Arc<AtomicBool>,
+    /// What the person has said yes to during the current request.
+    pub approved: Arc<Mutex<Approved>>,
     /// Set while it looks at another screen than the one being worked on.
     pub elsewhere: Arc<Mutex<Option<Elsewhere>>>,
 }
@@ -66,17 +65,7 @@ pub struct Doer {
 impl Doer {
     /// Does one thing and waits until its effect can be seen.
     pub async fn perform(self, deed: Deed, request: &str, mut settling: Settling) -> Result<Done> {
-        if let Deed::Click {
-            what, effect: None, ..
-        } = &deed
-            && question_about_click(what, None, None).is_some()
-        {
-            // The button may only say "At". The person has to know what that does.
-            ensure!(
-                self.is_explained.swap(true, Ordering::Relaxed),
-                "henüz tıklanmadı: bunu geri almak zor olabilir. Ekranda yazana bak, kime ne olacağını effect alanına yazıp yeniden çağır"
-            );
-        }
+        self.want_effect(&deed)?;
         let pointer = *self.pointer.lock().unwrap();
         let motion = settling.learn(self.ours(pointer, None, Vec::new()).await);
         let (deed, target) = match self.take_aim(deed).await? {
@@ -100,24 +89,7 @@ impl Doer {
             );
         }
         let asked_at = Instant::now();
-        let question =
-            question(&deed, &place).or_else(|| unasked(&deed, place.found.as_deref(), request));
-        if let Some(question) = question {
-            self.overlay.show(Bubble::Question(question));
-            self.is_explained.store(false, Ordering::Relaxed);
-            let answer = self.consent.wait().await;
-            if answer != Answer::Yes {
-                self.overlay.show(Bubble::Working(String::new()));
-                tokio::time::sleep(QUESTION_LEAVES).await;
-            }
-            match answer {
-                Answer::Yes => {}
-                Answer::No => bail!("kişi buna izin vermedi, vazgeç"),
-                Answer::Instead(wish) => {
-                    bail!("yapılmadı, kişi bunun yerine şunu istedi: “{wish}”")
-                }
-            }
-        }
+        self.ask_person(&deed, &place, request).await?;
         let person = asked_at.elapsed();
         let bubble = self.hand.bubble_areas().await.unwrap_or_default();
         self.overlay.show(Bubble::Working(describe(&deed)));
@@ -143,7 +115,10 @@ impl Doer {
         tracing::info!(?person, ?work, ?screen, "did it");
         match guessed {
             Some(spot) => self.check_click(deed, spot, before, settled).await,
-            None => self.check_scroll(&deed, before, settled, done).await,
+            None => match &deed {
+                Deed::Click { what, .. } => self.check_found(what, before, settled).await,
+                _ => self.check_scroll(&deed, before, settled, done).await,
+            },
         }
     }
 
@@ -195,7 +170,9 @@ impl Doer {
                     front.class == BROWSER_CLASS,
                     "bu yalnızca Brave'de olur, burada kaydırarak ara"
                 );
-                return Ok(passages(&words, &self.browser.find_words(&words).await?));
+                let found = self.browser.find_words(&words).await?;
+                let place = self.place_of(&found).await;
+                return Ok(passages(&words, &found, place));
             }
             Deed::Type { text } => {
                 self.hand.write(&text).await?;
@@ -239,6 +216,14 @@ impl Doer {
             Deed::Aim { .. } | Deed::Finish { .. } => bail!("yapılacak bir şey değil"),
         }
         Ok("yapıldı".to_owned())
+    }
+
+    /// The middle of what was found, in thousandths of the screen.
+    async fn place_of(&self, found: &FoundWords) -> Option<Point> {
+        let area = self.overlay.locate(found.layout, found.area?).await.ok()?;
+        let area = self.in_picture(area);
+        let (x, y) = (area.x + area.width / 2.0, area.y + area.height / 2.0);
+        Some((x * 1000.0, y * 1000.0))
     }
 
     /// Finds out where the deed will land, as far as that matters for it.

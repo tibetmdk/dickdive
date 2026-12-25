@@ -178,6 +178,7 @@ impl Commander {
             typed: Arc::default(),
             previous: Arc::default(),
             is_explained: Arc::default(),
+            approved: Arc::default(),
             elsewhere: Arc::default(),
         };
         // Names are easily misheard. These are likely to be meant.

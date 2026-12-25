@@ -157,7 +157,8 @@ impl Overlay {
         to_page(layout, window, at)
     }
 
-    async fn locate(&self, layout: Layout, rect: Rect) -> zbus::Result<Rect> {
+    /// Where something on the page is on the screen.
+    pub async fn locate(&self, layout: Layout, rect: Rect) -> zbus::Result<Rect> {
         let (x, y, width, height) = self.proxy.find_window(BROWSER_CLASS).await?;
         Ok(to_screen(
             layout,

@@ -5,5 +5,6 @@ mod a11y;
 mod apps;
 mod choose;
 mod finder;
+mod likeness;
 
 pub use finder::{Finder, Found, Slider};

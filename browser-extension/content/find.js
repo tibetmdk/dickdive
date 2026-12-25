@@ -9,25 +9,32 @@
     return text.toLocaleLowerCase("tr").replaceAll("ı", "i").normalize("NFD").replace(/\p{M}/gu, "");
   }
 
-  /** The smallest parts of the page that hold a text of their own. */
+  const isInline = (node) =>
+    node.nodeType === Node.TEXT_NODE || (node.nodeType === Node.ELEMENT_NODE && getComputedStyle(node).display === "inline");
+
+  /** Every stretch of text that reads as one, such as a paragraph or a label. */
   function* passages() {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const seen = new Set();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.data.trim()) continue;
-      const element = blockOf(node.parentElement);
-      if (!element || seen.has(element)) continue;
-      seen.add(element);
-      if (element.closest(SKIPPED) || !element.checkVisibility({ visibilityProperty: true })) continue;
-      const text = element.innerText.replace(/\s+/g, " ").trim();
-      if (text) yield { element, text };
+      if (!node.data.trim() || seen.has(node)) continue;
+      const parent = node.parentElement;
+      if (!parent || parent.closest(SKIPPED) || !parent.checkVisibility({ visibilityProperty: true })) continue;
+      // Words in bold or in a link belong to the text around them.
+      let first = node;
+      while (first.parentNode !== document.body && isInline(first.parentNode)) first = first.parentNode;
+      while (first.previousSibling && isInline(first.previousSibling)) first = first.previousSibling;
+      const nodes = [];
+      for (let part = first; part && isInline(part); part = part.nextSibling) nodes.push(...textsIn(part));
+      nodes.forEach((it) => seen.add(it));
+      const text = nodes.map((it) => it.data).join("").replace(/\s+/g, " ").trim();
+      if (text) yield { nodes, text };
     }
   }
 
-  /** Words in bold or in a link belong to the paragraph around them. */
-  function blockOf(element) {
-    while (element && getComputedStyle(element).display === "inline") element = element.parentElement;
-    return element;
+  function textsIn(node) {
+    if (node.nodeType === Node.TEXT_NODE) return [node];
+    return [...node.childNodes].flatMap(textsIn);
   }
 
   /** Long texts are cut around the first of the words. */
@@ -38,21 +45,31 @@
     return `${start ? "…" : ""}${text.slice(start, start + LONGEST).trim()}…`;
   }
 
+  /** The place of a passage, or rather of the part of it with the words. */
+  function rangeOf({ nodes }, words) {
+    const range = document.createRange();
+    const node = nodes.find((it) => words.some((word) => fold(it.data).includes(word))) ?? nodes[0];
+    range.selectNodeContents(node);
+    return range;
+  }
+
   /** Goes to the passage with the most of the words, and returns the best few. */
   function find({ words: wanted }) {
     const words = fold(wanted).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    if (!words.length) return { found: [] };
     const matches = [];
-    for (const { element, text } of passages()) {
-      const folded = fold(text);
+    for (const passage of words.length ? passages() : []) {
+      const folded = fold(passage.text);
       const count = words.filter((word) => folded.includes(word)).length;
-      if (count) matches.push({ element, text, count });
+      if (count) matches.push({ ...passage, count });
     }
-    const most = Math.max(0, ...matches.map(({ count }) => count));
+    if (!matches.length) return { found: [] };
+    const most = Math.max(...matches.map(({ count }) => count));
     // Among equals the shorter says it more to the point.
     const best = matches.filter(({ count }) => count === most).sort((a, b) => a.text.length - b.text.length).slice(0, MOST);
-    best[0]?.element.scrollIntoView({ block: "center", behavior: "instant" });
-    return { found: best.map(({ text }) => excerpt(text, words)), complete: most === words.length };
+    const range = rangeOf(best[0], words);
+    range.startContainer.parentElement.scrollIntoView({ block: "center", behavior: "instant" });
+    const { x, y, width, height } = range.getBoundingClientRect();
+    return { found: best.map(({ text }) => excerpt(text, words)), complete: most === words.length, area: { x, y, width, height } };
   }
 
   Object.assign(globalThis.dickdive, { find });
