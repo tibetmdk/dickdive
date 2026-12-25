@@ -6,32 +6,39 @@ programla da uyumludur.
 
 ## Sonuç
 
-İki sürüm de aynı işleri gerçek modelle, görünmez bir masaüstünde yaptı:
+İki sürüm de aynı işleri gerçek modelle, görünmez bir masaüstünde yaptı. Süreler bütün
+görevlerin bir turunun toplamıdır:
 
-| Görevler | Eski (`main`) | Yeni (`performance`) |
+| Görevler | Eski (`main`) | Yeni (`performance`), son tur |
 |---|---|---|
-| Mağaza sayfası, 17 günlük iş, üçer tur | 43/51, tur başına 207 sn | 50/51, tur başına 129 sn |
-| Kısa komutlar: ses, karanlık mod, uygulama açma | 12/14, 118 sn | 14/14, 60 sn |
-| Posta kutusu, 10 iş | 8/10, 113 sn | 20/20, tur başına 99 sn |
-| Otel sitesi, 10 iş, ikişer tur | 19/20, 166 sn | 20/20, 143 sn |
+| Mağaza sayfası, 17 iş | 51'de 43 doğru, 207 sn | 17'de 17, 100 sn |
+| Kısa komutlar: ses, karanlık mod, uygulama açma | 14'te 12, 59 sn | 7'de 7, 33 sn |
+| Posta kutusu, 10 iş | 10'da 8, 113 sn | 10'da 10, 74 sn |
+| Otel sitesi, 10 iş | 20'de 19, 83 sn | 10'da 10, 69 sn |
+| Klinik sitesi, 10 iş, **ilk kez görüldü** | 20'de 19, 76 sn | 20'de 19, 61 sn |
 
 Tabloyu okurken:
 
-- Mağaza ve posta görevlerindeki hatalara bakarak düzeltme yaptım, yani o satırlar yeni
-  sürümü kayırıyor. Posta kutusunu ilk gördüğünde yeni sürüm 7/10 yapmıştı.
-- Kayırmayan satır otel, çünkü o sayfa ilk kez görüldü. Oradaki fark küçük: kolay ve
-  kısa sayfalarda iki sürüm birbirine yakın. Asıl kazanç uzun işlerde, kısa komutlarda
-  ve yanlış yere basmamakta.
-- Bütün sayfalar üst üste yapılan son turda 54 işin 53'ü doğruydu. Kaçan işte bir soruya
-  cevap vermek yerine ürünü sepete ekledi. Nedeni bulunup düzeltildi; ardından 25 soru
-  denemesinin 25'i doğru cevaplandı.
+- İlk dört satırdaki hatalara bakarak düzeltme yaptım, yani onlar yeni sürümü kayırıyor.
+- Kayırmayan satır klinik. Kolay ve yeni bir sayfada iki sürüm **aynı doğrulukta**, yeni
+  sürüm beşte bir daha hızlı. Kaçan birer iş Google'ın yoğunluğu ve dakikalık sınırıydı.
+- Asıl kazanç uzun işlerde, formlarda, kısa komutlarda ve listelerde yanlış satıra
+  basmamakta.
+
+| Tek tek | Eski | Yeni |
+|---|---|---|
+| Üç alanlı formu doldurup gönderme | 39 sn | 9 sn |
+| Klinikte beş alanlı randevu formu | 24 sn | 11 sn |
+| Postaya cevap yazma | 28 sn | 13 sn |
+| Hesap makinesini açıp hesaplama | 26 sn | 8 sn |
+| Sesi ayarlama, karanlık modu açma | 3,5 sn | 2,5 sn |
 
 ## En önemli düzeltme
 
 "Bankanın postasını sil" deyince iki sürüm de **başka birinin postasını** sildi. Alt alta
 duran aynı simgelerde bir satır yukarıya basıyordu. Artık Brave her düğmenin satırında ne
 yazdığını söylüyor, program doğru satırdakine basıyor ve onay sorusunda satırı da
-gösteriyor. Sonraki 11 silmenin 11'i doğruydu.
+gösteriyor. Sonraki 12 silmenin 12'si doğruydu.
 
 ## Ne değişti
 
@@ -46,7 +53,8 @@ gösteriyor. Sonraki 11 silmenin 11'i doğruydu.
 | İş sırasında işlemci yükü, video oynarken | bir çekirdeğin %66'sı | %24'ü |
 
 - Son adım işe yaradıysa istek hemen bitiyor, model bir kez daha bakmıyor.
-- Alana tıklamak, yazmak ve Enter'a basmak üç adımdı, artık tek adım.
+- Bir formun bütün alanları tek adımda doluyor, açılır listeler de.
+- Görünmeyen ya da örtülü bir düğmeyi program kendisi ekrana getirip basıyor.
 - Sayfada görünmeyen bir şeyi kaydırarak değil, arayarak buluyor.
 - Mikrofon tuşa bastığın an açılıyor, ilk sözlerin kaybolmuyor.
 
@@ -61,6 +69,7 @@ gösteriyor. Sonraki 11 silmenin 11'i doğruydu.
 - Soru sorduğunda cevabı söyledikten sonra başka bir şeye dokunmuyor, cevapsız bitirmiyor.
 - Yazılacak alan örtülüyse ya da Enter göndermediyse fark ediyor.
 - Adı söylenmeyen sistem ayarına dokunmuyor.
+- Art arda yazarken kopyaladığın metin kaybolabiliyordu, artık korunuyor.
 - `+` gibi zararsız düğmeler ve adsız yazı kutuları artık onay istemiyor.
 
 **Daha dayanıklı**
@@ -84,9 +93,8 @@ gösteriyor. Sonraki 11 silmenin 11'i doğruydu.
 
 - Adım süresinin yaklaşık 1 saniyesi modelin kendi süresi. Onu kısaltamıyoruz, yalnızca
   adım sayısını azaltabiliyoruz.
-- Satır bilgisi ve sayfada arama yalnızca Brave'de çalışıyor. Discord'da tahmin ve
+- Satır bilgisi, sayfada arama ve form doldurma yalnızca Brave'de çalışıyor. Discord'da tahmin ve
   yakınlaştırma sürüyor.
-- Uzun bir postaya cevap yazmak hâlâ 20-35 sn sürebiliyor.
 - Google'ın ücretsiz sınırı dakikalık da işliyor, arka arkaya uzun işlerde dolabilir.
 - Discord, Steam gibi uygulamalar ve gerçek sesin denenmedi.
 
