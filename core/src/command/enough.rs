@@ -70,7 +70,8 @@ fn things_in(request: &str) -> Vec<Vec<&str>> {
     let mut things = Vec::new();
     let mut thing = Vec::new();
     for part in request.split_whitespace() {
-        let words = words_of(part);
+        // "YouTube'u" is about YouTube.
+        let words = words_of(part.split(['\'', '’']).next().unwrap_or_default());
         let is_between = words.len() == 1 && BETWEEN.contains(&words[0]);
         let ends = is_between
             || part.ends_with([',', '.', ';'])
@@ -98,6 +99,7 @@ fn touched_by(call: &Call) -> String {
     let named = |name: &str| call.args[name].as_str().unwrap_or_default();
     match call.name.as_str() {
         "press_keys" => named("effect").to_owned(),
+        "open_address" => named("url").to_owned(),
         _ => format!("{} {}", named("what"), named("text")),
     }
 }
@@ -130,7 +132,13 @@ mod tests {
         let app = ("open_app", json!({ "name": "org.gnome.Calculator" }));
         let search =
             json!({ "x": 1, "y": 1, "what": "Arama kutusu", "text": "lamba", "enter": "arar" });
+        let site = (
+            "open_address",
+            json!({ "url": "https://www.youtube.com/results?search_query=lofi" }),
+        );
         for (request, step) in [
+            ("YouTube'u aç", site.clone()),
+            ("youtube'dan lofi aç", site),
             ("Bilgisayarın sesini 30 yap", volume),
             ("hesap makinesini aç", app),
             ("Siyah kupayı beğen", click("Siyah kupa beğen kalbi", "")),

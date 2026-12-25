@@ -119,7 +119,10 @@ impl Doer {
     ) -> Result<Done> {
         match deed {
             // They look for themselves whether it has worked.
-            Deed::SetSystem { .. } | Deed::SetMedia { .. } | Deed::OpenApp { .. } => {
+            Deed::SetSystem { .. }
+            | Deed::SetMedia { .. }
+            | Deed::OpenApp { .. }
+            | Deed::OpenAddress { .. } => {
                 return Ok(Done::Worked(done));
             }
             Deed::Scroll { .. } => {}
