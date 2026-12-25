@@ -136,8 +136,14 @@ Adlar ve satırlar:
   şey oynamadıkça göndermez. Bu yüzden sınır yalnızca topun olduğu ekranda vardır.
 - Penceresi gelmeyen uygulama açılmış sayılmaz. Bir iş yapılırken
   modelin sesli söylediği değil, yalnızca `finish` ile verdiği cevap gösterilir.
-- Çalışılan pencere hangi ekrandaysa o izlenir. Model `other_screen` ile öteki ekrana
-  bakabilir; üst çubuk ve sistem tepsisi tek ekrandadır.
+- Her istek GNOME'un birincil ekranında başlar (`screens.rs`). Eskiden klavye hangi
+  penceredeyse onun ekranı izlenirdi: Discord'a bir kez tıklamak yetiyor, model
+  öndeki ekranı değil onu anlatıyordu.
+- Öteki ekrana iki yolla geçilir: kişi ondan söz ederse `other_screen` ile, ya da
+  açtırdığı uygulama veya tıklanan bağlantı oradaysa kendiliğinden. Geçince modele
+  ekranın adı söylenir.
+- Bir şey yazılmadan ve tuşa basılmadan önce klavye izlenen ekrana alınır. Yoksa ana
+  ekrana bakıp Discord'a yazardı.
 
 **Balon**
 

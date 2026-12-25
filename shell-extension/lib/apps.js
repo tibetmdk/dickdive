@@ -1,9 +1,11 @@
 import GLib from 'gi://GLib';
 import IBus from 'gi://IBus';
+import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const OPENING_MS = 10000;
+const FOCUSING_MS = 1000;
 const CHECK_MS = 50;
 
 /**
@@ -27,16 +29,21 @@ export async function openApp(name) {
 }
 
 function bringToFront(app) {
-    const deadline = GLib.get_monotonic_time() + OPENING_MS * 1000;
+    return activate(() => app.get_windows()[0], () => isInFront(app), OPENING_MS);
+}
+
+/** Tries until a window is in front, or it takes too long. */
+function activate(findWindow, isInFront, patience) {
+    const deadline = GLib.get_monotonic_time() + patience * 1000;
     return new Promise(resolve => {
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, CHECK_MS, () => {
-            const isThere = isInFront(app);
+            const isThere = isInFront();
             if (!isThere && GLib.get_monotonic_time() < deadline) {
-                const [latest] = app.get_windows();
+                const window = findWindow();
                 // Without the time of right now, a click made earlier in another
                 // window counts as newer, and this one is kept in the back.
-                if (latest)
-                    Main.activateWindow(latest, global.display.get_current_time_roundtrip());
+                if (window)
+                    Main.activateWindow(window, global.display.get_current_time_roundtrip());
                 return GLib.SOURCE_CONTINUE;
             }
             resolve(isThere);
@@ -70,22 +77,40 @@ export function frontWindow() {
     };
 }
 
-/** The screen the person works on: that of the window in front. */
+/** The screen of the window in front. */
 export function workScreen() {
     const index = global.display.focus_window?.get_monitor() ?? global.display.get_current_monitor();
     const {monitors, primaryIndex} = Main.layoutManager;
     return describeScreen(monitors[index] ? index : primaryIndex);
 }
 
-/** Every screen on the desk. */
+/** Every screen on the desk, the main one first. */
 export function screens() {
-    return Main.layoutManager.monitors.map((_monitor, index) => describeScreen(index));
+    const {monitors, primaryIndex} = Main.layoutManager;
+    const others = monitors.map((_monitor, index) => index).filter(index => index !== primaryIndex);
+    return [primaryIndex, ...others].map(describeScreen);
+}
+
+/**
+ * Gives the keyboard to the window used last on a screen, when it is with one on
+ * another screen. Says whether the keys end up in the right place.
+ */
+export async function focusScreen(connector) {
+    // Menus of the desktop take the keys themselves.
+    const isElsewhere = () => !Main.modalCount && global.display.focus_window &&
+        describeScreen(global.display.focus_window.get_monitor()).connector !== connector;
+    if (!isElsewhere())
+        return true;
+    const workspace = global.workspace_manager.get_active_workspace();
+    const window = global.display.get_tab_list(Meta.TabList.NORMAL, workspace)
+        .find(it => !it.minimized && describeScreen(it.get_monitor()).connector === connector);
+    return window ? activate(() => window, () => !isElsewhere(), FOCUSING_MS) : false;
 }
 
 function describeScreen(index) {
     const {x, y, width, height} = Main.layoutManager.monitors[index];
-    const connector = global.backend.get_monitor_manager().get_logical_monitors()
-        .find(monitor => monitor.get_number() === index)
-        ?.get_monitors()[0].get_connector() ?? '';
-    return {connector, x, y, width, height};
+    const monitor = global.backend.get_monitor_manager().get_logical_monitors()
+        .find(it => it.get_number() === index)?.get_monitors()[0];
+    const connector = monitor?.get_connector() ?? '';
+    return {connector, title: monitor?.get_product() || connector, x, y, width, height};
 }

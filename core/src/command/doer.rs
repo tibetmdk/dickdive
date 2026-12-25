@@ -12,7 +12,7 @@ use super::asking::Approved;
 use super::caution::Surroundings;
 use super::consent::Consent;
 use super::describe::{describe, passages, state_of};
-use super::sight::Elsewhere;
+use super::screens::Screens;
 use crate::aim::{Finder, Found};
 use crate::browser::{BrowserLink, FoundWords, Named, Rect};
 use crate::live::{Button, Deed, Point};
@@ -70,8 +70,8 @@ pub struct Doer {
     pub is_explained: Arc<AtomicBool>,
     /// What the person has said yes to during the current request.
     pub approved: Arc<Mutex<Approved>>,
-    /// Set while it looks at another screen than the one being worked on.
-    pub elsewhere: Arc<Mutex<Option<Elsewhere>>>,
+    /// Which screen is to be looked at from the next step on.
+    pub screens: Arc<Mutex<Screens>>,
 }
 
 impl Doer {
@@ -79,6 +79,7 @@ impl Doer {
     pub async fn perform(self, deed: Deed, request: &str, view: &View) -> Result<Done> {
         let mut settling = view.settling();
         self.want_effect(&deed)?;
+        self.take_keyboard(&deed).await?;
         let pointer = *self.pointer.lock().unwrap();
         let motion = settling.learn(self.ours(pointer, None, Vec::new()).await);
         let (deed, target) = match self.take_aim(deed).await? {
@@ -97,6 +98,7 @@ impl Doer {
         let guessed = target.guessed();
         let landed = target.spot().or_else(|| self.leaves_pointer_at(&deed));
         let before = settling.latest();
+        let front = self.hand.work_screen().await.ok();
         let done = self.carry_out(deed.clone(), target).await?;
         let work = started.elapsed();
         *self.previous.lock().unwrap() = Some(deed.clone());
@@ -113,7 +115,10 @@ impl Doer {
         let screen = started.elapsed() - work;
         // Tells what a slow step was waiting for.
         tracing::info!(?person, ?work, ?screen, "did it");
+        // What came of it is on the other screen then, and not in these pictures.
+        let moved = self.go_along(&deed, front).await;
         let done = match (&deed, guessed) {
+            _ if let Some(moved) = moved => Done::Worked(format!("{done}. {moved}")),
             (Deed::Click { .. }, Some(spot)) => {
                 self.check_click(&deed, spot, before, settled).await?
             }
@@ -208,8 +213,7 @@ impl Doer {
                 return Ok(format!("{opened} açıldı"));
             }
             Deed::OtherScreen => {
-                self.look_elsewhere().await?;
-                return Ok("öteki ekran gösteriliyor".to_owned());
+                return self.look_elsewhere().await;
             }
             Deed::OpenAddress { address } => {
                 self.browser.open(&address).await?;

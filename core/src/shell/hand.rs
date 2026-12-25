@@ -21,6 +21,8 @@ pub struct FrontWindow {
 pub struct WorkScreen {
     /// What the system calls it, such as "DP-1".
     pub name: String,
+    /// What is written on it, such as "MSI G27C4X".
+    pub title: String,
     pub area: Rect,
     /// Where the orb moves all the time, maybe on another screen.
     pub orb: Rect,
@@ -128,7 +130,23 @@ impl Hand {
         Ok(described(screen, self.orb().await?))
     }
 
-    /// Every screen on the desk.
+    /// Has the keyboard talk to a window on that screen. Says whether one is there.
+    pub async fn focus_screen(&self, name: &str) -> Result<bool> {
+        self.0.focus_screen(name).await.map_err(plain)
+    }
+
+    /// Where the window of an application is that was used last.
+    pub async fn window_area(&self, class: &str) -> Result<Rect> {
+        let (x, y, width, height) = self.0.find_window(class).await.map_err(plain)?;
+        Ok(Rect {
+            x,
+            y,
+            width,
+            height,
+        })
+    }
+
+    /// Every screen on the desk, the main one first.
     pub async fn screens(&self) -> Result<Vec<WorkScreen>> {
         let screens = self.0.screens().await.map_err(plain)?;
         let orb = self.orb().await?;
@@ -146,14 +164,21 @@ impl Hand {
     }
 }
 
-fn described((name, x, y, width, height): (String, f64, f64, f64, f64), orb: Rect) -> WorkScreen {
+type Described = (String, String, f64, f64, f64, f64);
+
+fn described((name, title, x, y, width, height): Described, orb: Rect) -> WorkScreen {
     let area = Rect {
         x,
         y,
         width,
         height,
     };
-    WorkScreen { name, area, orb }
+    WorkScreen {
+        name,
+        title,
+        area,
+        orb,
+    }
 }
 
 /// Leaves only what the shell said, without the D-Bus wording around it.

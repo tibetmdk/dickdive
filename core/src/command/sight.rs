@@ -2,8 +2,6 @@
 
 use std::time::Duration;
 
-use anyhow::{Result, ensure};
-
 use super::doer::Doer;
 use crate::browser::Rect;
 use crate::senses::{Picture, Screen, paint_over};
@@ -11,14 +9,6 @@ use crate::shell::{Bubble, Hand, WorkScreen};
 
 /// The bubble throws a shadow and may still be growing.
 const MARGIN: f64 = 6.0;
-
-/// Another screen than the one that is worked on. Looked at until the work moves.
-#[derive(Debug, Clone)]
-pub struct Elsewhere {
-    screen: WorkScreen,
-    /// Where the work was at the time.
-    work: String,
-}
 
 pub struct Sight {
     pub screen: Screen,
@@ -38,18 +28,10 @@ impl Sight {
     }
 
     /// Looks at another screen when the work has moved there, or when the model
-    /// wanted to see it.
+    /// wanted to see it. Where the person clicks meanwhile does not matter.
     pub async fn follow(&mut self, doer: &mut Doer) {
-        let Ok(work) = doer.hand.work_screen().await else {
-            return;
-        };
-        let elsewhere = {
-            let mut elsewhere = doer.elsewhere.lock().unwrap();
-            elsewhere.take_if(|it| it.work != work.name);
-            elsewhere.clone()
-        };
-        let now = elsewhere.map_or(work, |it| it.screen);
-        if now == doer.screen {
+        let now = doer.screens.lock().unwrap().seen().clone();
+        if now.name == doer.screen.name {
             return;
         }
         match Screen::watch(&now).await {
@@ -89,18 +71,6 @@ impl Doer {
         let nothing = Bubble::Working(String::new());
         self.overlay.show_asked("", nothing);
         tokio::time::sleep(BUBBLE_LEAVES).await;
-    }
-
-    /// Turns to the next screen. The sight follows once this is done.
-    pub(super) async fn look_elsewhere(&self) -> Result<()> {
-        let screens = self.hand.screens().await?;
-        ensure!(screens.len() > 1, "yalnızca bu ekran var");
-        let now = screens.iter().position(|it| it.name == self.screen.name);
-        let next = now.map_or(0, |now| (now + 1) % screens.len());
-        let work = self.hand.work_screen().await?.name;
-        let screen = screens[next].clone();
-        *self.elsewhere.lock().unwrap() = Some(Elsewhere { screen, work });
-        Ok(())
     }
 }
 

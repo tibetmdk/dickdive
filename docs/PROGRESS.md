@@ -11,7 +11,7 @@
 - [x] **İsabet:** model her adımda net görüntüyü bekler
 - [x] **Nişan:** sistem ayarları faresiz, düğmeler gerçek yerinden, küçük hedefler büyütülerek
 - [x] **Kayıt:** her adım ve modelin gördüğü görüntü 7 gün saklanır
-- [x] **İki ekran:** iş hangi ekrandaysa orası izlenir
+- [x] **İki ekran:** hep ana ekran izlenir, ötekine yalnızca istenince geçilir
 - [x] **Doğru satır:** aynı adlı düğmelerden istenen satırdakine basılır
 - [x] **Formlar:** bütün alanlar ve listeler tek adımda doldurulur
 - [x] **Erken bitiş:** son adım işe yaradıysa model bir daha bakmaz
@@ -28,7 +28,7 @@
 - [ ] Yeni balon ve topun sesi izlemesi
 - [ ] Yeni nişan alma; kayıtta `found it` satırındaki `off` kaç piksel düzelttiğidir
 - [ ] Balonun modelden gizlenmesi ve döngü freni
-- [ ] Türkçe duyma, öteki ekrana bakma ve atma/engelleme onayı
+- [ ] Türkçe duyma, ana ekranda kalma ve atma/engelleme onayı
 - [ ] Konuşarak onay, sessiz bitirme ve topun renkleri
 - [ ] Iskalama denetimi; kayıtta `nothing changed` ve `another window` satırları
 - [ ] Brave'de mıknatıs; 25 Aralık'a kadar eski eklenti yüzünden hiç çalışmamıştı

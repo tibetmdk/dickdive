@@ -65,7 +65,8 @@ adımları ekrana yazar. Kaldırmak için: `./scripts/uninstall.sh`
 Ekranın ve sesin yalnızca bir istek sürerken Google'a gider. O sırada GNOME üst
 çubukta turuncu paylaşım simgesini gösterir.
 
-- Çalıştığın ekranda görünen **her şey** gönderilir, bildirimler de.
+- Ana ekranında görünen **her şey** gönderilir, bildirimler de. Öteki ekran yalnızca
+  oraya geçilirse gönderilir.
 - Ücretsiz Gemini'de Google bunları ürünlerini geliştirmek için kullanır. Özel
   bir şey açıkken kullanma.
 - Hatalar sonradan bulunabilsin diye istekler, cevaplar, yazılanlar ve modele

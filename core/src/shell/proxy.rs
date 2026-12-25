@@ -49,11 +49,15 @@ pub trait Overlay {
     /// Window class, and whether a password is asked for.
     fn front_window(&self) -> zbus::Result<(String, bool)>;
 
-    /// Name, place and size of the screen the person works on.
-    fn work_screen(&self) -> zbus::Result<(String, f64, f64, f64, f64)>;
+    /// Connector, name, place and size of the screen with the window in front.
+    fn work_screen(&self) -> zbus::Result<(String, String, f64, f64, f64, f64)>;
 
-    /// The same for every screen on the desk.
-    fn screens(&self) -> zbus::Result<Vec<(String, f64, f64, f64, f64)>>;
+    /// The same for every screen on the desk, the main one first.
+    fn screens(&self) -> zbus::Result<Vec<(String, String, f64, f64, f64, f64)>>;
+
+    /// Gives the keyboard to a window on a screen, unless one there has it. Returns
+    /// whether there is one.
+    fn focus_screen(&self, connector: &str) -> zbus::Result<bool>;
     fn highlight(&self, x: f64, y: f64, width: f64, height: f64, note: &str) -> zbus::Result<()>;
 
     fn clear_highlight(&self) -> zbus::Result<()>;

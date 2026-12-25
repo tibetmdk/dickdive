@@ -98,7 +98,7 @@ impl Watch {
     pub(super) fn answer(&mut self, answer: String) -> Option<String> {
         self.queue.start_over();
         self.doer.approved.lock().unwrap().start_over();
-        self.doer.elsewhere.lock().unwrap().take();
+        self.doer.screens.lock().unwrap().look_back();
         self.is_checked = false;
         self.is_uncovered = false;
         self.is_garbled = false;

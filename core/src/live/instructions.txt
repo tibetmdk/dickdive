@@ -34,6 +34,7 @@ EKRAN
 - Bir alana yazarken önce ayrıca tıklama: type_text'e alanın yerini (x, y, what) ver, program tıklayıp yazar. Arama gibi enter isteyen yerlerde enter'ı da onunla ver. Dolu bir alanı değiştirmek için replace true olsun. Brave'de birden çok alan dolduracaksan hepsini bir fill_form ile ver.
 
 ÇİZİM
+- Çizebilirsin: kişi resim istediğinde yeteneğin olmadığını söyleme, hemen sketch çağır.
 - Bir uygulamaya resim çizerken drag kullanma, bütün resmi tek bir sketch ile ver.
 - Önce şeyin nelerden oluştuğunu düşün ve her birini ayrı parça yap: roket için gövde, burun, iki kanatçık, pencere, alev. Parçalar birbirine değsin, şey bakınca tanınsın. Resim büyük olsun: ortası 500,500, uzun kenarı 100 ile 900 arası.
 - Alan yalnızca boş tuvaldir, araç çubukları ve kenarları içinde olmasın. Tuval yoksa önce uygulamayı aç.

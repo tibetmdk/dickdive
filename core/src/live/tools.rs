@@ -146,7 +146,7 @@ pub fn declarations() -> Value {
         ),
         tool(
             "other_screen",
-            "Birden çok ekran varsa öteki ekrana geçer, sonraki görüntüler oradan gelir. Aranan şey bu ekranda yoksa kullan: üst çubuk, sistem tepsisi, başka bir pencere.",
+            "Birden çok ekran varsa öteki ekrana geçer, sonraki görüntüler oradan gelir. Yalnızca kişi öteki ekrandan ya da monitörden söz ederse, ya da ana ekrana dönmek için kullan.",
             json!({}),
             &[]
         ),

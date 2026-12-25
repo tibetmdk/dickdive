@@ -176,6 +176,9 @@ impl Queue {
         if let Some(reason) = overreach(deed, request, earlier.as_deref()) {
             return Some(reason);
         }
+        if let Some(reason) = doer.object_to_leaving(deed, request) {
+            return Some(reason);
+        }
         if self.circles.is_again(deed, request)
             && doer.has_moved_on(sight.asked(), &sight.screen).await
         {

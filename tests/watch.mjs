@@ -5,8 +5,8 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { asked, bubble, startDesk, title } from "./support/desk.mjs";
-import { click, findOnPage, finish, openApp, otherScreen, scroll, press as keys, write } from "./support/fake-live.mjs";
+import { asked, bubble, closeCalculator, front, startDesk, title } from "./support/desk.mjs";
+import { click, findOnPage, finish, openApp, scroll, press as keys, write } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
 import { clickPointer, evaluate, movePointer, press, screenshot } from "./support/shell.mjs";
 
@@ -191,7 +191,6 @@ const tests = {
     assert.match(live.seen.outcomes.at(-2).error, /adında bir uygulama yok/);
   },
   "an open application comes to the front again": async ({ ask }) => {
-    const front = () => evaluate("global.display.focus_window?.get_wm_class() ?? ''");
     live.replies["hesap"] = [openApp("org.gnome.Calculator"), finish("Açtım.")];
     await ask("hesap");
     assert.match(await front(), /calculator/i);
@@ -201,37 +200,14 @@ const tests = {
     await ask("brave");
     assert.equal(live.seen.outcomes.at(-2).error, undefined);
     assert.match(await front(), /brave/i);
-    await evaluate("global.display.list_all_windows().find((w) => /calculator/i.test(w.get_wm_class())).delete(0);");
-  },
-  "the work is followed to another screen": async ({ ask, page }) => {
-    const move = (monitor) => evaluate(`global.display.get_tab_list(0, null)[0].move_to_monitor(${monitor});`);
-    await move(1);
-    await sleep(400);
-    const place = await placeOf(page, "#login");
-    live.replies["öbür ekran"] = [click(place, "Giriş yap"), finish("Tıkladım")];
-    await page.evaluate("document.title = 'Temiz'");
-    assert.equal(await ask("öbür ekran"), "Tıkladım");
-    assert.equal(await title(page), "Tıklandı: Giriş yap");
-    await move(0);
-    await sleep(400);
+    await closeCalculator();
   },
   "a new request knows about the earlier ones": async ({ ask }) => {
     live.replies["bir daha"] = [finish("Peki.")];
     await ask("bir daha");
     const lines = live.seen.notes.at(-1).split("\n");
-    assert.equal(lines.at(-1), "- İstek: öbür ekran | Sonuç: Tıkladım");
+    assert.equal(lines.at(-1), "- İstek: brave | Sonuç: Açtım.");
     assert.equal(lines.length, 6);
-  },
-  "the model can look at the other screen": async ({ ask }) => {
-    assert.ok(live.seen.notes.some((note) => /other_screen/.test(note)));
-    live.replies["öteki ekran"] = [otherScreen(), click({ x: 0.5, y: 0.5 }, "duvar kağıdı"), finish()];
-    await ask("öteki ekran");
-    const [x] = await evaluate("global.get_pointer()");
-    assert.ok(x > 1280, `pointer at ${x}`);
-    // The next request is about the screen in use again.
-    live.replies["bu ekran"] = [{ name: "wait", args: { seconds: 0.2 } }, click({ x: 0.5, y: 0.9 }, "boşluk"), finish()];
-    await ask("bu ekran");
-    assert.ok((await evaluate("global.get_pointer()"))[0] < 1280);
   },
   "the screen is only shared during a request": async () => {
     await until(() => evaluate("!Main.panel.statusArea.screenSharing?.visible"), "the sharing sign to go");

@@ -39,3 +39,9 @@ export async function startDesk() {
 export const bubble = () => evaluate("ext._bubble._view.text");
 export const asked = () => evaluate("ext._bubble._view.asked");
 export const title = (page) => page.evaluate("document.title");
+export const front = () => evaluate("global.display.focus_window?.get_wm_class() ?? ''");
+export const CALCULATOR = "global.display.list_all_windows().find((w) => /calculator/i.test(w.get_wm_class()))";
+export const closeCalculator = async () => {
+  await evaluate(`${CALCULATOR}.delete(0);`);
+  await until(() => evaluate("!imports.gi.Shell.AppSystem.get_default().get_running().some((app) => /Calculator/.test(app.get_id()))"), "the calculator to go");
+};

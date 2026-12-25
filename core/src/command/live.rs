@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use tokio::task::JoinHandle;
 
 use super::consent::Consent;
@@ -12,6 +12,7 @@ use super::doer::Doer;
 use super::notes::Notes;
 use super::reply::Reply;
 use super::run::Commander;
+use super::screens::{Screens, introduce};
 use super::talk::Wish;
 use super::waiting::tell;
 use super::watch::Watch;
@@ -24,8 +25,6 @@ use crate::shell::{Bubble, Hand};
 /// How long a connection opened ahead is kept for the request. After two minutes
 /// without a word the other side closes it.
 const KEPT_READY: Duration = Duration::from_secs(100);
-
-const SCREENS: &str = "Bilgisayarda birden çok ekran var, görüntüde yalnızca biri görünür. Üst çubuk (saat, sistem tepsisi, uygulama logoları) tek ekrandadır. Aradığın bu görüntüde yoksa yok deme, other_screen ile öteki ekrana bak.";
 
 /// What outlives a single request.
 #[derive(Clone, Default)]
@@ -161,8 +160,9 @@ impl Commander {
     async fn open_watch(&self) -> Result<Watch> {
         let started = Instant::now();
         let hand = self.overlay.hand();
-        let work_screen = hand.work_screen().await?;
-        let (link, screen) = tokio::try_join!(self.live.link(&hand), Screen::watch(&work_screen))?;
+        let screens = hand.screens().await?;
+        let main = screens.first().context("ekran bulunamadı")?.clone();
+        let (link, screen) = tokio::try_join!(self.live.link(&hand), Screen::watch(&main))?;
         tracing::info!(elapsed = ?started.elapsed(), "watching the screen");
         let doer = Doer {
             finder: Finder::new(hand.clone(), self.browser.clone()),
@@ -174,12 +174,12 @@ impl Commander {
             overlay: self.overlay.clone(),
             hand,
             consent: self.live.consent.clone(),
-            screen: work_screen,
+            screens: Arc::new(Mutex::new(Screens::new(main.clone()))),
+            screen: main,
             typed: Arc::default(),
             previous: Arc::default(),
             is_explained: Arc::default(),
             approved: Arc::default(),
-            elsewhere: Arc::default(),
         };
         // Names are easily misheard. These are likely to be meant.
         match doer.hand.running_apps().await {
@@ -189,8 +189,8 @@ impl Commander {
             )),
             _ => {}
         }
-        if doer.hand.screens().await.is_ok_and(|all| all.len() > 1) {
-            link.mention(SCREENS);
+        if let Some(desk) = introduce(&screens) {
+            link.mention(&desk);
         }
         Ok(Watch::new(link, screen, doer, self.live.notes.clone()))
     }

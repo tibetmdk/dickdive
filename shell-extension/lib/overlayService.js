@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {frontWindow, openApp, runningApps, screens, workScreen} from './apps.js';
+import {focusScreen, frontWindow, openApp, runningApps, screens, workScreen} from './apps.js';
 import {takeCloseup} from './closeup.js';
 import {insertText} from './dictation.js';
 import {pressKeys} from './keyboard.js';
@@ -92,13 +92,18 @@ const INTERFACE = `
     </method>
     <method name="WorkScreen">
       <arg type="s" direction="out" name="connector"/>
+      <arg type="s" direction="out" name="title"/>
       <arg type="d" direction="out" name="x"/>
       <arg type="d" direction="out" name="y"/>
       <arg type="d" direction="out" name="width"/>
       <arg type="d" direction="out" name="height"/>
     </method>
     <method name="Screens">
-      <arg type="a(sdddd)" direction="out" name="screens"/>
+      <arg type="a(ssdddd)" direction="out" name="screens"/>
+    </method>
+    <method name="FocusScreen">
+      <arg type="s" direction="in" name="connector"/>
+      <arg type="b" direction="out" name="is_there"/>
     </method>
     <method name="Highlight">
       <arg type="d" direction="in" name="x"/>
@@ -244,12 +249,15 @@ export class OverlayService {
     }
 
     WorkScreen() {
-        const {connector, x, y, width, height} = workScreen();
-        return [connector, x, y, width, height];
+        return listed(workScreen());
     }
 
     Screens() {
-        return screens().map(({connector, x, y, width, height}) => [connector, x, y, width, height]);
+        return screens().map(listed);
+    }
+
+    FocusScreenAsync([connector], invocation) {
+        this._serve(invocation, () => focusScreen(connector), 'b');
     }
 
     Highlight(x, y, width, height, note) {
@@ -290,4 +298,8 @@ export class OverlayService {
         Gio.bus_unwatch_name(this._watch);
         this._object.unexport();
     }
+}
+
+function listed({connector, title, x, y, width, height}) {
+    return [connector, title, x, y, width, height];
 }
