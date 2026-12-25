@@ -43,6 +43,10 @@ providers() {
     isolated node tests/providers.mjs
 }
 
+freshness() {
+    isolated node tests/freshness.mjs
+}
+
 shell() {
     isolated tests/support/shell-session.sh node tests/shell.mjs
 }
@@ -68,7 +72,7 @@ together() {
 }
 
 together lint core
-[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight shell watch aiming
+[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch aiming
 
 [ "$status" = 0 ] && echo "All checks passed" || echo "Checks failed"
 exit "$status"
