@@ -29,8 +29,6 @@ const NEXT: &str = "Ekranın şimdiki hâli bu. Sıradaki adımı at, istek tama
 const REMINDER: &str =
     "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at.";
 const MAX_REMINDERS: u32 = 3;
-/// Sent with an enlarged picture.
-const CLOSER: &str = "Hedefin tam ortasının bu büyütülmüş görüntüdeki yerini aim ile ver. Hedef burada değilse aim çağırma, başka bir adım at.";
 
 /// How the person takes part.
 pub enum Wish<'a> {
@@ -153,8 +151,8 @@ impl Watch {
                 self.link.answer(&call, &skipped);
             }
         }
-        if let Ok(Done::Closeup { what, jpeg }) = outcome {
-            self.link.ask(&format!("Aranan: {what}\n{CLOSER}"), jpeg);
+        if let Ok(Done::Closeup { ask, jpeg, .. }) = outcome {
+            self.link.ask(ask, jpeg);
             self.is_close = true;
             self.asked_at = Instant::now();
             return;

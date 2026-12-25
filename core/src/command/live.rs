@@ -130,6 +130,8 @@ impl Commander {
         let doer = Doer {
             finder: Finder::new(hand.clone(), self.browser.clone()),
             waiting: Arc::default(),
+            missed: Arc::default(),
+            pointer: Arc::default(),
             browser: self.browser.clone(),
             overlay: self.overlay.clone(),
             hand,

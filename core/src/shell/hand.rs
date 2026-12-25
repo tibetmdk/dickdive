@@ -34,7 +34,7 @@ pub struct View {
     pub targets: Option<Vec<Target>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize)]
 pub struct Window {
     pub class: String,
     pub pid: u32,

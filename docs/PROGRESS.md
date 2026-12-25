@@ -20,6 +20,7 @@
 - [ ] Yeni hız ve isabet
 - [ ] Yeni balon ve topun sesi izlemesi
 - [ ] Yeni nişan alma; kayıtta `found it` satırındaki `off` kaç piksel düzelttiğidir
+- [ ] Iskalama denetimi; kayıtta `nothing changed` ve `another window` satırları
 - [ ] Brave'de mıknatıs; 25 Aralık'a kadar eski eklenti yüzünden hiç çalışmamıştı
 - [ ] Sesle onay verme
 - [ ] Discord, VS Code, Steam gibi uygulamalar
@@ -67,6 +68,7 @@ piksellik harfi okunamadı ve yanlış yere basmak yerine "yok" dendi.
 - Uygulamaların açılır menüleri düğmelerinin yerini söylemez; orada tahmin ve
   yakınlaştırma kullanılır.
 - Discord ve benzerleri düğmelerinin yerini bildirmez.
+- Video oynarken ekran hep değiştiği için ıskalanan tıklama fark edilmez.
 - Model bazen yapmadığı işe yaptım diyebilir. Pencere ve yazı denetimleri bunu
   azaltır, bitirmez.
 - "Müzik durunca bana söyle" gibi beklemeli işleri yapamıyor.

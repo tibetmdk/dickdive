@@ -23,9 +23,10 @@ const APP_FILLS: Duration = Duration::from_millis(400);
 #[derive(Debug, Clone, PartialEq)]
 pub enum Done {
     Said(String),
-    /// Nothing yet: the model has to tell where in this picture its target is.
+    /// Not settled yet: the model has to look at this enlarged picture first.
     Closeup {
-        what: String,
+        told: &'static str,
+        ask: String,
         jpeg: Vec<u8>,
     },
 }
@@ -34,6 +35,10 @@ pub enum Done {
 pub struct Doer {
     pub finder: Finder,
     pub waiting: Arc<Mutex<Option<Waiting>>>,
+    /// What was clicked in vain, and how often.
+    pub missed: Arc<Mutex<Option<(String, u32)>>>,
+    /// Where the pointer was left.
+    pub pointer: Arc<Mutex<Option<Point>>>,
     pub browser: BrowserLink,
     pub overlay: Overlay,
     pub hand: Hand,
@@ -76,14 +81,24 @@ impl Doer {
         let person = asked_at.elapsed();
         self.overlay.show(Bubble::Working(describe(&deed)));
         let started = Instant::now();
+        let (landed, guessed) = (target.spot(), target.guessed());
+        let before = settling.latest();
         let done = self.carry_out(deed.clone(), target).await?;
         let work = started.elapsed();
-        *self.previous.lock().unwrap() = Some(deed);
-        settling.wait().await;
+        *self.previous.lock().unwrap() = Some(deed.clone());
+        let after = settling.wait().await;
         let screen = started.elapsed() - work;
         // Tells what a slow step was waiting for.
         tracing::info!(?person, ?work, ?screen, "did it");
-        Ok(Done::Said(done))
+        match guessed {
+            Some(spot) => self.check_click(deed, spot, before, after).await,
+            None => {
+                if let Some(spot) = landed {
+                    self.pointer.lock().unwrap().replace(spot);
+                }
+                Ok(Done::Said(done))
+            }
+        }
     }
 
     async fn carry_out(&self, deed: Deed, target: Target) -> Result<String> {

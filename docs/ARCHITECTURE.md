@@ -61,6 +61,16 @@ Model yeri küçültülmüş bir görüntüden tahmin eder. Her tıklamada sıra
 3. Kimse bilmiyorsa ve hedef küçükse o bölgenin büyütülmüş görüntüsü modele
    gösterilir, tıklama ondan sonra yapılır.
 
+Model arada bir şaşar, bu yüzden son iki yol denetlenir:
+
+- Büyütülmüş görüntüde gösterdiği yer başka bir pencereye düşüyorsa basılmaz, bir kez
+  daha sorulur.
+- Yeri tahmin edilen her tıklamanın öncesi ve sonrası karşılaştırılır (`missed.rs`, 5 ms).
+  İmlecin çevresi ve balon sayılmaz. Küçük hedefte bir şey değişmediyse model yeniden
+  yakından bakar; ikinci kez de olmazsa başka bir şeye dokunmadan bırakması söylenir.
+- Büyütülmüş görüntü karedir. Geniş görüntüde model bazen yüksekliği, resim kareymiş
+  gibi sayıp yukarı kaydı.
+
 - Uygulamaların bildirdiği yerler 24 piksele kadar kayıktır, "burada ne var"
   sorusuna da aynı kayık yerlerle cevap verirler. Bu yüzden düğmeye uygulamanın
   kendisi basar, imleç yalnızca gösterir. Aynı addan iki tane varsa basmaz.

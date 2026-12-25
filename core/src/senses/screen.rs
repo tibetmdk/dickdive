@@ -80,8 +80,12 @@ impl Screen {
 pub struct Settling(watch::Receiver<Picture>);
 
 impl Settling {
-    /// Waits until the effect of an action can be seen.
-    pub async fn wait(mut self) {
+    pub fn latest(&self) -> Picture {
+        self.0.borrow().clone()
+    }
+
+    /// Waits until the effect of an action can be seen, and returns the picture of it.
+    pub async fn wait(mut self) -> Picture {
         let started = Instant::now();
         let mut quiet_at = started + EFFECT_STARTS;
         self.0.mark_unchanged();
@@ -89,11 +93,11 @@ impl Settling {
             tokio::select! {
                 changed = self.0.changed() => {
                     if changed.is_err() {
-                        return;
+                        return self.latest();
                     }
                     quiet_at = quiet_at.max(Instant::now() + QUIET);
                 }
-                () = sleep_until(quiet_at.min(started + EFFECT_ENDS)) => return,
+                () = sleep_until(quiet_at.min(started + EFFECT_ENDS)) => return self.latest(),
             }
         }
     }

@@ -45,6 +45,10 @@ impl Found {
             node: None,
         }
     }
+
+    pub fn is_guess(&self) -> bool {
+        self.name.is_none() && self.node.is_none()
+    }
 }
 
 pub struct Slider {

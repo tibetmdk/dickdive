@@ -8,8 +8,14 @@ use crate::browser::Rect;
 use crate::live::{Deed, Point};
 use crate::senses::enlarge;
 
-/// How much of the screen an enlarged picture shows, in both directions.
-const CLOSEUP: f64 = 0.2;
+/// How long each side of an enlarged picture is, as a part of the screen's width.
+/// It is square, because the model now and then counts as if every picture was.
+const CLOSEUP: f64 = 0.15;
+
+const NOT_YET: &str = "henüz tıklanmadı";
+const WHERE: &str = "Hedefin tam ortasının bu büyütülmüş görüntüdeki yerini aim ile ver. Hedef burada değilse aim çağırma, başka bir adım at.";
+const ELSEWHERE: &str =
+    "Verdiğin yer hedefin penceresinin dışında kaldı, o yüzden tıklanmadı. Görüntüye yeniden bak.";
 
 /// What a deed is done to.
 pub enum Target {
@@ -29,6 +35,21 @@ impl Target {
         };
         name.filter(|name| !name.is_empty())
     }
+
+    pub fn spot(&self) -> Option<Point> {
+        match self {
+            Self::Spot(found) => Some(found.spot),
+            _ => None,
+        }
+    }
+
+    /// The place of a click that nobody but the model vouches for.
+    pub fn guessed(&self) -> Option<Point> {
+        match self {
+            Self::Spot(found) if found.is_guess() => Some(found.spot),
+            _ => None,
+        }
+    }
 }
 
 pub enum Aimed {
@@ -43,7 +64,12 @@ pub struct Waiting {
     click: Deed,
     /// The part of the screen in the enlarged picture.
     area: Rect,
+    /// Whose place it was taken around.
+    owner: Option<Owner>,
 }
+
+/// A window by its process and area. The desktop itself has none.
+type Owner = Option<(u32, Rect)>;
 
 impl Doer {
     pub(super) async fn take_aim(&self, deed: Deed) -> Result<Aimed> {
@@ -62,17 +88,27 @@ impl Doer {
                 }
                 if found.is_none()
                     && *small
-                    && let Some(done) = self.look_closer(guess, what, &deed).await
+                    && let Some(done) = self.look_for(guess, what, &deed).await
                 {
                     return Ok(Aimed::Unsure(done));
                 }
                 Target::Spot(found.unwrap_or(Found::guess(guess)))
             }
             Deed::Aim { at } => {
-                let Waiting { click, area } = waiting
+                let Waiting { click, area, owner } = waiting
                     .context("aim yalnızca büyütülmüş görüntüden sonra çağrılır, click kullan")?;
                 let spot = within(area, *at);
                 tracing::info!(?spot, "aimed in the closeup");
+                if let Some(owner) = owner
+                    && self.owner_of(spot).await.is_some_and(|it| it != owner)
+                {
+                    tracing::info!("that is in another window");
+                    // Only once: the first guess may have been the wrong one.
+                    let ask = format!("{ELSEWHERE} {WHERE}");
+                    if let Some(done) = self.look_closer(area, None, &click, NOT_YET, ask).await {
+                        return Ok(Aimed::Unsure(done));
+                    }
+                }
                 return Ok(Aimed::At(click, Target::Spot(Found::guess(spot))));
             }
             Deed::SetSlider { at, what, .. } => {
@@ -84,19 +120,23 @@ impl Doer {
         Ok(Aimed::At(deed, target))
     }
 
-    /// Takes an enlarged picture around a place, and keeps the click for later.
-    async fn look_closer(&self, (x, y): Point, what: &str, click: &Deed) -> Option<Done> {
-        let screen = self.screen.area;
-        let (width, height) = (screen.width * CLOSEUP, screen.height * CLOSEUP);
-        let along = |at: f64, length: f64, start: f64, end: f64| {
-            (at - length / 2.0).clamp(start, end - length).round()
-        };
-        let area = Rect {
-            x: along(x, width, screen.x, screen.x + screen.width),
-            y: along(y, height, screen.y, screen.y + screen.height),
-            width: width.round(),
-            height: height.round(),
-        };
+    /// Shows the surroundings of a place, for the model to find its target in.
+    async fn look_for(&self, place: Point, what: &str, click: &Deed) -> Option<Done> {
+        let owner = self.owner_of(place).await;
+        let ask = format!("Aranan: {what}\n{WHERE}");
+        self.look_closer(self.around(place), owner, click, NOT_YET, ask)
+            .await
+    }
+
+    /// Takes an enlarged picture, and keeps the click for later.
+    pub(super) async fn look_closer(
+        &self,
+        area: Rect,
+        owner: Option<Owner>,
+        click: &Deed,
+        told: &'static str,
+        ask: String,
+    ) -> Option<Done> {
         let picture = async { enlarge(&self.hand.closeup(area).await?).await };
         let jpeg = match picture.await {
             Ok(jpeg) => jpeg,
@@ -106,9 +146,35 @@ impl Doer {
             }
         };
         let click = click.clone();
-        *self.waiting.lock().unwrap() = Some(Waiting { click, area });
-        let what = what.to_owned();
-        Some(Done::Closeup { what, jpeg })
+        *self.waiting.lock().unwrap() = Some(Waiting { click, area, owner });
+        Some(Done::Closeup { told, ask, jpeg })
+    }
+
+    /// The square around a place that an enlarged picture shows.
+    pub(super) fn around(&self, (x, y): Point) -> Rect {
+        let screen = self.screen.area;
+        let side = (screen.width * CLOSEUP).min(screen.height).round();
+        let along = |at: f64, start: f64, length: f64| {
+            (at - side / 2.0)
+                .clamp(start, start + length - side)
+                .round()
+        };
+        Rect {
+            x: along(x, screen.x, screen.width),
+            y: along(y, screen.y, screen.height),
+            width: side,
+            height: side,
+        }
+    }
+
+    /// Returns nothing when that cannot be told.
+    async fn owner_of(&self, place: Point) -> Option<Owner> {
+        let view = self.hand.look_at(place).await.ok()?;
+        match (view.window, view.targets) {
+            (Some(window), _) => Some(Some((window.pid, window.area))),
+            (None, Some(_)) => Some(None),
+            (None, None) => None,
+        }
     }
 }
 

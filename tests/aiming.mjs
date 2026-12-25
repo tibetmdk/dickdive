@@ -41,6 +41,26 @@ const put = (page, html) => page.evaluate(`(() => {
   document.body.append(box);
 })()`);
 
+/** Something that tells nobody what is on it. Its left half gets dark when clicked. */
+const putCanvas = async (page) => {
+  await put(page, `<canvas width="420" height="200"></canvas>`);
+  await page.evaluate(`document.querySelector("canvas").addEventListener("click", ({ target, offsetX, offsetY }) => {
+    if (offsetX > 210) return;
+    (globalThis.hits ??= []).push([offsetX, offsetY]);
+    target.getContext("2d").fillRect(0, 0, 210, 200);
+  })`);
+  await page.evaluate("globalThis.hits = []");
+};
+/** Where it was hit, to the nearest ten pixels. */
+const hits = async (page) => (await page.evaluate("globalThis.hits")).map((at) => at.map((value) => Math.round(value / 10) * 10));
+
+/** Where a place is in the enlarged picture taken around another one. */
+function inCloseup([aroundX, aroundY], [x, y]) {
+  const side = WIDTH * 0.15;
+  const start = (at, length) => Math.round(Math.min(Math.max(at - side / 2, 0), length - side));
+  return { x: (x - start(aroundX, WIDTH)) / side, y: (y - start(aroundY, HEIGHT)) / side };
+}
+
 const small = (name, left) =>
   `<button aria-label="${name}" onclick="document.title = '${name}'"
     style="position: absolute; left: ${left}px; top: 20px; width: 16px; height: 16px; padding: 0"></button>`;
@@ -95,25 +115,51 @@ const tests = {
     return `100, 0 and 35 became ${reached.join(", ")}`;
   },
   "where nobody tells what is there, a closer look helps": async ({ ask, page }) => {
-    await put(page, `<canvas width="420" height="200"></canvas>`);
-    await page.evaluate(`document.querySelector("canvas").addEventListener("click", (event) => {
-      document.title = event.offsetX + "," + event.offsetY;
-    })`);
+    await putCanvas(page);
     const [x, y] = await fromPage(500 + 200, 250 + 100);
-    // 20 pixels off. The enlarged picture shows a fifth of the screen around it.
-    const [guessX, guessY] = [x + 20, y - 12];
-    const [width, height] = [WIDTH / 5, HEIGHT / 5];
-    const inside = { x: (x - Math.round(guessX - width / 2)) / width, y: (y - Math.round(guessY - height / 2)) / height };
-    live.replies["noktaya bas"] = [clickSmall(onScreen(guessX, guessY), "nokta"), aim(inside), finish("Bastım.")];
+    // 20 pixels off. The enlarged picture shows the surroundings.
+    const guess = [x + 20, y - 12];
+    live.replies["noktaya bas"] = [clickSmall(onScreen(...guess), "nokta"), aim(inCloseup(guess, [x, y])), finish("Bastım.")];
     await ask("noktaya bas");
-    const [hitX, hitY] = (await title(page)).split(",").map(Number);
-    assert.ok(Math.abs(hitX - 200) <= 2 && Math.abs(hitY - 100) <= 2, `hit ${hitX}, ${hitY}`);
+    assert.deepEqual(await hits(page), [[200, 100]]);
     assert.match(live.seen.requests.at(-2), /Aranan: nokta/);
-    // Large things are clicked right away.
+    // Nothing to complain about, and large things are clicked right away.
+    assert.equal(lastOutcome().done, "yapıldı");
     live.replies["alana bas"] = [click(onScreen(x, y), "alan"), finish("Bastım.")];
     const before = live.seen.requests.length;
     await ask("alana bas");
     assert.equal(live.seen.requests.length, before + 2);
+  },
+  "a click without any effect is noticed and corrected": async ({ ask, page }) => {
+    await putCanvas(page);
+    // Only its left half does something.
+    const [target, beside] = [await fromPage(500 + 180, 250 + 100), await fromPage(500 + 240, 250 + 100)];
+    live.replies["ıska"] = [
+      clickSmall(onScreen(...beside), "nokta"), aim(inCloseup(beside, beside)), aim(inCloseup(beside, target)), finish("Bastım."),
+    ];
+    await ask("ıska");
+    assert.match(live.seen.requests.at(-2), /büyük ihtimalle ıskalandı/);
+    assert.deepEqual(await hits(page), [[180, 100]]);
+    assert.equal(lastOutcome().done, "yapıldı");
+    // The second time in vain is the last one.
+    live.replies["hep ıska"] = [
+      clickSmall(onScreen(...beside), "leke"), aim(inCloseup(beside, beside)), aim(inCloseup(beside, beside)), finish("Yapamadım."),
+    ];
+    await ask("hep ıska");
+    assert.match(lastOutcome().error, /2 kez tıklandı/);
+    assert.equal((await hits(page)).length, 1);
+  },
+  "a place in another window is not clicked": async ({ ask, page }) => {
+    await put(page, "");
+    // Between the tabs of Brave, which tell nobody where they are, and the panel above.
+    const guess = [700, 48];
+    live.replies["boşluğa bas"] = [
+      clickSmall(onScreen(...guess), "boşluk"), aim(inCloseup(guess, [640, 12])),
+      aim(inCloseup(guess, guess)), finish("Bastım."),
+    ];
+    await ask("boşluğa bas");
+    assert.equal(live.seen.requests.filter((text) => /penceresinin dışında/.test(text)).length, 1);
+    assert.equal(await evaluate("Main.panel.statusArea.dateMenu.menu.isOpen"), false);
   },
   "a click in an application finds its button": async ({ ask }) => {
     const { area: [x, y, width, height], ended } = await openDialog(

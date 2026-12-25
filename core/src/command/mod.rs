@@ -14,6 +14,7 @@ mod listen;
 mod live;
 mod lookup;
 mod matching;
+mod missed;
 mod notes;
 mod parse;
 mod phrase;

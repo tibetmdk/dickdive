@@ -9,7 +9,7 @@ use tokio::process::Command;
 use tokio::time::timeout;
 
 /// Wide enough for the model to see every pixel of the original.
-const WIDTH: u32 = 1280;
+const WIDTH: u32 = 960;
 const PATIENCE: Duration = Duration::from_secs(2);
 
 /// Turns a small PNG into a large JPEG.

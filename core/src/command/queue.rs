@@ -20,7 +20,7 @@ pub type Outcome = Result<Done, String>;
 pub fn told(outcome: &Outcome) -> Result<String, String> {
     match outcome {
         Ok(Done::Said(done)) => Ok(done.clone()),
-        Ok(Done::Closeup { .. }) => Ok("henüz tıklanmadı".to_owned()),
+        Ok(Done::Closeup { told, .. }) => Ok((*told).to_owned()),
         Err(reason) => Err(reason.clone()),
     }
 }
