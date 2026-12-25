@@ -112,7 +112,7 @@ impl Watch {
     }
 }
 
-fn has_ended(words: &str) -> bool {
+pub(super) fn has_ended(words: &str) -> bool {
     words.trim_end().ends_with(['.', '!', '?'])
 }
 

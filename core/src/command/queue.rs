@@ -191,12 +191,14 @@ impl Queue {
         if let Some(reason) = doer.object_to_leaving(deed, request) {
             return Some(reason);
         }
-        if self.circles.is_again(deed, request)
+        let may_repeat = talk.wants_repetition();
+        if self.circles.is_again(deed, may_repeat)
             && doer.has_moved_on(sight.asked(), &sight.screen).await
         {
             return Some(MOVED_ON.to_owned());
         }
-        self.circles.refuse(deed, request).map(str::to_owned)
+        let refusal = self.circles.refuse(deed, request, may_repeat);
+        refusal.map(str::to_owned)
     }
 
     /// Whether the last step has finished a request, as far as the model and we can

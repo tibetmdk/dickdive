@@ -60,6 +60,10 @@ adımları ekrana yazar. Kaldırmak için: `./scripts/uninstall.sh`
 - **Codex** isteğe bağlıdır. Canlı bağlantı kurulamazsa Brave'deki işleri Gemini
   ile birlikte eski yöntemle yapar; ChatGPT aboneliğinin Codex hakkını kullanır.
 
+- **Jev** isteğe bağlıdır. Sözün asistana mı söylendiğine, işin bitip bitmediğine ve bir
+  düğmenin riskli olup olmadığına karar verir. [Anahtarı](https://console.typesafe.ai/keys)
+  `~/.config/dickdive/jev.key` dosyasına koy; yoksa bu kararlar basit kurallarla verilir.
+
 ### Gizlilik
 
 Ekranın ve sesin yalnızca bir istek sürerken Google'a gider. O sırada GNOME üst
@@ -67,6 +71,8 @@ Ekranın ve sesin yalnızca bir istek sürerken Google'a gider. O sırada GNOME 
 
 - Ana ekranında görünen **her şey** gönderilir, bildirimler de. Öteki ekran yalnızca
   oraya geçilirse gönderilir.
+- Jev kuruluysa konuşma açıkken duyulan sözlerin yazısı, isteklerin, yapılan adımlar ve
+  tıklanan düğmelerin adları TypeSafe'e gider. Ses ve görüntü gitmez.
 - Ücretsiz Gemini'de Google bunları ürünlerini geliştirmek için kullanır. Özel
   bir şey açıkken kullanma.
 - Hatalar sonradan bulunabilsin diye istekler, cevaplar, yazılanlar ve modele

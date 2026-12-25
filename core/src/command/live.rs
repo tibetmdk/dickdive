@@ -17,6 +17,7 @@ use super::talk::Wish;
 use super::waiting::tell;
 use super::watch::Watch;
 use crate::aim::Finder;
+use crate::judge::Judge;
 use crate::live::Link;
 use crate::senses::{Microphone, Screen};
 use crate::settings;
@@ -30,6 +31,7 @@ const KEPT_READY: Duration = Duration::from_secs(100);
 #[derive(Clone, Default)]
 pub struct Live {
     pub consent: Consent,
+    pub judge: Judge,
     ready: Arc<Mutex<Option<Ready>>>,
     notes: Notes,
     is_conversing: Arc<AtomicBool>,
@@ -55,6 +57,7 @@ impl Live {
         if !settings::uses_live() {
             return;
         }
+        self.judge.wake();
         let mut ready = self.ready.lock().unwrap();
         if ready
             .as_ref()
@@ -174,6 +177,7 @@ impl Commander {
             overlay: self.overlay.clone(),
             hand,
             consent: self.live.consent.clone(),
+            judge: self.live.judge.clone(),
             screens: Arc::new(Mutex::new(Screens::new(main.clone()))),
             screen: main,
             typed: Arc::default(),

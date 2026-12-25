@@ -23,6 +23,7 @@ gerçek fare ve klavye             |   |                        sekmeler, müzik
 |---|---|
 | `command/` | İstekler. Canlı oturum `watch.rs`, sıradaki işler `queue.rs`, yapılışları `doer.rs`, konuşma `talk.rs`, önceki istekler `notes.rs`, yapılan adımlar `progress.rs`, onay `asking.rs` ve kuralları `caution.rs` |
 | `live/` | Ekranı izleyen modelle bağlantı ve ona verilen araçlar |
+| `judge/` | Evet-hayır sorularını Jev'e sorar; olmasa da her şey çalışır |
 | `aim/` | Hedefin gerçek yerini bulur: masaüstünün menüleri, sayfalar, uygulamalar |
 | `system.rs` | Ses, karanlık mod gibi ayarları menü açmadan değiştirir |
 | `senses/` | Ekran görüntüsü, iki görüntünün farkı, ekranın durulması ve mikrofon |
@@ -194,7 +195,27 @@ Adlar ve satırlar:
 - Aynı yere iki kez tıklandıysa üçüncüsü bir kez geri çevrilir, dörtten sonrası
   reddedilir (`circles.rs`). Yalnızca gerçekten yapılan tıklamalar sayılır: "iki kez
   tıklandı" denince model beğeniyi geri alındı sanıp yeniden basmıştı. İstekte sayı ya
-  da "defa", "kadar" gibi bir söz varsa bu sınır yoktur.
+  da "defa", "kadar" gibi bir söz varsa bu sınır yoktur; Jev varsa buna o karar verir.
+
+**Jev'e sorulanlar**
+
+Jev yazı üretmez, bir sorunun cevabının ne kadar "evet" olduğunu söyler. Yaklaşık 0,2
+saniye sürer. Sorular `judge/questions.rs` içindedir ve ölçülerek yazılmıştır.
+
+- **Bana mı söylendi** (`ear.rs`): Konuşma açıkken her söz sorulur. Model bu sırada
+  zaten düşünür; ondan önce davranırsa bekletilir. Başkasına söylenen söz istekten
+  çıkarılır, modelin ona karşılık yapmak istediği reddedilir, konuşmanın süresi de
+  uzamaz. Kısayola basınca söylenen ilk söz sorulmaz: o zaten asistanadır.
+- **Aynı iş defalarca mı isteniyor** (`repetition.rs`): Kelime listesi "her zamanki
+  gibi" sözünü tekrar sanıp döngü frenini kaldırıyordu.
+- **Hepsi bitti mi, takıldı mı** (`course.rs`): Her adımdan sonra, model düşünürken
+  sorulur; beklenmez. Takıldıysa sıradaki adım bir kez geri çevrilip başka yol
+  düşünmesi istenir, dört adım sonra hâlâ öyleyse bitirmesi söylenir.
+- **Bu tıklama zarar verir mi** (`asking.rs`): Kelime listesine eklenir, onun yerine
+  geçmez. Jev "Sil" düğmesini tek başına görünce zararsız sanmıştı.
+
+Jev 0,7 saniyede cevap vermezse kurallarla devam edilir; üst üste üç kez olursa bir
+dakika hiç sorulmaz.
 
 **Yazmak**
 

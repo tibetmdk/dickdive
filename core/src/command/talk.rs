@@ -6,6 +6,7 @@ use tokio::time::Instant;
 
 use super::consent::{Answer, Consent};
 use super::notes::Notes;
+use super::repetition::wants_repetition;
 use crate::senses::Microphone;
 
 /// Words come in pieces, and "evet" may go on with "yapma".
@@ -22,6 +23,8 @@ pub struct Talk {
     consent: Consent,
     /// What the person asked for since the last answer.
     pub request: String,
+    /// Whether that wants the same done several times, once the judge has said so.
+    pub repeats: Option<bool>,
     /// What they say to a question of the assistant, and when they last did.
     reply: Option<(String, Instant)>,
     said: String,
@@ -35,6 +38,7 @@ impl Talk {
             notes,
             consent,
             request: String::new(),
+            repeats: None,
             reply: None,
             said: String::new(),
             answer: None,
@@ -52,6 +56,17 @@ impl Talk {
         }
         self.answer = None;
         self.request.push_str(words);
+    }
+
+    /// Takes out what was said last, because it was said to somebody else.
+    pub fn take_back(&mut self, sentence: &str) {
+        if let Some(rest) = self.request.strip_suffix(sentence) {
+            self.request.truncate(rest.len());
+        }
+    }
+
+    pub fn wants_repetition(&self) -> bool {
+        wants_repetition(&self.request, self.repeats)
     }
 
     /// What was asked for before the current request.
@@ -93,7 +108,12 @@ impl Talk {
         };
         self.notes.add(&self.request, outcome);
         self.request.clear();
+        self.repeats = None;
         self.answer = Some(answer.to_owned()).filter(|answer| !answer.is_empty());
+    }
+
+    pub fn last_answer(&self) -> String {
+        self.answer.clone().unwrap_or_default()
     }
 
     /// What the person may still be reading.
@@ -144,6 +164,17 @@ mod tests {
         let recent = notes.recent().unwrap();
         assert!(recent.contains("müziği aç | Sonuç: Açtım."));
         assert!(recent.contains("sesi kıs | Sonuç: yarıda kaldı"));
+    }
+
+    #[test]
+    fn forgets_what_was_said_to_somebody_else() {
+        let mut talk = Talk::new(Notes::default(), Consent::default());
+        talk.hear("Müziği aç.");
+        talk.hear(" Kanka geliyorum.");
+        talk.take_back(" Kanka geliyorum.");
+        assert_eq!(talk.request, "Müziği aç.");
+        talk.take_back("Başka söz");
+        assert_eq!(talk.request, "Müziği aç.");
     }
 
     #[tokio::test]

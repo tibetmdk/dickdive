@@ -15,6 +15,7 @@ use super::describe::{describe, passages, state_of};
 use super::screens::Screens;
 use crate::aim::{Finder, Found};
 use crate::browser::{BrowserLink, FoundWords, Named, Rect};
+use crate::judge::Judge;
 use crate::live::{Button, Deed, Point};
 use crate::senses::{Ignored, Picture, View};
 use crate::shell::{BROWSER_CLASS, Bubble, Hand, Overlay, WorkScreen};
@@ -61,6 +62,7 @@ pub struct Doer {
     pub overlay: Overlay,
     pub hand: Hand,
     pub consent: Consent,
+    pub judge: Judge,
     /// Where the pictures the model sees were taken.
     pub screen: WorkScreen,
     /// Typed, but not sent yet.
@@ -80,6 +82,11 @@ impl Doer {
         let mut settling = view.settling();
         self.want_effect(&deed)?;
         self.take_keyboard(&deed).await?;
+        // Finding the place takes a while as well.
+        let harm = matches!(deed, Deed::Click { .. }).then(|| {
+            let (doer, deed) = (self.clone(), deed.clone());
+            tokio::spawn(async move { doer.is_harmful(&deed).await })
+        });
         let pointer = *self.pointer.lock().unwrap();
         let motion = settling.learn(self.ours(pointer, None, Vec::new()).await);
         let (deed, target) = match self.take_aim(deed).await? {
@@ -87,10 +94,16 @@ impl Doer {
             Aimed::Unsure(done) => return Ok(done),
         };
         // What was there before is no news.
-        let (place, _) = tokio::join!(self.look_around(&deed, &target), self.news());
+        let (place, _, is_harmful) =
+            tokio::join!(self.look_around(&deed, &target), self.news(), async {
+                match harm {
+                    Some(harm) => harm.await.unwrap_or_default(),
+                    None => self.is_harmful(&deed).await,
+                }
+            });
         self.may_write(&deed, &place)?;
         let asked_at = Instant::now();
-        let approved = self.ask_person(&deed, &place, request).await?;
+        let approved = self.ask_person(&deed, &place, request, is_harmful).await?;
         let person = asked_at.elapsed();
         let bubble = self.hand.bubble_areas().await.unwrap_or_default();
         self.overlay.show(Bubble::Working(describe(&deed)));

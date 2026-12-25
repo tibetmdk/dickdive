@@ -55,7 +55,7 @@ const tests = {
   },
   "the model can look at the other screen": async ({ ask }) => {
     assert.ok(live.seen.notes.some((note) => /other_screen/.test(note)));
-    live.replies["öteki ekran"] = [otherScreen(), click({ x: 0.5, y: 0.5 }, "duvar kağıdı"), finish()];
+    live.replies["öteki ekran"] = [otherScreen(), click({ x: 0.5, y: 0.5 }, "duvar kağıdı"), finish("Bitti.")];
     await ask("öteki ekran");
     const [x] = await evaluate("global.get_pointer()");
     assert.ok(x > 1280, `pointer at ${x}`);
@@ -63,7 +63,7 @@ const tests = {
     await ask("hava nasıl");
     assert.match(lastOutcome().error, /öteki ekrandan söz etmedi/);
     // The next request is about the main screen again.
-    live.replies["bu ekran"] = [{ name: "wait", args: { seconds: 0.2 } }, click({ x: 0.5, y: 0.9 }, "boşluk"), finish()];
+    live.replies["bu ekran"] = [{ name: "wait", args: { seconds: 0.2 } }, click({ x: 0.5, y: 0.9 }, "boşluk"), finish("Bitti.")];
     await ask("bu ekran");
     assert.ok((await evaluate("global.get_pointer()"))[0] < 1280);
   },

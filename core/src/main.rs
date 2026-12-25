@@ -4,6 +4,7 @@ mod command;
 mod control;
 mod daemon;
 mod journal;
+mod judge;
 mod live;
 mod model;
 mod paths;

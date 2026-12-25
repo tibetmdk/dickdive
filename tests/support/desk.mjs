@@ -7,11 +7,12 @@ import { startFakeLive } from "./fake-live.mjs";
 import { until } from "./runner.mjs";
 import { evaluate } from "./shell.mjs";
 
-export async function startDesk() {
+/** `judge` is the address of a stand-in for the judge, which is left out otherwise. */
+export async function startDesk({ judge } = {}) {
   process.env.DICKDIVE_LIVE_MICROPHONE = new URL("fake-microphone.mjs", import.meta.url).pathname;
   process.env.PCM16 = "1";
   const live = await startFakeLive({});
-  const assistant = await startAssistant({ braveArgs: ["--ozone-platform=wayland"], live: live.url });
+  const assistant = await startAssistant({ braveArgs: ["--ozone-platform=wayland"], live: live.url, judge });
   await until(async () => {
     await evaluate("const [w] = global.display.get_tab_list(0, null); w?.maximize(); if (w) Main.activateWindow(w);");
     return assistant.page.evaluate("document.hasFocus()");

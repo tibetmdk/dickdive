@@ -20,9 +20,10 @@ const hasElements = (list) => /^(link|button) /m.test(list);
  * for Codex. Without `model` the real ones are used, with the person's own
  * accounts; ONLY=gemini or ONLY=codex then leaves the other one out.
  * `live` is the address of a stand-in for the model that watches the screen,
- * or "real". Without it the screen is not watched.
+ * or "real". Without it the screen is not watched. `judge` is that of a stand-in
+ * for the judge.
  */
-export async function startAssistant({ braveArgs, model, codex, live, fixtureFile = "fixture.html", isReady = hasElements }) {
+export async function startAssistant({ braveArgs, model, codex, live, judge, fixtureFile = "fixture.html", isReady = hasElements }) {
   const work = mkdtempSync(join(tmpdir(), "dickdive-test-"));
   const config = join(work, "config");
   const env = { ...process.env, XDG_RUNTIME_DIR: work, XDG_CONFIG_HOME: config, XDG_STATE_HOME: join(work, "state") };
@@ -34,6 +35,10 @@ export async function startAssistant({ braveArgs, model, codex, live, fixtureFil
     const key = !isReal ? "test-key" : readFileSync(join(homedir(), ".config/dickdive/gemini.key"));
     mkdirSync(join(config, "dickdive"), { recursive: true });
     writeFileSync(join(config, "dickdive/gemini.key"), key, { mode: 0o600 });
+  }
+  if (judge) {
+    writeFileSync(join(config, "dickdive/jev.key"), "test-key", { mode: 0o600 });
+    env.DICKDIVE_JUDGE_URL = judge;
   }
   if (codex) env.DICKDIVE_CODEX = codex;
   else if (model || only === "gemini") env.DICKDIVE_CODEX = "/nonexistent";

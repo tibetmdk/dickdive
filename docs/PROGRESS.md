@@ -21,6 +21,7 @@
 - [x] **Gösterme:** çerçeve hedefin kendi kenarlarına oturur
 - [x] **Sesli durdurma:** "dur" deyince iş o an kesilir
 - [x] **Görünmez balon:** model balonu değil, arkasındaki ekranı görür
+- [x] **Jev:** başkasına söylenen söz, tekrar, eksik iş, takılma ve riskli düğme kararları
 - [x] **Refleksler:** yazılan günlük istekler yapay zekâsız ve anında
 
 ## Gerçek oturumda denenecekler
@@ -30,6 +31,7 @@
 - [ ] Yeni balon ve topun sesi izlemesi
 - [ ] Yeni nişan alma; kayıtta `found it` satırındaki `off` kaç piksel düzelttiğidir
 - [ ] Balonun modelden gizlenmesi, sesli "dur" ve döngü freni
+- [ ] Jev kararları; kayıtta `judged` satırında sayılar, `said to somebody else` ve `stuck` satırları
 - [ ] Türkçe duyma, ana ekranda kalma ve atma/engelleme onayı
 - [ ] Konuşarak onay, sessiz bitirme ve topun renkleri
 - [ ] Iskalama denetimi; kayıtta `nothing changed` ve `another window` satırları
@@ -80,8 +82,22 @@ piksellik harfi okunamadı ve yanlış yere basmak yerine "yok" dendi.
 Çerçeve, gerçek kullanımdan kalan 9 görüntüde denendi: önce 9'da 1, şimdi 9'da 8'i
 hedefin üstünde. Kalan birinde fiyatın yanındaki düğme çerçevelendi.
 
+Jev (`jev-1.16.0`), 26 Aralık 2026, elle yazılmış Türkçe cümleler, cevap ortanca 0,2 sn:
+
+| Soru | Doğru |
+|---|---|
+| Bana mı söylendi | 72'de 67; asistana söylenen 36 sözün hiçbiri kaçmadı |
+| Defalarca mı isteniyor | 22'de 21; kaçan "on kez" kuralla yakalanıyor |
+| Hepsi bitti mi | 15'te 15 |
+| Takıldı mı | 12'de 12 |
+| Riskli düğme mi | 23'te 22; boş alarm yok, kaçan "Repoyu arşivle" |
+
+Bunlar yazıyla ölçüldü. Gerçek konuşmada yanlış duyulan sözler sonucu düşürür.
+
 ## Bilinen eksikler
 
+- Jev "sesini biraz kıs, annem uyuyor" ve "ekranımı görüyor musun" gibi, asistana da
+  söylenebilecek sözleri asistana sanıyor.
 - Brave'in sekme çubuğu düğmelerinin yerini bildirmez; sekmenin sesi `set_media` ile
   yönetilir, öteki işlerde tahmin kullanılır.
 - Ücretsiz hak dakikada da sınırlıdır; arka arkaya uzun işlerde dolabilir ve bir dakika

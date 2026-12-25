@@ -1,6 +1,6 @@
 //! What is asked once more before a request ends.
 
-use super::progress::is_all_done;
+use super::progress::{ask_for_all, is_all_done};
 use super::questions::wants_words;
 use super::watch::Watch;
 
@@ -17,16 +17,21 @@ impl Watch {
             return None;
         }
         self.is_checked = true;
+        let is_finished = self.course.is_finished().await;
         let check = match self.queue.is_in_vain {
             true => Some(IN_VAIN.to_owned()),
             false if wants_words => Some(UNANSWERED.to_owned()),
+            false if is_finished == Some(true) => return None,
             false => self.queue.left_out(&request).map(|it| left_out(&it)),
         };
         if let Some(check) = check {
             return Some(format!("İstek: {request}\n{check}"));
         }
         let apps = self.doer.hand.running_apps().await.unwrap_or_default();
-        is_all_done(&request, &apps)
+        match is_finished {
+            Some(false) => Some(ask_for_all(&request, &apps)),
+            _ => is_all_done(&request, &apps),
+        }
     }
 }
 

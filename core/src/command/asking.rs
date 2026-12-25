@@ -35,6 +35,10 @@ const UNSENT: &str =
 const ROW: &str = "Bulunduğu yer";
 const LONGEST_ROW: usize = 60;
 
+/// From here on the judge takes a click for harmful. Joining a voice channel
+/// comes close to it.
+const HARMFUL: f64 = 0.75;
+
 /// Clicks this close to each other are on the same button.
 const SAME_PLACE: f64 = 40.0;
 
@@ -129,6 +133,20 @@ impl Doer {
         Ok(())
     }
 
+    /// Whether the judge takes a click for one that is hard to undo. It only adds to
+    /// the rules: it misses some, and must not be talked out of others.
+    pub(super) async fn is_harmful(&self, deed: &Deed) -> bool {
+        let Deed::Click { what, effect, .. } = deed else {
+            return false;
+        };
+        if !self.judge.is_there() || question_about_click(what, effect.as_deref(), None).is_some() {
+            return false;
+        }
+        let front = self.hand.front_window().await.unwrap_or_default();
+        let harm = self.judge.harm(what, effect.as_deref(), &front.class).await;
+        harm.is_some_and(|harm| harm >= HARMFUL)
+    }
+
     /// Remembers what the person has agreed to once it has come to something.
     pub(super) async fn note_approved(
         &self,
@@ -171,9 +189,11 @@ impl Doer {
         deed: &Deed,
         place: &Surroundings,
         request: &str,
+        is_harmful: bool,
     ) -> Result<Option<Subject>> {
-        let question =
-            question(deed, place).or_else(|| unasked(deed, place.found.as_deref(), request));
+        let question = question(deed, place)
+            .or_else(|| unasked(deed, place.found.as_deref(), request))
+            .or_else(|| question_about_harm(deed).filter(|_| is_harmful));
         let Some(question) = question else {
             return Ok(None);
         };
@@ -195,6 +215,16 @@ impl Doer {
             }
         }
     }
+}
+
+fn question_about_harm(deed: &Deed) -> Option<String> {
+    let Deed::Click { what, effect, .. } = deed else {
+        return None;
+    };
+    Some(match effect {
+        Some(effect) => format!("{}. Yapılsın mı? (“{what}”)", effect.trim_end_matches('.')),
+        None => format!("“{what}” tıklansın mı?"),
+    })
 }
 
 /// The person sees at once when it is the wrong one of a list.

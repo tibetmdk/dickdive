@@ -6,7 +6,16 @@ use anyhow::{Context, Result, ensure};
 
 /// Reads the model's API key. It lives outside the project on purpose.
 pub fn model_key() -> Result<String> {
-    let path = config_dir()?.join("gemini.key");
+    key("gemini.key")
+}
+
+/// The same for the judge, which is not needed.
+pub fn judge_key() -> Result<String> {
+    key("jev.key")
+}
+
+fn key(file: &str) -> Result<String> {
+    let path = config_dir()?.join(file);
     let key = std::fs::read_to_string(&path)
         .with_context(|| format!("API anahtarı okunamadı: {}", path.display()))?;
     let key = key.trim().to_owned();
@@ -103,6 +112,11 @@ pub fn model_url() -> Option<String> {
 /// The same for the model that watches the screen.
 pub fn live_url() -> Option<String> {
     std::env::var("DICKDIVE_LIVE_URL").ok()
+}
+
+/// The same for the judge.
+pub fn judge_url() -> Option<String> {
+    std::env::var("DICKDIVE_JUDGE_URL").ok()
 }
 
 /// Whether the screen is watched. Tests of the older way have a stand-in for

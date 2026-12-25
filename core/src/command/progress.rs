@@ -32,6 +32,10 @@ impl Steps {
         format!("{}\n{NEXT}", self.so_far(request))
     }
 
+    pub fn all(&self) -> &[String] {
+        &self.0
+    }
+
     /// What was asked for, and what has come of it.
     pub fn so_far(&self, request: &str) -> String {
         let request = format!("İstek: {}", request.trim());
@@ -119,13 +123,15 @@ pub fn is_all_done(request: &str, apps: &[String]) -> Option<String> {
     let folded = fold(request);
     let mut words = folded.split(|letter: char| !letter.is_alphanumeric());
     let wants_several = words.any(|word| SEVERAL.iter().any(|it| word.starts_with(it)));
-    wants_several.then(|| {
-        format!(
-            "İstek: {}\nŞu an açık uygulamalar: {}.\nKişi birden çok şey istedi. Tek tek bak, hepsi oldu mu? Eksik varsa sıradaki adımı at. Hepsi olduysa finish'i yeniden çağır, yapılamayan varsa answer ile söyle.",
-            request.trim(),
-            apps.join(", ")
-        )
-    })
+    wants_several.then(|| ask_for_all(request, apps))
+}
+
+pub fn ask_for_all(request: &str, apps: &[String]) -> String {
+    format!(
+        "İstek: {}\nŞu an açık uygulamalar: {}.\nKişi birden çok şey istedi. Tek tek bak, hepsi oldu mu? Eksik varsa sıradaki adımı at. Hepsi olduysa finish'i yeniden çağır, yapılamayan varsa answer ile söyle.",
+        request.trim(),
+        apps.join(", ")
+    )
 }
 
 #[cfg(test)]

@@ -2,7 +2,6 @@
 
 use super::effect::loading_keys;
 use super::matching::fold;
-use super::repetition::wants_repetition;
 use super::scrolls::Scrolls;
 use crate::live::{Deed, Point};
 
@@ -64,12 +63,12 @@ impl Circles {
 
     /// Whether something is about to be done a second time, so that it is worth
     /// to look first whether the first time has worked by now.
-    pub fn is_again(&mut self, deed: &Deed, request: &str) -> bool {
+    pub fn is_again(&mut self, deed: &Deed, may_repeat: bool) -> bool {
         let is_again = match deed {
             Deed::Click { at, .. } => self.clicks.iter().any(|click| is_same(click, at)),
             deed => loading_keys(deed).is_some_and(|keys| self.keys.contains(&keys)),
         };
-        let is_worth_it = is_again && !self.is_rechecked && !wants_repetition(request);
+        let is_worth_it = is_again && !self.is_rechecked && !may_repeat;
         self.is_rechecked |= is_worth_it;
         is_worth_it
     }
@@ -83,7 +82,7 @@ impl Circles {
     }
 
     /// Returns why a deed is not carried out when it was done often enough.
-    pub fn refuse(&mut self, deed: &Deed, request: &str) -> Option<&'static str> {
+    pub fn refuse(&mut self, deed: &Deed, request: &str, may_repeat: bool) -> Option<&'static str> {
         if let Deed::Press { keys, .. } = deed
             && (loading_keys(deed).is_some() || has_left_field(keys))
         {
@@ -97,7 +96,7 @@ impl Circles {
             let at = clicked.unwrap_or_default();
             let is_again =
                 |(place, before): &(Point, String)| before == text && is_same(place, &at);
-            let is_there = self.written.iter().any(is_again) && !wants_repetition(request);
+            let is_there = self.written.iter().any(is_again) && !may_repeat;
             self.attempt.text = Some((at, text.clone()));
             return is_there.then_some(
                 "yazılmadı: bu alana bu istekte aynısı zaten yazıldı. Görüntüye bak, yanlışsa replace ile yaz",
@@ -118,7 +117,7 @@ impl Circles {
             return None;
         };
         self.attempt.click = Some(*at);
-        if wants_repetition(request) {
+        if may_repeat {
             return None;
         }
         let same = self.clicks.iter().filter(|click| is_same(click, at));
@@ -151,6 +150,7 @@ fn is_same(a: &Point, b: &Point) -> bool {
 mod tests {
     use serde_json::json;
 
+    use super::super::repetition::wants_repetition;
     use super::*;
     use crate::live::Call;
 
@@ -167,7 +167,9 @@ mod tests {
     /// Whether it may be done. If so, it is.
     fn does(circles: &mut Circles, deed: &Deed, request: &str) -> bool {
         circles.begin();
-        let is_fine = circles.refuse(deed, request).is_none();
+        let is_fine = circles
+            .refuse(deed, request, wants_repetition(request, None))
+            .is_none();
         if is_fine {
             circles.done();
         }
@@ -196,11 +198,11 @@ mod tests {
         // Looked at closely, refused by somebody else, given up.
         for _ in 0..5 {
             circles.begin();
-            assert!(circles.refuse(&heart, "beğen").is_none());
+            assert!(circles.refuse(&heart, "beğen", false).is_none());
         }
-        assert!(!circles.is_again(&heart, "beğen"));
+        assert!(!circles.is_again(&heart, false));
         circles.done();
-        assert!(circles.is_again(&heart, "beğen"));
+        assert!(circles.is_again(&heart, false));
     }
 
     #[test]
@@ -225,7 +227,7 @@ mod tests {
             circles.goes_into(&deeds[0]);
             let rest = deeds[1..].iter();
             let refusals: Vec<_> = rest
-                .filter_map(|it| circles.refuse(it, "formu doldur"))
+                .filter_map(|it| circles.refuse(it, "formu doldur", false))
                 .collect();
             if refusals.is_empty() {
                 circles.done();
@@ -258,18 +260,18 @@ mod tests {
     fn looks_again_once_before_doing_the_same_twice() {
         let mut circles = Circles::default();
         let menu = click(500.0, 500.0);
-        assert!(!circles.is_again(&menu, "menüyü aç"));
+        assert!(!circles.is_again(&menu, false));
         does(&mut circles, &menu, "menüyü aç");
-        assert!(circles.is_again(&menu, "menüyü aç"));
-        assert!(!circles.is_again(&menu, "menüyü aç"));
+        assert!(circles.is_again(&menu, false));
+        assert!(!circles.is_again(&menu, false));
         let enter = Deed::read(&call(
             "press_keys",
             json!({ "keys": "enter", "effect": "gönderir" }),
         ))
         .unwrap();
         let mut circles = Circles::default();
-        assert!(!circles.is_again(&enter, "mesajı gönder"));
+        assert!(!circles.is_again(&enter, false));
         does(&mut circles, &enter, "mesajı gönder");
-        assert!(circles.is_again(&enter, "mesajı gönder"));
+        assert!(circles.is_again(&enter, false));
     }
 }

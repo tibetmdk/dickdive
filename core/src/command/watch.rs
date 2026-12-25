@@ -6,7 +6,9 @@ use std::time::Duration;
 use anyhow::{Result, anyhow};
 use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until};
 
+use super::course::Course;
 use super::doer::{Doer, Done};
+use super::ear::{ASIDE, Ear};
 use super::halt::{HALTED, Halt};
 use super::notes::Notes;
 use super::queue::{Outcome, Queue, told};
@@ -44,8 +46,10 @@ pub struct Watch {
     pub(super) is_garbled: bool,
     pub(super) talk: Talk,
     pub(super) halt: Halt,
+    pub(super) ear: Ear,
+    pub(super) course: Course,
     pub(super) reminders: u32,
-    active_at: Instant,
+    pub(super) active_at: Instant,
     /// Since when the model has had everything it needs for its next step.
     asked_at: Instant,
 }
@@ -57,6 +61,8 @@ impl Watch {
         }
         Self {
             talk: Talk::new(notes, doer.consent.clone()),
+            ear: Ear::new(doer.judge.clone()),
+            course: Course::new(doer.judge.clone()),
             link,
             relinked_at: None,
             sight: Sight::new(screen),
@@ -80,6 +86,7 @@ impl Watch {
         match wish {
             Wish::Typed(request) => {
                 self.talk.hear(request);
+                self.ear.ask(request, None, String::new());
                 self.ask(request).await;
             }
             Wish::Spoken(microphone) => {
@@ -112,6 +119,10 @@ impl Watch {
                     }
                 }
                 () = until(self.halt.due()) => self.halt().await,
+                meant = self.ear.judged() => {
+                    self.heed(meant).await;
+                }
+                () = self.course.judged() => {}
                 _ = pictures.tick() => self.show_screen().await,
                 sound = listen(&mut self.microphone) => self.hear(&sound?),
                 () = until(self.talk.reply_ends()) => self.is_answered |= self.talk.take_reply(),
@@ -155,6 +166,8 @@ impl Watch {
         if is_known && self.is_over(outcome) {
             return self.answer(String::new());
         }
+        let steps = self.queue.steps.all();
+        self.course.consider(&self.talk.request, steps);
         if !self.queue.is_busy() {
             self.ask(&self.queue.steps.next(&self.talk.request)).await;
         }
@@ -163,8 +176,17 @@ impl Watch {
 
     /// Returns the answer when a typed request ends with this event.
     async fn take_in(&mut self, event: Event) -> Result<Option<String>> {
-        self.active_at = Instant::now();
+        let quiet_since = std::mem::replace(&mut self.active_at, Instant::now());
         self.is_close = false;
+        let is_ours = matches!(event, Event::Call(_) | Event::Said(_) | Event::TurnOver);
+        let mut is_aside = self.ear.is_aside;
+        if is_ours {
+            self.ear.end_sentence();
+        }
+        if is_ours && self.microphone.is_some() && self.ear.is_undecided() {
+            let meant = self.ear.judged().await;
+            is_aside = self.heed(meant).await;
+        }
         // The model takes the person's yes or no for a new request.
         let is_for_us = self.is_answered || self.doer.consent.is_awaited();
         match event {
@@ -177,12 +199,27 @@ impl Watch {
                 self.link.answer(&call, &Err(HALTED.to_owned()));
             }
             Event::Said(_) | Event::TurnOver if self.halt.is_on => {}
+            Event::Call(call) if is_aside => {
+                self.link.answer(&call, &Err(ASIDE.to_owned()));
+            }
+            Event::Said(_) | Event::TurnOver if is_aside => {}
             // The end of a turn may come after its call was already carried out.
             Event::TurnOver if std::mem::take(&mut self.has_called) => {}
             Event::Call(call) if call.name == "finish" => return self.finish(&call).await,
             Event::Call(call) => {
                 self.has_called = true;
-                self.queue.add(call);
+                // Aiming belongs to a step that was already taken.
+                let objection = match call.name == "aim" || self.queue.is_busy() {
+                    true => None,
+                    false => self.course.object(),
+                };
+                let Some(objection) = objection else {
+                    self.queue.add(call);
+                    return Ok(None);
+                };
+                tracing::info!(objection, "stuck");
+                self.link.answer(&call, &Err(objection.to_owned()));
+                self.ask(&self.queue.steps.next(&self.talk.request)).await;
             }
             Event::Cancelled(ids) => self.queue.cancel(&ids),
             Event::Heard(words) => {
@@ -192,7 +229,13 @@ impl Watch {
                         return Ok(None);
                     }
                 }
+                let said = self.talk.last_answer();
                 self.talk.hear(&words);
+                if !is_for_us {
+                    let earlier = self.talk.earlier_request();
+                    self.ear.hear(&words, quiet_since);
+                    self.ear.ask(&self.talk.request, earlier, said);
+                }
                 self.asked_at = Instant::now();
                 if self.queue.is_busy() {
                     self.overlay().update_asked(&self.talk.request);
