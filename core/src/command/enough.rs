@@ -15,7 +15,7 @@ const ASKING: [&str; 24] = [
 /// Between two things to do.
 const BETWEEN: [&str; 5] = ["ve", "sonra", "ardindan", "ayrica", "de"];
 
-/// They say what to do, but not to what. All others have to turn up in a step.
+/// They say what to do, but not to what. The others have to turn up in the last step.
 const PLAIN: [&str; 25] = [
     "bir", "bu", "su", "o", "lutfen", "hemen", "simdi", "tamam", "yap", "ac", "kapat", "bas",
     "tikla", "git", "gir", "sec", "yaz", "yazip", "ara", "arat", "isaretle", "koy", "getir",
@@ -28,29 +28,35 @@ const SHORT: usize = 5;
 /// `done` are the steps that were carried out for the request.
 pub fn is_enough(request: &str, done: &[Call]) -> bool {
     let request = fold(request);
-    let words = words_of(&request);
+    let things = things_in(&request);
+    let words = things.concat();
     let Some(last) = done.last() else {
         return false;
     };
     if words.is_empty() || request.contains('?') || words.iter().any(|it| ASKING.contains(it)) {
         return false;
     }
-    let things = count_things(&request);
-    if done.iter().map(worth).sum::<usize>() < things {
+    if done.iter().map(worth).sum::<usize>() < things.len() {
         return false;
     }
     match last.name.as_str() {
         // Their names are not those that people use, but there is little to mix up.
-        "set_system" | "set_media" | "open_app" => words.len() <= SHORT * things,
+        "set_system" | "set_media" | "open_app" => words.len() <= SHORT * things.len(),
         _ => {
-            let touched = fold(&done.iter().map(touched_by).collect::<Vec<_>>().join(" "));
+            let touched = fold(&touched_by(last));
             let touched = words_of(&touched);
-            let mut wanted = words
-                .iter()
-                .filter(|it| !PLAIN.contains(it) && !BETWEEN.contains(it));
-            wanted.all(|word| touched.iter().any(|other| is_same_word(word, other)))
+            let is_touched = |word: &&str| touched.iter().any(|it| is_same_word(word, it));
+            // "Ara" and "beğen" alone do not tell what.
+            let mut last_named = things.iter().rev().map(|thing| named_in(thing));
+            let last_named = last_named.find(|words| !words.is_empty());
+            last_named.is_some_and(|words| words.iter().all(is_touched))
         }
     }
+}
+
+fn named_in<'a>(thing: &[&'a str]) -> Vec<&'a str> {
+    let named = thing.iter().filter(|word| !PLAIN.contains(word));
+    named.copied().collect()
 }
 
 fn words_of(text: &str) -> Vec<&str> {
@@ -58,21 +64,27 @@ fn words_of(text: &str) -> Vec<&str> {
     words.filter(|word| !word.is_empty()).collect()
 }
 
-/// "Basıp ekle" and "bas, sonra ekle" are two things each.
-fn count_things(request: &str) -> usize {
-    let mut count = 0;
-    let mut is_new = true;
+/// The words of each thing to do. "Basıp ekle" and "bas, sonra ekle" are two.
+fn things_in(request: &str) -> Vec<Vec<&str>> {
+    let goes_on = |word: &str| word.len() > 3 && (word.ends_with("ip") || word.ends_with("up"));
+    let mut things = Vec::new();
+    let mut thing = Vec::new();
     for part in request.split_whitespace() {
-        let word = part.trim_matches(|letter: char| !letter.is_alphanumeric());
-        if BETWEEN.contains(&word) {
-            is_new = true;
-            continue;
+        let words = words_of(part);
+        let is_between = words.len() == 1 && BETWEEN.contains(&words[0]);
+        let ends = is_between
+            || part.ends_with([',', '.', ';'])
+            || words.last().is_some_and(|word| goes_on(word));
+        if !is_between {
+            thing.extend(words);
         }
-        count += usize::from(is_new);
-        let goes_on = word.len() > 3 && (word.ends_with("ip") || word.ends_with("up"));
-        is_new = goes_on || part.ends_with([',', '.', ';']);
+        if ends {
+            things.push(std::mem::take(&mut thing));
+        }
     }
-    count
+    things.push(thing);
+    things.retain(|thing| !thing.is_empty());
+    things
 }
 
 /// Writing into a field and sending it are two things done at once.
@@ -149,6 +161,14 @@ mod tests {
             assert!(!is_enough(request, &done(from_ref(&app))), "{request}");
         }
         assert!(!is_enough("sesi kıs", &[]));
+        let add = click("Sepete ekle", "Kırmızı kalem sepete eklenir, sepet açılır");
+        let request = "Kırmızı kalemi sepete ekle ve sepeti aç";
+        assert!(!is_enough(request, &done(from_ref(&add))));
+        let cookies = click("Kapat düğmesi", "");
+        assert!(!is_enough(
+            request,
+            &done(&[cookies, click("Siparişlerim", "Sepet açılır")])
+        ));
     }
 
     #[test]
@@ -161,6 +181,15 @@ mod tests {
         let request = "Sesi 20 yap, sonra karanlık modu kapat";
         assert!(!is_enough(request, &done(from_ref(&volume))));
         assert!(is_enough(request, &done(&[volume, dark])));
+        let add = click("Sepete ekle", "");
+        let request = "Kırmızı kalemi sepete ekle ve sepeti aç";
+        assert!(is_enough(request, &done(&[add, click("sepet", "")])));
+        let menu = click("üç nokta", "");
+        let request = "Yeşil çantanın üç noktasına basıp listeye ekle";
+        assert!(is_enough(
+            request,
+            &done(&[menu, click("Listeye ekle", "")])
+        ));
     }
 
     #[test]
