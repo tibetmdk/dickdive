@@ -33,6 +33,8 @@ pub struct Queue {
     /// Done for the current request.
     count: u32,
     circles: Circles,
+    /// What is running was wanted by a model that is gone.
+    is_disowned: bool,
 }
 
 impl Queue {
@@ -47,6 +49,17 @@ impl Queue {
     /// Takes out everything that was not started.
     pub fn clear(&mut self) -> VecDeque<Call> {
         std::mem::take(&mut self.waiting)
+    }
+
+    /// Whoever wanted all this is gone. Only what is running goes on.
+    pub fn disown(&mut self) {
+        self.waiting.clear();
+        self.is_disowned = self.is_running();
+    }
+
+    /// Whether what has just finished belonged to a model that is gone.
+    pub fn take_disowned(&mut self) -> bool {
+        std::mem::take(&mut self.is_disowned)
     }
 
     /// The next deeds belong to a new request.

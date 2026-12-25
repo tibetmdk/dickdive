@@ -30,20 +30,22 @@ const REMINDER: &str =
 const MAX_REMINDERS: u32 = 3;
 
 pub struct Watch {
-    link: Link,
+    pub(super) link: Link,
+    /// When it had to be made again.
+    pub(super) relinked_at: Option<Instant>,
     sight: Sight,
-    doer: Doer,
-    microphone: Option<Microphone>,
-    queue: Queue,
+    pub(super) doer: Doer,
+    pub(super) microphone: Option<Microphone>,
+    pub(super) queue: Queue,
     /// The last picture was an enlarged one, and no other may come between.
-    is_close: bool,
+    pub(super) is_close: bool,
     /// The person has answered a question, and what it was about is not done yet.
     is_answered: bool,
     /// The current turn of the model had a call in it, so its end means nothing.
-    has_called: bool,
+    pub(super) has_called: bool,
     /// It was asked whether really everything is done.
     is_checked: bool,
-    talk: Talk,
+    pub(super) talk: Talk,
     reminders: u32,
     active_at: Instant,
     /// Since when the model has had everything it needs for its next step.
@@ -58,6 +60,7 @@ impl Watch {
         Self {
             talk: Talk::new(notes, doer.consent.clone()),
             link,
+            relinked_at: None,
             sight: Sight::new(screen),
             doer,
             microphone: None,
@@ -97,11 +100,12 @@ impl Watch {
                 .await;
             let patience = self.patience();
             tokio::select! {
-                event = self.link.next() => {
-                    if let Some(answer) = self.take_in(event?).await? {
+                event = self.link.next() => match event {
+                    Ok(event) => if let Some(answer) = self.take_in(event).await? {
                         return Ok(Some(answer));
-                    }
-                }
+                    },
+                    Err(reason) => self.relink(reason).await?,
+                },
                 (call, outcome) = self.queue.finished() => {
                     self.sight.follow(&mut self.doer).await;
                     self.report(&call, &outcome).await;
@@ -126,7 +130,10 @@ impl Watch {
         if let Err(reason) = outcome {
             tracing::warn!("deed failed: {reason}");
         }
-        self.link.answer(call, &told(outcome));
+        // A model that was connected since does not know about the call.
+        if !self.queue.take_disowned() {
+            self.link.answer(call, &told(outcome));
+        }
         if !matches!(outcome, Ok(Done::Said(_))) {
             // They were planned for a step that did not happen.
             let skipped = Err("önceki adım olmadığı için yapılmadı".to_owned());
@@ -227,7 +234,7 @@ impl Watch {
         None
     }
 
-    async fn ask(&mut self, text: &str) {
+    pub(super) async fn ask(&mut self, text: &str) {
         let picture = self.sight.look(&self.doer.hand, &self.doer.screen).await;
         self.link.ask(text, &picture);
         self.asked_at = Instant::now();

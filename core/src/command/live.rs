@@ -21,8 +21,9 @@ use crate::senses::{Microphone, Screen};
 use crate::settings;
 use crate::shell::{Bubble, Hand};
 
-/// How long a connection opened ahead is kept for the request.
-const KEPT_READY: Duration = Duration::from_secs(40);
+/// How long a connection opened ahead is kept for the request. After two minutes
+/// without a word the other side closes it.
+const KEPT_READY: Duration = Duration::from_secs(100);
 
 const SCREENS: &str = "Bilgisayarda birden çok ekran var, görüntüde yalnızca biri görünür. Üst çubuk (saat, sistem tepsisi, uygulama logoları) tek ekrandadır. Aradığın bu görüntüde yoksa yok deme, other_screen ile öteki ekrana bak.";
 
@@ -98,7 +99,7 @@ impl Live {
 }
 
 /// Tells the model from the start which names it may hear.
-async fn connect(hand: Hand) -> Result<Link> {
+pub(super) async fn connect(hand: Hand) -> Result<Link> {
     let apps = hand.running_apps().await.unwrap_or_default();
     Link::open(&apps).await
 }

@@ -242,6 +242,40 @@ const tests = {
     await sleep(300);
     assert.ok(live.seen.sounds - sounds < 2, "the microphone is still on");
   },
+  "a lost connection is made again, and the work goes on": async ({ ask, page }) => {
+    await page.evaluate("document.title = 'Temiz'");
+    const goOn = (step) => `İstek: uzun iş\n${step}Ekranın şimdiki hâli bu. Bağlantı koptu ve yeniden kuruldu, isteğin bir kısmı yapılmış olabilir. Görüntüye bak: olduysa finish'i çağır, olmadıysa kaldığın yerden devam et.`;
+    const place = await placeOf(page, "#login");
+    // Lost while the model thinks: it is asked again.
+    live.delay = 1500;
+    live.replies["uzun iş"] = [click(place, "Giriş yap"), finish()];
+    live.replies[goOn("")] = [click(place, "Giriş yap"), finish("Kaldığım yerden bitirdim.")];
+    const { connections } = live.seen;
+    let running = ask("uzun iş");
+    await until(() => live.seen.requests.at(-1) === "uzun iş", "the request");
+    live.drop();
+    assert.equal(await running, "Kaldığım yerden bitirdim.");
+    assert.equal(await title(page), "Tıklandı: Giriş yap");
+    assert.ok(live.seen.connections > connections);
+    // Lost while something is being done: the new model hears how that went.
+    live.delay = 0;
+    live.replies["uzun iş"] = [{ name: "wait", args: { seconds: 1.5 } }];
+    const answers = live.seen.outcomes.length;
+    running = ask("uzun iş");
+    await sleep(700);
+    live.drop();
+    await until(() => /^İstek: uzun iş\nSon adım: wait/.test(live.seen.requests.at(-1)), "the new model to be told", 60);
+    live.act(finish("Bitti."));
+    assert.equal(await running, "Bitti.");
+    assert.deepEqual(live.seen.outcomes.slice(answers).map(({ name }) => name), ["finish"]);
+  },
+  "the used up allowance is told plainly": async ({ ask }) => {
+    live.refusal = "You exceeded your current quota, please check your plan and billing details.";
+    // Those opened ahead before are still good, so they are used up first.
+    for (let i = 0; i < 3 && !/sınırı doldu/.test(await ask("bir şey yap")); i++);
+    assert.match(await ask("bir şey yap"), /dakikalık ücretsiz sınırı doldu/);
+    live.refusal = null;
+  },
   "words said while the connection is made are not lost": async () => {
     live.replies["*"] = [finish("Duydum.")];
     live.opening = 1500;

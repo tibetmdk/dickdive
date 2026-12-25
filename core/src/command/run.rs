@@ -13,6 +13,7 @@ use super::live::Live;
 use super::matching;
 use super::parse::{Command, parse};
 use super::reflex;
+use super::relink::is_quota;
 use super::reply::Reply;
 use super::task::Memory;
 use crate::browser::{BrowserLink, Element, Snapshot};
@@ -20,6 +21,10 @@ use crate::model::Model;
 use crate::settings;
 use crate::shell::{Bubble, Overlay};
 use crate::voice::{Finish, Voice};
+
+/// What is allowed for free is counted by the minute.
+pub(super) const OUT_OF_QUOTA: &str =
+    "Gemini'nin dakikalık ücretsiz sınırı doldu. Bir dakika sonra yeniden dene.";
 
 const GREETING: &str = "Hazırım. Ctrl+Alt+Boşluk ile yaz, Ctrl+Alt+V ile konuş.";
 
@@ -111,6 +116,7 @@ impl Commander {
                 .show_asked(request, Bubble::Working(String::new()));
             match self.watch_for(request).await {
                 Ok(reply) => return Ok(reply),
+                Err(error) if is_quota(&error) => return Ok(OUT_OF_QUOTA.to_owned().into()),
                 Err(error) => tracing::warn!("cannot watch the screen: {error:#}"),
             }
         }

@@ -2,8 +2,9 @@
 
 use anyhow::{Result, bail};
 
+use super::relink::is_quota;
 use super::reply::Reply;
-use super::run::Commander;
+use super::run::{Commander, OUT_OF_QUOTA};
 use super::waiting::tell;
 use crate::settings;
 use crate::shell::Bubble;
@@ -31,6 +32,10 @@ impl Commander {
             }
             match self.converse_aloud().await {
                 Ok(()) => return,
+                Err(error) if is_quota(&error) => {
+                    let sorry = Bubble::Answer(OUT_OF_QUOTA.to_owned());
+                    return self.overlay.show_asked("", sorry);
+                }
                 Err(error) => tracing::warn!("cannot converse: {error:#}"),
             }
         }

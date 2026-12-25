@@ -9,14 +9,17 @@ import { startSocketServer } from "./web-socket.mjs";
  * model hear further words, and `act` makes it do something out of turn.
  */
 export async function startFakeLive(replies) {
-  const seen = { requests: [], outcomes: [], pictures: 0, picture: null, sounds: 0, notes: [], blind: [], key: null, setup: null };
+  const seen = { requests: [], outcomes: [], pictures: 0, picture: null, sounds: 0, notes: [], blind: [], key: null, setup: null, connections: 0 };
   // How long the model thinks before each step, and how long it takes to connect.
   const handle = { delay: 0, opening: 0 };
   let say;
   let act;
+  let drop;
   let calls = 0;
 
-  const server = await startSocketServer(({ headers, send }) => {
+  const server = await startSocketServer(({ headers, send, close }) => {
+    seen.connections++;
+    drop = close;
     say = (text) => send({ serverContent: { inputTranscription: { text } } });
     act = (call) => send({ toolCall: { functionCalls: [{ id: `extra-${++calls}`, ...call }] } });
     seen.key = headers["x-goog-api-key"];
@@ -43,6 +46,7 @@ export async function startFakeLive(replies) {
 
     return ({ setup, clientContent, realtimeInput, toolResponse }) => {
       if (setup) {
+        if (handle.refusal) return close(handle.refusal);
         seen.setup = setup;
         return setTimeout(() => send({ setupComplete: {} }), handle.opening);
       }
@@ -73,7 +77,7 @@ export async function startFakeLive(replies) {
       }
     };
   });
-  return Object.assign(handle, server, { replies, seen, say: (text) => say(text), act: (call) => act(call) });
+  return Object.assign(handle, server, { replies, seen, say: (text) => say(text), act: (call) => act(call), drop: () => drop() });
 }
 
 function isLoud(data) {
