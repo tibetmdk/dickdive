@@ -16,7 +16,10 @@
 
   /** Yields operable elements, including those inside open shadow roots. */
   function* interactiveElements(root) {
-    for (const element of root.querySelectorAll("*")) {
+    const all = root.querySelectorAll("*");
+    // Asking the browser for them is much faster than looking at every element.
+    if (![...all].some((element) => element.shadowRoot)) return yield* root.querySelectorAll(INTERACTIVE);
+    for (const element of all) {
       if (element.matches(INTERACTIVE)) yield element;
       if (element.shadowRoot) yield* interactiveElements(element.shadowRoot);
     }

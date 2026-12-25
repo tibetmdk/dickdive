@@ -77,7 +77,8 @@ Adlar ve satırlar:
 
 - Adı birebir tutan tek bir düğme varsa uzakta da olsa ona gidilir; Brave görünen
   sayfanın tamamına bakar. Model adı doğru, yeri yanlış hatırlayabiliyor.
-- O adda bir düğme sayfada var ama görünmüyorsa tıklanmaz, önce ekrana getirilir.
+- O adda tek bir düğme sayfada var ama görünmüyorsa ya da örtülüyse sayfa ona kaydırılır,
+  sonra basılır. Aşağıda kalan yeni düğmelerin adları her adımda modele söylenir.
 - Aynı addan çok varsa satırına bakılır (`rows.rs`). Brave her düğmenin satırında ne
   yazdığını söyler, modelin "Banka postası silinir" sözüne uyan satır seçilir.
   Büyütülmüş görüntüde yalnızca simgeler göründüğü için bir satır yukarıdaki silinmişti.
@@ -156,6 +157,13 @@ Adlar ve satırlar:
 
 **Yazmak**
 
+- Birden çok alan `fill_form` ile bir kerede, adlarından bulunup doldurulur
+  (`filling.rs`). Yazıyı sayfa kendisi yazar, imleç yalnızca gösterir. Bir form 39
+  saniye yerine 9 saniye sürüyor.
+- Açılır listeyi Brave sayfanın dışında çizer, içindekini kimse bildirmez. Bu yüzden
+  liste açılmaz, seçimi sayfa yapar (`choosing.rs`).
+- Öteki yazılar panodan yapıştırılır, kişinin kopyaladığı sonra geri konur. Art arda
+  yazılınca geri koyma beklemeye alınır; yoksa eski metin araya giriyordu.
 - `type_text` alanın yerini, eskisinin silinip silinmeyeceğini ve Enter'ı birlikte alır;
   program tıklar, yazar, basar (`writing.rs`). Modele iki aracı aynı anda çağırtmak
   denendi: sonucu görmesi gereken işleri de birleştirip yanlış yere yazdı.

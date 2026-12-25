@@ -44,6 +44,8 @@
     const point = { x: x * innerWidth, y: y * innerHeight };
     const targets = [];
     for (const element of interactiveElements(document)) {
+      // Most of a long page is out of view.
+      if (!isInView(element.getBoundingClientRect())) continue;
       const seen = areasOf(element).filter(isInView);
       let near = seen.filter((area) => distance(area, point) <= REACH);
       if (!near.length && seen.length && isCalled(element, what)) near = seen;

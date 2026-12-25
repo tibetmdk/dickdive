@@ -10,9 +10,16 @@
   const isInline = (node) =>
     node.nodeType === Node.TEXT_NODE || (node.nodeType === Node.ELEMENT_NODE && getComputedStyle(node).display === "inline");
 
-  /** Every stretch of text that reads as one, such as a paragraph or a label. */
-  function* passages() {
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  /**
+   * Every stretch of text that reads as one, such as a paragraph or a label.
+   * What `isSkipped` says of an element goes for everything in it.
+   */
+  function* passages(isSkipped = () => false) {
+    const { SHOW_TEXT, SHOW_ELEMENT, FILTER_ACCEPT, FILTER_REJECT, FILTER_SKIP } = NodeFilter;
+    const walker = document.createTreeWalker(document.body, SHOW_TEXT | SHOW_ELEMENT, (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return FILTER_ACCEPT;
+      return isSkipped(node) ? FILTER_REJECT : FILTER_SKIP;
+    });
     const seen = new Set();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (!node.data.trim() || seen.has(node)) continue;

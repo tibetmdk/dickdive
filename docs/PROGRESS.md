@@ -13,6 +13,7 @@
 - [x] **Kayıt:** her adım ve modelin gördüğü görüntü 7 gün saklanır
 - [x] **İki ekran:** iş hangi ekrandaysa orası izlenir
 - [x] **Doğru satır:** aynı adlı düğmelerden istenen satırdakine basılır
+- [x] **Formlar:** bütün alanlar ve listeler tek adımda doldurulur
 - [x] **Erken bitiş:** son adım işe yaradıysa model bir daha bakmaz
 - [x] **Dayanıklılık:** kopan bağlantı yenilenir, onaylanan iş iki kez yapılmaz
 - [x] **Sayfada arama:** görünmeyen bilgiye kaydırmadan gidilir
@@ -51,6 +52,7 @@
 | Sesi ayarlama, karanlık modu açma | 2 sn; önce 3,5 sn |
 | İş sırasında işlemci yükü, video oynarken | bir çekirdeğin %24'ü; önce %66'sı |
 | Küçük hedefe yakınlaştırarak tıklama | yaklaşık 1,2 sn fazladan |
+| Üç alanlı formu doldurup gönderme | 9 sn; önce 39 sn |
 | Refleks ("şarkıyı durdur") | 10 ms civarı |
 
 `gemini-3.8-live` adım başına daha hızlı ama hesap makinesinde döngüye girdi.
