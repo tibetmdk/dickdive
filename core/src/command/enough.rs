@@ -1,7 +1,7 @@
 //! Judges whether what was done is all that was asked for. The model says so too,
 //! but it is quick to call the first of several steps the last one.
 
-use super::matching::fold;
+use super::matching::{fold, words_of};
 use crate::aim::is_same_word;
 use crate::live::{Call, Deed};
 
@@ -57,11 +57,6 @@ pub fn is_enough(request: &str, done: &[Call]) -> bool {
 fn named_in<'a>(thing: &[&'a str]) -> Vec<&'a str> {
     let named = thing.iter().filter(|word| !PLAIN.contains(word));
     named.copied().collect()
-}
-
-fn words_of(text: &str) -> Vec<&str> {
-    let words = text.split(|letter: char| !letter.is_alphanumeric());
-    words.filter(|word| !word.is_empty()).collect()
 }
 
 /// The words of each thing to do. "Basıp ekle" and "bas, sonra ekle" are two.

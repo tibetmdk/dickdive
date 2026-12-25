@@ -81,8 +81,9 @@ impl Doer {
             Deed::Click {
                 at, what, small, ..
             } => {
+                let about = about(&deed);
                 let guess = self.on_screen(*at);
-                let found = self.finder.find(guess, what, *small).await;
+                let found = self.finder.find(guess, what, &about, *small).await;
                 if let Some(found) = &found {
                     let off = (found.spot.0 - guess.0).hypot(found.spot.1 - guess.1);
                     tracing::info!(?guess, spot = ?found.spot, off = off.round(), "found it");
@@ -112,7 +113,13 @@ impl Doer {
                         return Ok(Aimed::Unsure(done));
                     }
                 }
-                return Ok(Aimed::At(click, Target::Spot(Found::guess(spot))));
+                // Enlarged, a button shows no more what its row is about.
+                let right = self.finder.right_row(spot, &about(&click)).await;
+                if let Some(right) = right {
+                    tracing::info!(?right, "that is in the wrong row");
+                }
+                let found = Found::guess(right.unwrap_or(spot));
+                return Ok(Aimed::At(click, Target::Spot(found)));
             }
             Deed::SetSlider { at, what, .. } => {
                 let slider = self.finder.find_slider(self.on_screen(*at), what).await?;
@@ -181,6 +188,14 @@ impl Doer {
             (None, None) => None,
         }
     }
+}
+
+/// What the model says about a click.
+fn about(click: &Deed) -> String {
+    let Deed::Click { what, effect, .. } = click else {
+        return String::new();
+    };
+    format!("{what} {}", effect.as_deref().unwrap_or_default())
 }
 
 fn within(area: Rect, (x, y): Point) -> Point {

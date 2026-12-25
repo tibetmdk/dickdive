@@ -12,6 +12,7 @@ use super::consent::Answer;
 use super::doer::{Doer, Done, PAGE_ANSWERS};
 use super::matching::fold;
 use super::missed::is_in_vain;
+use super::progress::shorten;
 use super::scope::unasked;
 use crate::live::{Deed, Point};
 use crate::shell::Bubble;
@@ -30,6 +31,9 @@ const NOWHERE: &str = "Ama sayfada orada bilinen bir düğme yok, gerçekten old
 /// Told when Enter has not sent anything.
 const UNSENT: &str =
     "yazı hâlâ kutuda: Enter göndermedi, yeni satır açtı. Gönderme düğmesine tıkla";
+
+const ROW: &str = "Bulunduğu yer";
+const LONGEST_ROW: usize = 60;
 
 /// Clicks this close to each other are on the same button.
 const SAME_PLACE: f64 = 40.0;
@@ -175,7 +179,8 @@ impl Doer {
         };
         let subject = Subject::of(deed, place);
         ensure!(!self.approved.lock().unwrap().is_again(&subject), ALREADY);
-        self.overlay.show(Bubble::Question(question));
+        self.overlay
+            .show(Bubble::Question(with_row(question, &place.row)));
         self.is_explained.store(false, Ordering::Relaxed);
         let answer = self.consent.wait().await;
         if answer != Answer::Yes {
@@ -189,6 +194,14 @@ impl Doer {
                 bail!("yapılmadı, kişi bunun yerine şunu istedi: “{wish}”")
             }
         }
+    }
+}
+
+/// The person sees at once when it is the wrong one of a list.
+fn with_row(question: String, row: &str) -> String {
+    match row.is_empty() {
+        true => question,
+        false => format!("{question}\n{ROW}: {}", shorten(row, LONGEST_ROW)),
     }
 }
 

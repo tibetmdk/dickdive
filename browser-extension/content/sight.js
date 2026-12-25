@@ -1,6 +1,6 @@
 // Actions on a place in a screenshot, for things that are not in the list.
 (() => {
-  const { INTERACTIVE, deepElementFromPoint, describe, assertPage, pressAt, isField } = globalThis.dickdive;
+  const { INTERACTIVE, deepElementFromPoint, describe, assertPage, pressAt, isField, rowOf } = globalThis.dickdive;
 
   /** Places are fractions of the visible page: 0 is left or top, 1 right or bottom. */
   function toPoint({ x, y }) {
@@ -21,7 +21,7 @@
     const element = deepElementFromPoint(toPoint(place))?.closest(INTERACTIVE);
     if (!element) return { name: null };
     // A button without a name may do anything, but clicking into a field does nothing.
-    return { name: describe(element).name || (isField(element) ? "yazı alanı" : "") };
+    return { name: describe(element).name || (isField(element) ? "yazı alanı" : ""), row: rowOf(element) };
   }
 
   function clickAt({ page, ...place }) {

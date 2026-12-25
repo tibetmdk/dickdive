@@ -14,7 +14,7 @@ use super::consent::Consent;
 use super::describe::{describe, passages, state_of};
 use super::sight::Elsewhere;
 use crate::aim::{Finder, Found};
-use crate::browser::{BrowserLink, FoundWords, Rect};
+use crate::browser::{BrowserLink, FoundWords, Named, Rect};
 use crate::live::{Button, Deed, Point};
 use crate::senses::{Ignored, Picture, View};
 use crate::shell::{BROWSER_CLASS, Bubble, Hand, Overlay, WorkScreen};
@@ -261,8 +261,10 @@ impl Doer {
         // Judged by what is really there, whatever it was taken for.
         if let Some(spot) = self.overlay.page_at(focus.layout, *spot).await {
             let found = self.browser.name_at(spot).await;
-            place.is_nowhere = matches!(found, Ok(None));
-            place.found = found.ok().flatten();
+            place.is_nowhere = matches!(&found, Ok(Named { name: None, .. }));
+            if let Ok(Named { name, row }) = found {
+                (place.found, place.row) = (name, row);
+            }
         }
     }
 

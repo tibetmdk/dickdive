@@ -23,6 +23,11 @@ pub fn fold(text: &str) -> String {
         .collect()
 }
 
+pub fn words_of(text: &str) -> Vec<&str> {
+    let words = text.split(|letter: char| !letter.is_alphanumeric());
+    words.filter(|word| !word.is_empty()).collect()
+}
+
 /// Prefers an exact name, then one that starts with the text, then one that
 /// contains it. Among equals the shortest name wins.
 pub fn find<'a>(elements: &'a [Element], wanted: &str) -> Option<&'a Element> {

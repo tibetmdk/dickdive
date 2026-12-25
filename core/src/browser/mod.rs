@@ -7,6 +7,6 @@ mod protocol;
 
 pub use link::BrowserLink;
 pub use protocol::{
-    Element, Focus, FoundWords, Layout, Media, MediaCommand, Place, Rect, Screenshot, Snapshot,
-    Stale, Target, Track,
+    Element, Focus, FoundWords, Layout, Media, MediaCommand, Named, Place, Rect, Screenshot,
+    Snapshot, Stale, Target, Track,
 };

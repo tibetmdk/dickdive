@@ -64,6 +64,8 @@ pub struct Surroundings {
     pub focus: Option<Focus>,
     /// The name Brave gives to what is about to be clicked.
     pub found: Option<String>,
+    /// What else is written in its row.
+    pub row: String,
     /// Where that is on the screen.
     pub spot: Option<Point>,
     /// Brave knows of nothing operable there.
@@ -214,6 +216,7 @@ mod tests {
             typed: typed.map(str::to_owned),
             found: None,
             spot: None,
+            row: String::new(),
             is_nowhere: false,
         }
     }

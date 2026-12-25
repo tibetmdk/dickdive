@@ -6,6 +6,7 @@ mod apps;
 mod choose;
 mod finder;
 mod likeness;
+mod rows;
 
 pub use finder::{Finder, Found, Slider};
 pub use likeness::is_same_word;

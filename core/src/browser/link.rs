@@ -88,11 +88,8 @@ impl BrowserLink {
     }
 
     /// The name of what is at a place on the page in front.
-    pub async fn name_at(&self, Place { x, y }: Place) -> Result<Option<String>> {
-        let named: Named = self
-            .request("place.name", json!({ "x": x, "y": y }))
-            .await?;
-        Ok(named.name)
+    pub async fn name_at(&self, Place { x, y }: Place) -> Result<Named> {
+        self.request("place.name", json!({ "x": x, "y": y })).await
     }
 
     /// What can be operated around a place on the page in front.

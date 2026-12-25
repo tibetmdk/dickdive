@@ -127,7 +127,7 @@ pub fn spot_on(target: &Target, at: Spot) -> Spot {
     )
 }
 
-fn is_small(area: Rect) -> bool {
+pub fn is_small(area: Rect) -> bool {
     area.width <= SMALL && area.height <= SMALL
 }
 
@@ -156,6 +156,7 @@ mod tests {
             name: name.into(),
             area,
             track: None,
+            row: String::new(),
         }
     }
 

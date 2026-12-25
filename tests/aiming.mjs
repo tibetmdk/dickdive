@@ -138,6 +138,34 @@ const tests = {
     await ask("beğen");
     assert.equal(await title(page), "Bu yorumu beğen");
   },
+  "among buttons of the same name the one in the right row is pressed": async ({ ask, page }) => {
+    const letter = (who, about, sign) => `<div style="height:40px"><span style="display:inline-block;width:300px">${who} <b>${about}</b></span>
+      <button ${sign} style="width:24px;height:24px;padding:0" onclick="document.title = 'Silindi: ${who}'">🗑</button></div>`;
+    const answered = async () => {
+      await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
+      const question = await evaluate("ext._bubble._view.text");
+      await evaluate("ext._bubble._view._replies.get_first_child().emit('clicked', 0);");
+      return question;
+    };
+    const first = await fromPage(500 + 316, 250 + 14);
+    const effect = "Banka postası silinir";
+    // The page tells what the sign means, so it is found at once.
+    await put(page, letter("Zeynep", "Buluşma", 'title="Sil"') + letter("Banka", "Kampanya", 'title="Sil"'));
+    live.replies["banka postasını sil"] = [click(onScreen(...first), "Sil", effect), finish()];
+    let running = ask("banka postasını sil");
+    assert.match(await answered(), /Banka postası silinir\. Yapılsın mı\?.*\nBulunduğu yer: Banka Kampanya$/);
+    await running;
+    assert.equal(await title(page), "Silindi: Banka");
+    // Nothing but signs, and the model takes the wrong one in the enlarged picture.
+    await put(page, letter("Zeynep", "Buluşma", "") + letter("Banka", "Kampanya", ""));
+    const small = clickSmall(onScreen(...first), "çöp kutusu");
+    small.args.effect = effect;
+    live.replies["bankanınkini sil"] = [small, aim(inCloseup(first, first)), finish()];
+    running = ask("bankanınkini sil");
+    assert.match(await answered(), /Bulunduğu yer: Banka Kampanya$/);
+    await running;
+    assert.equal(await title(page), "Silindi: Banka");
+  },
   "clicking the same thing again and again is stopped": async ({ ask, page }) => {
     await putCanvas(page);
     const place = onScreen(...(await fromPage(500 + 100, 250 + 100)));

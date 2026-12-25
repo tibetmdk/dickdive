@@ -17,6 +17,7 @@
         "content/visibility.js",
         "content/registry.js",
         "content/interactive.js",
+        "content/rows.js",
         "content/typing.js",
         "content/snapshot.js",
         "content/actions.js",

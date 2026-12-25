@@ -32,8 +32,12 @@ pub fn likeness(what: &str, name: &str) -> f64 {
     0.95 * 2.0 * shared as f64 / (what.len() + name.len()) as f64
 }
 
+/// Whether a word only says what kind of thing something is.
+pub fn is_kind(word: &str) -> bool {
+    KINDS.iter().any(|kind| word.starts_with(kind))
+}
+
 fn words(text: &str) -> Vec<&str> {
-    let is_kind = |word: &&str| KINDS.iter().any(|kind| word.starts_with(kind));
     let all: Vec<&str> = text
         .split(|letter: char| !letter.is_alphanumeric())
         .filter(|word| !word.is_empty())

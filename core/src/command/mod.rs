@@ -45,5 +45,5 @@ mod writing;
 
 pub use habits::Habits;
 pub use listen::Purpose;
-pub use matching::fold;
+pub use matching::{fold, words_of};
 pub use run::Commander;

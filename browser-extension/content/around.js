@@ -1,7 +1,7 @@
 // Tells what can be operated around a place, for aiming the real mouse.
 (() => {
   const { INTERACTIVE, interactiveElements, deepElementFromPoint, nameOf } = globalThis.dickdive;
-  const { isRendered, hasSize } = globalThis.dickdive;
+  const { isRendered, hasSize, rowOf } = globalThis.dickdive;
 
   /** In pixels of the page. What is further away is not what was aimed at. */
   const REACH = 130;
@@ -50,10 +50,11 @@
       const area = near.sort((a, b) => distance(a, point) - distance(b, point))[0];
       if (!isOnTop(element, area)) continue;
       const { x, y, width, height } = area;
-      targets.push({ name: nameOf(element), area: { x, y, width, height }, track: trackOf(element) });
+      targets.push({ element, area: { x, y, width, height } });
     }
     targets.sort((a, b) => distance(a.area, point) - distance(b.area, point));
-    return { targets: targets.slice(0, MOST) };
+    const about = ({ element, area }) => ({ name: nameOf(element), area, track: trackOf(element), row: rowOf(element) });
+    return { targets: targets.slice(0, MOST).map(about) };
   }
 
   Object.assign(globalThis.dickdive, { around });

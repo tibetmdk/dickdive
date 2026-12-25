@@ -8,6 +8,7 @@ use tokio::time::{sleep, timeout};
 use super::a11y::Node;
 use super::apps::Apps;
 use super::choose::{choose, choose_slider, is_called, is_unmistakable, pins_down, spot_on};
+use super::rows::{at_place, in_right_row};
 use crate::browser::{BrowserLink, Rect, Target, Track};
 use crate::shell::{BROWSER_CLASS, Hand, Window, to_page, to_screen};
 
@@ -66,8 +67,9 @@ impl Finder {
         }
     }
 
-    /// Returns nothing when nobody knows what is there.
-    pub async fn find(&self, at: Spot, what: &str, small: bool) -> Option<Found> {
+    /// Returns nothing when nobody knows what is there. `about` is all that is said
+    /// about the click.
+    pub async fn find(&self, at: Spot, what: &str, about: &str, small: bool) -> Option<Found> {
         let (targets, nodes): (Vec<_>, Vec<_>) = self.around(at).await.into_iter().unzip();
         let chosen = choose(&targets, at, what).filter(|it| !small || pins_down(it, what));
         let names: Vec<&str> = targets.iter().map(|it| it.name.as_str()).collect();
@@ -77,7 +79,7 @@ impl Finder {
             ?names,
             "around the place"
         );
-        let target = chosen?;
+        let target = in_right_row(&targets, chosen?, about);
         let node = nodes[index_of(&targets, target)].clone();
         if let Some(node) = &node
             && !(is_called(target, what)
@@ -97,6 +99,14 @@ impl Finder {
             name: Some(target.name.clone()).filter(|name| !name.is_empty()),
             node,
         })
+    }
+
+    /// The same button in another row, when a place is in the wrong one.
+    pub async fn right_row(&self, at: Spot, about: &str) -> Option<Spot> {
+        let (targets, _): (Vec<_>, Vec<_>) = self.around(at).await.into_iter().unzip();
+        let there = at_place(&targets, at)?;
+        let right = in_right_row(&targets, there, about);
+        (right != there).then(|| spot_on(right, at))
     }
 
     pub async fn find_slider(&self, at: Spot, what: &str) -> Result<Slider> {
@@ -186,6 +196,7 @@ impl Finder {
         let around = self.browser.around(place).await?;
         let on_screen = |target: Target| Target {
             area: to_screen(around.layout, window.area, target.area),
+            row: target.row,
             track: target.track.map(|track| Track {
                 inset: track.inset * around.layout.zoom,
                 ..track

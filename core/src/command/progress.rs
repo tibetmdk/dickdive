@@ -24,7 +24,7 @@ impl Steps {
     }
 
     pub fn add(&mut self, call: &Call, outcome: &Outcome) {
-        self.0.push(shorten(&describe(call, outcome)));
+        self.0.push(shorten(&describe(call, outcome), LONGEST));
     }
 
     /// Sent with the picture after each step.
@@ -100,9 +100,9 @@ fn has_entered(call: &Call) -> bool {
     Deed::read_all(call).is_ok_and(|deeds| deeds.last().is_some_and(is_press))
 }
 
-fn shorten(text: &str) -> String {
+pub fn shorten(text: &str, longest: usize) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    match line.char_indices().nth(LONGEST) {
+    match line.char_indices().nth(longest) {
         Some((end, _)) => format!("{}…", &line[..end]),
         None => line,
     }

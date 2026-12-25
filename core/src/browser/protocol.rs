@@ -123,6 +123,9 @@ pub struct Target {
     pub area: Rect,
     /// Only sliders have one.
     pub track: Option<Track>,
+    /// What else is written in the row or card that it is in.
+    #[serde(default)]
+    pub row: String,
 }
 
 /// How far a slider is.
@@ -175,6 +178,8 @@ pub struct Media {
 #[derive(Debug, Deserialize)]
 pub struct Named {
     pub name: Option<String>,
+    #[serde(default)]
+    pub row: String,
 }
 
 #[derive(Debug, Deserialize)]

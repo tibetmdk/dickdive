@@ -4,6 +4,7 @@ globalThis.dickdive ??= {};
 
 (() => {
   const MAX_NAME_LENGTH = 120;
+  const HAS_WORDS = /[\p{L}\p{N}]/u;
   const BUTTON_INPUTS = new Set(["button", "submit", "reset"]);
   const ROLE_BY_TAG = {
     A: "link",
@@ -48,9 +49,10 @@ globalThis.dickdive ??= {};
       imageText(element),
       element.title,
       element.name,
-      !isField && iconHint(element),
     ];
-    return candidates.map((text) => clean(text || "")).find(Boolean) ?? "";
+    const names = candidates.map((text) => clean(text || "")).filter(Boolean);
+    // The title of a button says more than the sign on it.
+    return names.find((name) => HAS_WORDS.test(name)) ?? names[0] ?? (isField ? "" : iconHint(element));
   }
 
   function roleOf(element) {
