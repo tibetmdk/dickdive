@@ -13,8 +13,8 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
 use super::protocol::{
-    Around, Focus, Inspected, Named, Page, Place, Rect, Request, Response, Revealed, Screenshot,
-    Snapshot, Stale,
+    Around, Focus, Inspected, Media, MediaCommand, Named, Page, Place, Rect, Request, Response,
+    Revealed, Screenshot, Snapshot, Stale,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -87,6 +87,17 @@ impl BrowserLink {
     pub async fn around(&self, Place { x, y }: Place) -> Result<Around> {
         self.request("place.around", json!({ "x": x, "y": y }))
             .await
+    }
+
+    /// Controls what plays in a tab, or without a name what can be heard.
+    pub async fn control_media(
+        &self,
+        command: MediaCommand,
+        percent: Option<f64>,
+        tab: Option<&str>,
+    ) -> Result<Media> {
+        let params = json!({ "command": command, "percent": percent, "tab": tab });
+        self.request("media.control", params).await
     }
 
     pub async fn click_at(&self, page: &Page, Place { x, y }: Place) -> Result<()> {

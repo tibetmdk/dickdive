@@ -10,14 +10,30 @@ let latestTab = null;
  * Controls the music or video the person means: what is heard, wherever it
  * plays, or else what is on the page in front.
  */
-export async function controlMedia({ command }) {
-  for (const tab of await candidates()) {
-    const { found } = await callTab(tab, "media", { command }).catch(() => ({ found: false }));
-    if (!found) continue;
+export async function controlMedia({ command, percent, tab: name }) {
+  for (const tab of name ? await tabsCalled(name) : await candidates()) {
+    const state = await callTab(tab, "media", { command, percent }).catch(() => ({ found: false }));
+    if (!state.found) continue;
     latestTab = tab.id;
-    return;
+    if (["unmute", "volume"].includes(command)) await giveVoice(tab.id);
+    return { ...state, title: tab.title };
   }
   throw new Error("çalan bir şey bulamadım");
+}
+
+/** Tabs with this in their title or address, those that can be heard first. */
+async function tabsCalled(name) {
+  const wanted = name.trim().toLowerCase();
+  const isCalled = ({ title, url }) => `${title} ${url}`.toLowerCase().includes(wanted);
+  const tabs = (await chrome.tabs.query({})).filter(isCalled);
+  if (!tabs.length) throw new Error(`“${name}” adında bir sekme yok`);
+  return tabs.sort((a, b) => b.audible - a.audible);
+}
+
+/** The person may have silenced the whole tab themselves. */
+async function giveVoice(id) {
+  // Those silenced for now get their voice back anyway.
+  if (!hushed.includes(id)) await setMuted([id], false);
 }
 
 // Tabs silenced while the person speaks.

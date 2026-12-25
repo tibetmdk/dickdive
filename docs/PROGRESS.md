@@ -20,6 +20,7 @@
 - [ ] Yeni hız ve isabet
 - [ ] Yeni balon ve topun sesi izlemesi
 - [ ] Yeni nişan alma; kayıtta `found it` satırındaki `off` kaç piksel düzelttiğidir
+- [ ] Brave'de mıknatıs; 25 Aralık'a kadar eski eklenti yüzünden hiç çalışmamıştı
 - [ ] Sesle onay verme
 - [ ] Discord, VS Code, Steam gibi uygulamalar
 - [ ] Ücretsiz hakkın gün içinde ne kadar yettiği
@@ -60,8 +61,8 @@ piksellik harfi okunamadı ve yanlış yere basmak yerine "yok" dendi.
 
 ## Bilinen eksikler
 
-- Mıknatıs gerçek kullanımda 94 tıklamanın 1'inde devreye girdi. Nedeni yeni kayıtta
-  aranacak.
+- Brave'in sekme çubuğu düğmelerinin yerini bildirmez; sekmenin sesi `set_media` ile
+  yönetilir, öteki işlerde tahmin kullanılır.
 - Art arda çok sayıda küçük düğmeye basılan işlerde bazen başa dönüp duruyor.
 - Uygulamaların açılır menüleri düğmelerinin yerini söylemez; orada tahmin ve
   yakınlaştırma kullanılır.

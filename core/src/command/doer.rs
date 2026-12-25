@@ -10,7 +10,7 @@ use super::aiming::{Aimed, Target, Waiting};
 use super::caution::{Surroundings, question};
 use super::consent::Consent;
 use crate::aim::{Finder, Found};
-use crate::browser::{BrowserLink, Rect};
+use crate::browser::{BrowserLink, Media, Rect};
 use crate::live::{Button, Deed, Point};
 use crate::senses::Settling;
 use crate::shell::{BROWSER_CLASS, Bubble, Hand, Overlay, WorkScreen};
@@ -113,6 +113,14 @@ impl Doer {
                 return Ok(format!("çubuk şimdi %{:.0}", reached * 100.0));
             }
             Deed::SetSystem { setting, change } => return setting.change(change).await,
+            Deed::SetMedia {
+                command,
+                percent,
+                tab,
+            } => {
+                let media = self.browser.control_media(command, percent, tab.as_deref());
+                return Ok(state_of(&media.await?));
+            }
             Deed::Drag { from, to, .. } => {
                 let (from, to) = (self.on_screen(from), self.on_screen(to));
                 self.hand.drag(from, to).await?;
@@ -205,12 +213,22 @@ impl Doer {
     }
 }
 
+fn state_of(media: &Media) -> String {
+    let playing = if media.paused { "duruyor" } else { "çalıyor" };
+    let sound = match media.muted {
+        true => "sessiz".to_owned(),
+        false => format!("sesi %{:.0}", media.percent),
+    };
+    format!("“{}” {playing}, {sound}", media.title)
+}
+
 /// What the bubble says while it happens.
 fn describe(deed: &Deed) -> String {
     match deed {
         Deed::Click { what, .. } => format!("Tıklıyorum: {what}"),
         Deed::SetSlider { what, value, .. } => format!("{what}: %{:.0}", value * 100.0),
         Deed::SetSystem { setting, .. } => format!("{} ayarlanıyor", setting.name()),
+        Deed::SetMedia { .. } => "Videoyu ayarlıyorum".to_owned(),
         Deed::Drag { what, .. } => format!("Sürüklüyorum: {what}"),
         Deed::Scroll { down: true, .. } => "Aşağı kaydırıyorum".to_owned(),
         Deed::Scroll { .. } => "Yukarı kaydırıyorum".to_owned(),

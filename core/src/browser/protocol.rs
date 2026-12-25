@@ -131,6 +131,26 @@ pub struct Around {
     pub layout: Layout,
 }
 
+/// What to do with something that plays.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MediaCommand {
+    Play,
+    Pause,
+    Mute,
+    Unmute,
+    Volume,
+}
+
+/// How something that plays is now.
+#[derive(Debug, Deserialize)]
+pub struct Media {
+    pub title: String,
+    pub paused: bool,
+    pub muted: bool,
+    pub percent: f64,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Named {
     pub name: Option<String>,

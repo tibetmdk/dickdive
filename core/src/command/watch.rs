@@ -100,7 +100,7 @@ impl Watch {
         pictures.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
             self.queue
-                .start_next(&self.doer, &self.screen, self.asked_at);
+                .start_next(&self.doer, &self.screen, &self.talk.request, self.asked_at);
             let patience = self.patience();
             tokio::select! {
                 event = self.link.next() => {

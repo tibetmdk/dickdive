@@ -16,13 +16,18 @@
     play: (player) => player.play(),
     mute: (player) => void (player.muted = true),
     unmute: (player) => void (player.muted = false),
+    volume: (player, percent) => {
+      player.muted = false;
+      player.volume = percent / 100;
+    },
   };
 
-  async function media({ command }) {
+  async function media({ command, percent }) {
     const player = mainPlayer();
     if (!player) return { found: false };
-    await commands[command](player);
-    return { found: true };
+    await commands[command](player, percent);
+    const { paused, muted, volume } = player;
+    return { found: true, paused, muted, percent: Math.round(volume * 100) };
   }
 
   Object.assign(globalThis.dickdive, { media });

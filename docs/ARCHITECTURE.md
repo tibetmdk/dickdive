@@ -54,7 +54,8 @@ gerçek fare ve klavye             |   |                        sekmeler, müzik
 
 Model yeri küçültülmüş bir görüntüden tahmin eder. Her tıklamada sırayla:
 
-1. Sistem ayarıysa (`set_system`) fare kullanılmaz.
+1. Sistem ayarı (`set_system`) ya da çalan bir video, müzik (`set_media`) ise fare
+   kullanılmaz.
 2. Hedefin yerini bilen varsa ona sorulur. GNOME menüleri ve Brave sayfaları kesin
    yer verir. Ad uyuyorsa yandaki doğru düğmeye gidilir.
 3. Kimse bilmiyorsa ve hedef küçükse o bölgenin büyütülmüş görüntüsü modele
@@ -107,12 +108,20 @@ Model yeri küçültülmüş bir görüntüden tahmin eder. Her tıklamada sıra
 **Güvenlik**
 
 - Onay kuralını program uygular, model değil: model sayfadaki bir yazıya kanabilir.
+- Model isteneni yapamayınca benzer bir şeyi değiştirebiliyor. Video ya da sekme
+  sesi istenmişken bilgisayarın sesini değiştirmesini program engeller (`scope.rs`).
 - Düğmenin adı Brave'e de sorulur; modelin zararsız bir ad vermesi yetmez.
 - Enter mesaj gönderebilir, komut çalıştırabilir. Arama kutusu ve adres çubuğu
   gibi bilinen yerler dışında sorulur.
 - Fareyi ve klavyeyi eklentiden yalnızca dickdive isteyebilir.
 - Codex'in araçları kapalıdır; dosyalara ve komutlara erişemez, yalnızca cevap verir.
 - Brave çekirdeğe native messaging ile bağlanır, web sayfaları ulaşamaz.
+
+**Brave eklentisi**
+
+- Brave, dosyalar değişse de eklentinin arka plan kısmının eski halini çalıştırmaya
+  devam eder. Eklenti her açılışta dosyalarına bakar, değişmişse kendini yeniler
+  (`freshness.js`).
 
 **Hafiflik**
 

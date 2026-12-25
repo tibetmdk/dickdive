@@ -1,12 +1,13 @@
 //! Reads the calls of the model.
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::deed::{Button, Deed, Point};
 use super::wire::Call;
+use crate::browser::MediaCommand;
 use crate::system::{Change, Setting};
 
 /// Places are counted in thousandths of the screen.
@@ -37,6 +38,13 @@ struct SetSlider {
 struct SetSystem {
     setting: Setting,
     value: Value,
+}
+
+#[derive(Deserialize)]
+struct SetMedia {
+    action: MediaCommand,
+    percent: Option<f64>,
+    tab: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -106,6 +114,22 @@ impl Deed {
                 Self::SetSystem {
                     setting,
                     change: Change::read(&value)?,
+                }
+            }
+            "set_media" => {
+                let SetMedia {
+                    action,
+                    percent,
+                    tab,
+                } = parse(args)?;
+                ensure!(
+                    action != MediaCommand::Volume || percent.is_some(),
+                    "percent eksik"
+                );
+                Self::SetMedia {
+                    command: action,
+                    percent: percent.map(|percent| percent.clamp(0.0, 100.0)),
+                    tab: tab.filter(|tab| !tab.trim().is_empty()),
                 }
             }
             "drag" => {

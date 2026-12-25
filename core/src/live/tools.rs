@@ -37,12 +37,22 @@ pub fn declarations() -> Value {
         ),
         tool(
             "set_system",
-            "Bilgisayarın kendi ayarını menü açmadan değiştirir. Sistem sesi için hep bunu kullan.",
+            "Bilgisayarın kendi ayarını menü açmadan değiştirir. Ses için yalnızca kişi bilgisayarın sesini isterse kullan, video ve sekme sesi için set_media var.",
             json!({
                 "setting": { "type": "STRING", "enum": ["volume", "microphone", "dark_mode", "night_light", "do_not_disturb"] },
                 "value": text("Düzey için 0-100, göreli değişim için +10 ya da -10, açıp kapamak için on ya da off"),
             }),
             &["setting", "value"]
+        ),
+        tool(
+            "set_media",
+            "Brave'de çalan videoyu ya da müziği yönetir, sayfaya ya da sekmeye tıklamadan. Başka sekmedeyken de çalışır. Video, YouTube ve sekme sesi için hep bunu kullan.",
+            json!({
+                "action": { "type": "STRING", "enum": ["play", "pause", "mute", "unmute", "volume"] },
+                "percent": { "type": "NUMBER", "description": "Yalnızca volume için: 0 en az, 100 en çok" },
+                "tab": text("Kişi hangisi olduğunu söylediyse sekmenin adından ya da adresinden bir parça, örneğin youtube"),
+            }),
+            &["action"]
         ),
         tool(
             "drag",

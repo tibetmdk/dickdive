@@ -22,6 +22,7 @@ mod reflex;
 mod reply;
 mod risk;
 mod run;
+mod scope;
 mod sites;
 mod talk;
 mod task;

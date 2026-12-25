@@ -8,7 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
 import { startAssistant } from "./support/assistant.mjs";
-import { aim, click, clickSmall, finish, setSlider, setSystem, startFakeLive } from "./support/fake-live.mjs";
+import { aim, click, clickSmall, finish, setMedia, setSlider, setSystem, startFakeLive } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
 import { evaluate, press, screenshot } from "./support/shell.mjs";
 
@@ -152,6 +152,28 @@ const tests = {
     assert.equal((await set("dark_mode", "off")).done, "Karanlık mod: kapalı");
     assert.match((await set("dark_mode", "50")).error, /on ya da off/);
   },
+  "a video is controlled from another tab, and the computer left alone": async ({ ask }) => {
+    const worker = await assistant.worker();
+    const inMusic = (code) => worker.evaluate(`chrome.tabs.query({ title: "Müzik" }).then(([{ id }]) =>
+      chrome.scripting.executeScript({ target: { tabId: id }, func: () => { const audio = document.querySelector("audio"); return ${code}; } })).then(([{ result }]) => result)`);
+    await worker.evaluate(`chrome.tabs.create({ url: "${assistant.address}music.html", active: false }).then(() => 0)`);
+    await until(() => inMusic("!audio.paused").catch(() => false), "the music");
+    const before = await volume();
+    const request = "müzik sekmesinin sesini kapat";
+    live.replies[request] = [setSystem("volume", "0"), setMedia("mute", { tab: "Müzik" }), finish("Kapattım.")];
+    await ask(request);
+    assert.match(live.seen.outcomes.at(-3).error, /bilgisayarın sesini istemedi/);
+    assert.equal(lastOutcome().done, "“Müzik” çalıyor, sessiz");
+    assert.equal(await volume(), before);
+    assert.equal(await inMusic("audio.muted"), true);
+    live.replies["yarıya getir"] = [setMedia("volume", { percent: 50 }), finish("Tamam.")];
+    await ask("yarıya getir");
+    assert.equal(lastOutcome().done, "“Müzik” çalıyor, sesi %50");
+    live.replies["olmayan"] = [setMedia("pause", { tab: "Olmayan" }), finish("Yok.")];
+    await ask("olmayan");
+    assert.match(lastOutcome().error, /adında bir sekme yok/);
+    await worker.evaluate(`chrome.tabs.query({ title: "Müzik" }).then(([{ id }]) => chrome.tabs.remove(id)).then(() => 0)`);
+  },
   "the volume slider of the desktop is told from the arrow beside it": async ({ ask }) => {
     await evaluate("Main.panel.statusArea.quickSettings.menu.open();");
     await sleep(600);
@@ -176,7 +198,7 @@ const tests = {
 };
 
 const live = await startFakeLive({});
-const assistant = await startAssistant({ braveArgs: ["--ozone-platform=wayland"], live: live.url });
+const assistant = await startAssistant({ braveArgs: ["--ozone-platform=wayland", "--autoplay-policy=no-user-gesture-required"], live: live.url });
 await until(async () => {
   await evaluate("const [w] = global.display.get_tab_list(0, null); w?.maximize(); if (w) Main.activateWindow(w);");
   return assistant.page.evaluate("document.hasFocus()");

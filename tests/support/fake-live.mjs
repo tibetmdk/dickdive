@@ -81,6 +81,7 @@ export const aim = ({ x, y }) => call("aim", { x: Math.round(x * 1000), y: Math.
 export const setSlider = ({ x, y }, what, percent) =>
   call("set_slider", { x: Math.round(x * 1000), y: Math.round(y * 1000), what, percent });
 export const setSystem = (setting, value) => call("set_system", { setting, value });
+export const setMedia = (action, args) => call("set_media", { action, ...args });
 export const write = (text) => call("type_text", { text });
 export const press = (keys, effect) => call("press_keys", { keys, effect });
 export const openApp = (name) => call("open_app", { name });

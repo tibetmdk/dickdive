@@ -7,6 +7,7 @@ use futures_util::future::BoxFuture;
 use tokio::time::Instant;
 
 use super::doer::{Doer, Done};
+use super::scope::overreach;
 use crate::live::{Call, Deed};
 use crate::senses::Screen;
 
@@ -66,7 +67,7 @@ impl Queue {
 
     /// Starts the next thing, unless something is going on. `asked_at` is when
     /// the model could begin to think about it.
-    pub fn start_next(&mut self, doer: &Doer, screen: &Screen, asked_at: Instant) {
+    pub fn start_next(&mut self, doer: &Doer, screen: &Screen, request: &str, asked_at: Instant) {
         if self.is_running() {
             return;
         }
@@ -75,7 +76,7 @@ impl Queue {
         };
         self.count += 1;
         tracing::info!(name = call.name, model = ?asked_at.elapsed(), "doing");
-        let doer = doer.clone();
+        let (doer, request) = (doer.clone(), request.to_owned());
         let settling = screen.settling();
         let is_too_much = self.count > MAX_DEEDS;
         self.running = Some(Box::pin(async move {
@@ -83,7 +84,11 @@ impl Queue {
                 if is_too_much {
                     bail!("bu istek için çok fazla adım atıldı, finish ile bitir");
                 }
-                doer.perform(Deed::read(&call)?, settling).await
+                let deed = Deed::read(&call)?;
+                if let Some(reason) = overreach(&deed, &request) {
+                    bail!(reason);
+                }
+                doer.perform(deed, settling).await
             };
             let outcome = outcome.await.map_err(|error| format!("{error:#}"));
             (call, outcome)

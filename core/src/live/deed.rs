@@ -2,6 +2,7 @@
 
 use serde::Deserialize;
 
+use crate::browser::MediaCommand;
 use crate::system::{Change, Setting};
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -38,6 +39,12 @@ pub enum Deed {
     SetSystem {
         setting: Setting,
         change: Change,
+    },
+    /// Works on something that plays in Brave, wherever its tab is.
+    SetMedia {
+        command: MediaCommand,
+        percent: Option<f64>,
+        tab: Option<String>,
     },
     Drag {
         from: Point,

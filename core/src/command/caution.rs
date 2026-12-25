@@ -97,6 +97,7 @@ pub fn question(deed: &Deed, place: &Surroundings) -> Option<String> {
         Deed::Scroll { .. }
         | Deed::Aim { .. }
         | Deed::SetSystem { .. }
+        | Deed::SetMedia { .. }
         | Deed::OpenApp { .. }
         | Deed::Draw { .. }
         | Deed::Wait { .. }
