@@ -13,8 +13,7 @@ use crate::live::{Call, Deed};
 use crate::shell::Bubble;
 
 /// Sent when the model ends its turn without finishing the request.
-const REMINDER: &str =
-    "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at.";
+const REMINDER: &str = "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at. Yapılamıyorsa nedenini finish'in answer alanına yaz.";
 /// Asked once when a question ends without an answer.
 const UNANSWERED: &str = "Kişi bir şey sordu ama cevap vermedin. Cevabı finish'in answer alanına yaz, başka bir şeye dokunma.";
 const MAX_REMINDERS: u32 = 3;
@@ -68,7 +67,7 @@ impl Watch {
             let reason = "cevap yarım geldi, yalnızca kısa cevabı yeniden yaz".to_owned();
             self.has_called = true;
             self.link.answer(call, &Err(reason));
-            self.ask(REMINDER).await;
+            self.remind().await;
             return Ok(None);
         }
         self.link.answer(call, &Ok("gösterildi".to_owned()));
@@ -85,7 +84,8 @@ impl Watch {
     pub(super) async fn settle_turn(&mut self) -> Option<String> {
         let said = self.talk.take_said();
         // Asked to go on, it would look for something to do.
-        if wants_words(&self.talk.request) && is_answer(&said) {
+        let is_enough = wants_words(&self.talk.request) || self.reminders > 0;
+        if is_enough && is_answer(&said) {
             return self.answer(said);
         }
         // Nothing may have been asked for yet.
@@ -99,8 +99,14 @@ impl Watch {
                 false => said,
             });
         }
-        self.ask(REMINDER).await;
+        self.remind().await;
         None
+    }
+
+    /// Without being told what it was about, the model asks for that.
+    async fn remind(&mut self) {
+        let so_far = self.queue.steps.so_far(&self.talk.request);
+        self.ask(&format!("{so_far}\n{REMINDER}")).await;
     }
 
     /// Ends a typed request. A conversation goes on.

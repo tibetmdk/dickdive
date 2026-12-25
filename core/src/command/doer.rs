@@ -177,7 +177,7 @@ impl Doer {
                 let front = self.hand.front_window().await?;
                 ensure!(
                     front.class == BROWSER_CLASS,
-                    "bu yalnızca Brave'de olur, burada kaydırarak ara"
+                    "bu yalnızca Brave'de olur. Burada aramak için scroll'a steps 8 verip sonuna gelene kadar aşağı kaydır"
                 );
                 let found = self.browser.find_words(&words).await?;
                 self.approved.lock().unwrap().page_scrolled();

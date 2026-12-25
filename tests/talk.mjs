@@ -23,6 +23,12 @@ const tests = {
     await page.evaluate("document.title = 'Temiz'");
     live.replies["en pahalısı hangisi?"] = [aloud("En pahalısı 899 TL ile saat."), harm, finish()];
     assert.equal(await ask("en pahalısı hangisi?"), "En pahalısı 899 TL ile saat.");
+    // Told that it is not done yet, it is told as well what that was.
+    live.replies["zile bas"] = [aloud("Ne yapmamı istersiniz?")];
+    const running = ask("zile bas");
+    await until(() => /^İstek: zile bas\n[^]*Yapılamıyorsa nedenini/.test(live.seen.requests.at(-1)), "the reminder");
+    live.act(finish("Zil yok."));
+    assert.equal(await running, "Zil yok.");
     // What it is up to is no answer, and neither is nothing.
     live.replies["en ucuzu hangisi?"] = [aloud("Listeye bakıyorum."), finish(), finish("Kalem.")];
     assert.equal(await ask("en ucuzu hangisi?"), "Kalem.");
