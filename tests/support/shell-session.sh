@@ -9,7 +9,7 @@ uuid=dickdive@tibetmdk.github.io
 work=$(mktemp -d /tmp/dickdive-shell-XXXXXX)
 
 export XDG_RUNTIME_DIR=$work/run XDG_CONFIG_HOME=$work/config
-export XDG_DATA_HOME=$work/data XDG_CACHE_HOME=$work/cache
+export XDG_DATA_HOME=$work/data XDG_CACHE_HOME=$work/cache XDG_STATE_HOME=$work/state
 export DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS
 unset PULSE_SERVER PIPEWIRE_REMOTE
 export GSETTINGS_BACKEND=keyfile WAYLAND_DISPLAY=$work/run/dickdive-test
