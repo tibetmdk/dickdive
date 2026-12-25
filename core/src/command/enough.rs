@@ -33,7 +33,7 @@ pub fn is_enough(request: &str, done: &[Call]) -> bool {
     let Some(last) = done.last() else {
         return false;
     };
-    if words.is_empty() || request.contains('?') || words.iter().any(|it| ASKING.contains(it)) {
+    if words.is_empty() || asks_something(&request) {
         return false;
     }
     if done.iter().map(worth).sum::<usize>() < things.len() {
@@ -54,9 +54,18 @@ pub fn is_enough(request: &str, done: &[Call]) -> bool {
     }
 }
 
+/// Whether the person wants to be told something.
+pub fn asks_something(request: &str) -> bool {
+    let request = fold(request);
+    request.contains('?') || words_of(&request).iter().any(|it| ASKING.contains(it))
+}
+
 /// The last of several things to do, when no step had to do with it. The model
 /// tends to forget that one.
 pub fn left_out(request: &str, done: &[Call]) -> Option<String> {
+    if asks_something(request) {
+        return None;
+    }
     let request = fold(request);
     let things = things_in(&request);
     let last = things.last().filter(|_| things.len() > 1)?;
@@ -227,6 +236,8 @@ mod tests {
         // One thing, or nothing to tell it by.
         assert_eq!(left_out("Spor salonunun postasını aç", &[]), None);
         assert_eq!(left_out("lamba yazıp ara", &done(from_ref(&open))), None);
+        let question = "En yüksek fatura hangisi, kaç lira?";
+        assert_eq!(left_out(question, &done(from_ref(&open))), None);
     }
 
     #[test]

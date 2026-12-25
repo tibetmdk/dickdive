@@ -3,6 +3,7 @@
 use anyhow::Result;
 
 use super::doer::Done;
+use super::enough::asks_something;
 use super::progress::is_all_done;
 use super::queue::Outcome;
 use super::talk::{clean, is_garbled};
@@ -32,9 +33,12 @@ impl Watch {
     /// The model says that it is done. Returns the answer when that is so and
     /// the request was a typed one.
     pub(super) async fn finish(&mut self, call: &Call) -> Result<Option<String>> {
-        let Deed::Finish { answer } = Deed::read(call)? else {
+        let Deed::Finish { mut answer } = Deed::read(call)? else {
             return Ok(None);
         };
+        if answer.is_empty() && asks_something(&self.talk.request) {
+            answer = self.talk.take_sentence();
+        }
         if answer.is_empty() && self.queue.has_begun() && !self.is_checked {
             self.is_checked = true;
             let apps = self.doer.hand.running_apps().await.unwrap_or_default();

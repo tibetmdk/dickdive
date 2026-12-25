@@ -101,6 +101,19 @@ impl Finder {
         })
     }
 
+    /// Whether something of this name is on the page, but not in view.
+    pub async fn is_out_of_view(&self, at: Spot, what: &str) -> bool {
+        let asked = async {
+            let window = self.hand.look_at(at).await?.window;
+            let window = window.filter(|it| !it.opaque && it.class == BROWSER_CLASS);
+            let window = window.context("orada sayfa yok")?;
+            let layout = self.browser.focus().await?.layout;
+            let place = to_page(layout, window.area, at).context("orası sayfada değil")?;
+            anyhow::Ok(self.browser.around(place, what).await?.hidden)
+        };
+        matches!(timeout(ANSWERS, asked).await, Ok(Ok(true)))
+    }
+
     /// The same button in another row, when a place is in the wrong one.
     pub async fn right_row(&self, at: Spot, about: &str) -> Option<Spot> {
         let (targets, _): (Vec<_>, Vec<_>) = self.around(at, "").await.into_iter().unzip();

@@ -85,6 +85,14 @@ impl Talk {
         std::mem::take(&mut self.said).trim().to_owned()
     }
 
+    /// The same, if it is a whole sentence. Often it breaks off.
+    pub fn take_sentence(&mut self) -> String {
+        match self.said.trim_end().ends_with(['.', '!', '?']) {
+            true => self.take_said(),
+            false => String::new(),
+        }
+    }
+
     pub fn answer(&mut self, answer: &str) {
         let outcome = if answer.is_empty() {
             "yapıldı"

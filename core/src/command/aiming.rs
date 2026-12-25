@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 
 use super::doer::{Doer, Done};
 use super::sight::without_bubble;
@@ -90,6 +90,10 @@ impl Doer {
                 } else {
                     tracing::info!(?guess, small, "nobody knows this place");
                 }
+                ensure!(
+                    found.is_some() || !self.finder.is_out_of_view(guess, what).await,
+                    "tıklanmadı: “{what}” sayfada var ama şu an görünmüyor. Önce find_on_page ile adını ara, ekrana gelince tıkla"
+                );
                 if found.is_none()
                     && *small
                     && let Some(done) = self.look_for(guess, what, &deed).await

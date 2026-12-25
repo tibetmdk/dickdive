@@ -140,6 +140,9 @@ pub struct Track {
 #[derive(Debug, Deserialize)]
 pub struct Around {
     pub targets: Vec<Target>,
+    /// What was asked for is on the page, but not in view.
+    #[serde(default)]
+    pub hidden: bool,
     pub layout: Layout,
 }
 

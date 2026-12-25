@@ -47,25 +47,36 @@
   /**
    * The place is given in fractions of the visible page. What is called exactly
    * `what` is told wherever it can be seen: the model may know the name better.
+   * `hidden` means that it is only somewhere else on the page.
    */
   function around({ x, y, what }) {
     const point = { x: x * innerWidth, y: y * innerHeight };
     const wanted = fold(what ?? "").trim();
-    const isWanted = (element) => wanted && element.textContent.length < LONGEST && fold(nameOf(element)) === wanted;
+    const isWanted = (element) => {
+      // Asking every link of a long page for its name would take too long.
+      const texts = [element.textContent, element.title, element.getAttribute("aria-label") ?? ""];
+      const mayBe = wanted && texts.some((text) => text.length < LONGEST && fold(text).includes(wanted));
+      return mayBe && fold(nameOf(element)) === wanted;
+    };
+    let [isShown, isHidden] = [false, false];
     const targets = [];
     for (const element of interactiveElements(document)) {
       const seen = areasOf(element).filter(isInView);
       let near = seen.filter((area) => distance(area, point) <= REACH);
-      if (!near.length && seen.length && isWanted(element)) near = seen;
+      if (!near.length && isWanted(element)) {
+        near = seen;
+        isHidden ||= !seen.length && isRendered(element);
+      }
       if (!near.length || !isRendered(element)) continue;
       const area = near.sort((a, b) => distance(a, point) - distance(b, point))[0];
       if (!isOnTop(element, area)) continue;
       const { x, y, width, height } = area;
       targets.push({ element, area: { x, y, width, height } });
+      isShown ||= wanted && fold(nameOf(element)) === wanted;
     }
     targets.sort((a, b) => distance(a.area, point) - distance(b.area, point));
     const about = ({ element, area }) => ({ name: nameOf(element), area, track: trackOf(element), row: rowOf(element) });
-    return { targets: targets.slice(0, MOST).map(about) };
+    return { targets: targets.slice(0, MOST).map(about), hidden: isHidden && !isShown };
   }
 
   Object.assign(globalThis.dickdive, { around });
