@@ -111,8 +111,8 @@ Adlar ve satırlar:
 - Ekranda saniyede yaklaşık 11 kare izlenir. Sınırı GNOME koyar; sonradan atmak her
   karenin kopyalanmasını önlemiyordu. GNOME sınıra takılan son kareyi, ekranda başka bir
   şey oynamadıkça göndermez. Bu yüzden sınır yalnızca topun olduğu ekranda vardır.
-- Penceresi gelmeyen uygulama açılmış sayılmaz. Modelin sesli söylediği değil,
-  yalnızca `finish` ile verdiği cevap gösterilir.
+- Penceresi gelmeyen uygulama açılmış sayılmaz. Bir iş yapılırken
+  modelin sesli söylediği değil, yalnızca `finish` ile verdiği cevap gösterilir.
 - Çalışılan pencere hangi ekrandaysa o izlenir. Model `other_screen` ile öteki ekrana
   bakabilir; üst çubuk ve sistem tepsisi tek ekrandadır.
 
@@ -141,6 +141,8 @@ Adlar ve satırlar:
   dokunulduysa istek o an biter (`enough.rs`), model yeniden bakmaz. Bu 1-2 saniye
   kazandırır ve biten işi bozmasını önler. Tek başına modele güvenilmez: üç adımlık işin
   ilkine de "son" diyebiliyor.
+- Soru sorulduysa (`questions.rs`) modelin söylediği tam cümle cevap sayılır. Cevap
+  verdikten sonra "sıradaki adımı at" denince soruyu bırakıp ürünü sepete eklemişti.
 - Son adım boşa gittiyse ya da istenenlerin sonuncusuna hiç dokunulmadıysa sessiz bitiş
   bir kez geri çevrilir. Kişi "Tamam" görünce iş oldu sanır.
 - "Hepsi", "hariç" gibi birden çok iş isteyen sözlerde ilk `finish` kabul edilmez, açık
