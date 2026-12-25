@@ -64,7 +64,11 @@ talk() {
 }
 
 aiming() {
-    SOUND=1 isolated tests/support/shell-session.sh node tests/aiming.mjs
+    isolated tests/support/shell-session.sh node tests/aiming.mjs
+}
+
+controls() {
+    SOUND=1 isolated tests/support/shell-session.sh node tests/controls.mjs
 }
 
 status=0
@@ -80,7 +84,7 @@ together() {
 }
 
 together lint core
-[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch steps talk aiming
+[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch steps talk aiming controls
 
 [ "$status" = 0 ] && echo "All checks passed" || echo "Checks failed"
 exit "$status"

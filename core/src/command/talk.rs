@@ -143,6 +143,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn takes_only_whole_sentences_for_an_answer() {
+        let mut talk = Talk::new(Notes::default(), Consent::default());
+        talk.say("En yüksek fatura 612");
+        assert_eq!(talk.take_sentence(), "");
+        talk.say(" TL ile Elektrik faturasıdır. ");
+        assert_eq!(
+            talk.take_sentence(),
+            "En yüksek fatura 612 TL ile Elektrik faturasıdır."
+        );
+        assert_eq!(talk.take_sentence(), "");
+    }
+
+    #[test]
     fn remembers_what_was_answered_and_what_was_left() {
         let notes = Notes::default();
         let mut talk = Talk::new(notes.clone(), Consent::default());
