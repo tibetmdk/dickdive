@@ -37,6 +37,10 @@ pub enum Event {
 
 /// Without this, short words are taken for Spanish or German ones.
 const LANGUAGE: &str = "tr-TR";
+/// Silence after which somebody has finished speaking. Left to itself the model
+/// waits for 0.8 seconds. With 0.3 it cuts people off who stop to think.
+const PAUSE_MS: u32 = 500;
+
 /// Things often said, which are easily misheard.
 const OFTEN_SAID: [&str; 22] = [
     "Brave",
@@ -80,6 +84,9 @@ pub fn setup(model: &str, names: &[String]) -> Value {
         "tools": [{ "functionDeclarations": tools::declarations() }],
         "inputAudioTranscription": { "languageCodes": [LANGUAGE], "customVocabulary": words },
         "outputAudioTranscription": {},
+        "realtimeInputConfig": {
+            "automaticActivityDetection": { "silenceDurationMs": PAUSE_MS },
+        },
         "contextWindowCompression": {
             "triggerTokens": MOST_REMEMBERED,
             "slidingWindow": { "targetTokens": MOST_REMEMBERED / 2 },
