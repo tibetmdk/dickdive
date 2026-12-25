@@ -39,6 +39,8 @@ pub struct Watch {
     pub(super) has_called: bool,
     /// It was asked whether really everything is done.
     pub(super) is_checked: bool,
+    /// The bubble was taken away for it to see what is behind.
+    pub(super) is_uncovered: bool,
     /// It was asked again for an answer that came in pieces.
     pub(super) is_garbled: bool,
     pub(super) talk: Talk,
@@ -65,6 +67,7 @@ impl Watch {
             is_answered: false,
             has_called: false,
             is_checked: false,
+            is_uncovered: false,
             is_garbled: false,
             reminders: 0,
             active_at: Instant::now(),

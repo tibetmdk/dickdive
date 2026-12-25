@@ -27,8 +27,8 @@ const tests = {
     live.replies["zile bas"] = [aloud("Ne yapmamı istersiniz?")];
     const running = ask("zile bas");
     await until(() => /^İstek: zile bas\n[^]*Yapılamıyorsa nedenini/.test(live.seen.requests.at(-1)), "the reminder");
-    live.act(finish("Zil yok."));
-    assert.equal(await running, "Zil yok.");
+    live.act(finish("Zil kapalı."));
+    assert.equal(await running, "Zil kapalı.");
     // What it is up to is no answer, and neither is nothing.
     live.replies["en ucuzu hangisi?"] = [aloud("Listeye bakıyorum."), finish(), finish("Kalem.")];
     assert.equal(await ask("en ucuzu hangisi?"), "Kalem.");

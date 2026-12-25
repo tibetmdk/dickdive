@@ -118,7 +118,10 @@ impl Doer {
                 self.check_click(&deed, spot, before, settled).await?
             }
             (Deed::Click { .. }, None) => self.check_found(&deed, before, settled).await?,
-            _ => self.check_rest(&deed, before, settled, done).await?,
+            _ => {
+                self.check_rest(&deed, place.in_browser(), before, settled, done)
+                    .await?
+            }
         };
         let done = match approved {
             Some(subject) => self.note_approved(subject, &place, done).await,
@@ -177,7 +180,7 @@ impl Doer {
                 let front = self.hand.front_window().await?;
                 ensure!(
                     front.class == BROWSER_CLASS,
-                    "bu yalnızca Brave'de olur. Burada aramak için scroll'a steps 8 verip sonuna gelene kadar aşağı kaydır"
+                    "bu yalnızca Brave'de olur. Önce şu anki görüntüye bak, belki zaten görünüyor. Görünmüyorsa scroll'a steps 8 verip sonuna gelene kadar ara"
                 );
                 let found = self.browser.find_words(&words).await?;
                 self.approved.lock().unwrap().page_scrolled();
@@ -242,11 +245,18 @@ impl Doer {
         let mut place = Surroundings::default();
         if !matches!(
             deed,
-            Deed::Click { .. } | Deed::SetSlider { .. } | Deed::Type { .. } | Deed::Press { .. }
+            Deed::Click { .. }
+                | Deed::SetSlider { .. }
+                | Deed::Type { .. }
+                | Deed::Press { .. }
+                | Deed::Scroll { .. }
         ) {
             return place;
         }
         place.front = self.hand.front_window().await.unwrap_or_default();
+        if let Deed::Scroll { .. } = deed {
+            return place;
+        }
         place.typed = self.typed.lock().unwrap().clone();
         place.found = target.name();
         place.spot = target.spot();

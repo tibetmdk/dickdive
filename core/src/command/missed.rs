@@ -27,8 +27,11 @@ const COVERED: f64 = 14.0;
 
 const CLICKED: &str = "tıklandı, ama ekranda bir şey değişmedi";
 const PRESSED: &str = "yapıldı, ekranda bir şey değişmedi";
-const AT_THE_END: &str = "ekran kaymadı: sonuna gelindi ya da burası kaymıyor. Aşağı kaydırmayı bırak, sayfada bir şey arıyorsan find_on_page ile ara";
-const AT_THE_TOP: &str = "ekran kaymadı: başına gelindi ya da burası kaymıyor. Yukarı kaydırmayı bırak, sayfada bir şey arıyorsan find_on_page ile ara";
+const AT_THE_END: &str =
+    "ekran kaymadı: sonuna gelindi ya da burası kaymıyor. Aşağı kaydırmayı bırak";
+const AT_THE_TOP: &str =
+    "ekran kaymadı: başına gelindi ya da burası kaymıyor. Yukarı kaydırmayı bırak";
+const SEARCH: &str = ", sayfada bir şey arıyorsan find_on_page ile ara";
 const LOOK: &str = "Tıklandı ama ekranda bir şey değişmedi, büyük ihtimalle ıskalandı. Bu, tıklanan yerin büyütülmüş görüntüsü; tıklanan yer kırmızı çerçevede. Hedef zaten istenen hâle geldiyse devam et. Gelmediyse hedefin tam ortasını aim ile ver. Yerine başka bir şeyi değiştirme.";
 
 impl Doer {
@@ -113,6 +116,7 @@ impl Doer {
     pub(super) async fn check_rest(
         &self,
         deed: &Deed,
+        in_browser: bool,
         before: Picture,
         settled: Settled,
         done: String,
@@ -131,9 +135,12 @@ impl Doer {
             _ => return Ok(Done::Said(done)),
         }
         let difference = compare(before, settled.picture, settled.ignored).await;
+        let search = if in_browser { SEARCH } else { "" };
         Ok(Done::Said(match (deed, difference) {
-            (Deed::Scroll { down: true, .. }, Difference::Unchanged) => AT_THE_END.to_owned(),
-            (Deed::Scroll { .. }, Difference::Unchanged) => AT_THE_TOP.to_owned(),
+            (Deed::Scroll { down: true, .. }, Difference::Unchanged) => {
+                format!("{AT_THE_END}{search}")
+            }
+            (Deed::Scroll { .. }, Difference::Unchanged) => format!("{AT_THE_TOP}{search}"),
             (Deed::Press { .. }, Difference::Changed) => {
                 return Ok(Done::Worked("yapıldı, ekran değişti".to_owned()));
             }

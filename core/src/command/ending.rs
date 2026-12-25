@@ -14,13 +14,7 @@ use crate::shell::Bubble;
 
 /// Sent when the model ends its turn without finishing the request.
 const REMINDER: &str = "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at. Yapılamıyorsa nedenini finish'in answer alanına yaz.";
-/// Asked once when a question ends without an answer.
-const UNANSWERED: &str = "Kişi bir şey sordu ama cevap vermedin. Cevabı finish'in answer alanına yaz, başka bir şeye dokunma.";
 const MAX_REMINDERS: u32 = 3;
-
-/// Asked once when the model ends without a word after a step that did nothing.
-/// The person would take that for done.
-const IN_VAIN: &str = "Son adımın ekranda bir şey değiştirmedi. İstenen gerçekten oldu mu? Olduysa finish'i yeniden çağır. Olmadıysa başka bir yol dene, sayfada olması gerekeni find_on_page ile ara. Yapılamıyorsa nedenini finish'in answer alanına yaz.";
 
 impl Watch {
     /// Whether nothing is left to do, so that the model does not have to look once
@@ -43,24 +37,11 @@ impl Watch {
                 .filter(|it| is_answer(it))
                 .unwrap_or_default();
         }
-        if answer.is_empty() && (wants_words || self.queue.has_begun()) && !self.is_checked {
-            self.is_checked = true;
-            let apps = self.doer.hand.running_apps().await.unwrap_or_default();
-            let request = self.talk.request.trim();
-            let check = match self.queue.is_in_vain {
-                true => Some(IN_VAIN.to_owned()),
-                false if wants_words => Some(UNANSWERED.to_owned()),
-                false => self.queue.left_out(request).map(|it| left_out(&it)),
-            };
-            let check = check
-                .map(|check| format!("İstek: {request}\n{check}"))
-                .or_else(|| is_all_done(request, &apps));
-            if let Some(check) = check {
-                self.has_called = true;
-                self.link.answer(call, &Ok("önce kontrol et".to_owned()));
-                self.ask(&check).await;
-                return Ok(None);
-            }
+        if let Some(check) = self.doubt(&answer).await {
+            self.has_called = true;
+            self.link.answer(call, &Ok("önce kontrol et".to_owned()));
+            self.ask(&check).await;
+            return Ok(None);
         }
         if is_garbled(&answer) && !self.is_garbled {
             self.is_garbled = true;
@@ -86,7 +67,11 @@ impl Watch {
         // Asked to go on, it would look for something to do.
         let is_enough = wants_words(&self.talk.request) || self.reminders > 0;
         if is_enough && is_answer(&said) {
-            return self.answer(said);
+            let Some(check) = self.doubt(&said).await else {
+                return self.answer(said);
+            };
+            self.ask(&check).await;
+            return None;
         }
         // Nothing may have been asked for yet.
         if self.microphone.is_some() && !(said.is_empty() && self.queue.has_begun()) {
@@ -115,6 +100,7 @@ impl Watch {
         self.doer.approved.lock().unwrap().start_over();
         self.doer.elsewhere.lock().unwrap().take();
         self.is_checked = false;
+        self.is_uncovered = false;
         self.is_garbled = false;
         self.reminders = 0;
         self.talk.answer(&answer);
@@ -129,10 +115,4 @@ impl Watch {
         }
         None
     }
-}
-
-fn left_out(thing: &str) -> String {
-    format!(
-        "Kişi son olarak şunu da istedi: “{thing}”. Adımlarında bu görünmüyor. Olmadıysa şimdi yap, gerekirse find_on_page ile ara. Olduysa finish'i yeniden çağır. Yapılamıyorsa nedenini answer alanına yaz."
-    )
 }

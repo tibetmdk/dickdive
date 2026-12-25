@@ -5,17 +5,17 @@ use serde_json::Value;
 
 use super::matching::{fold, words_of};
 use super::questions::asks_something;
-use crate::aim::is_same_word;
+use crate::aim::{is_kind, is_same_word};
 use crate::live::{Call, Deed};
 
 /// Between two things to do.
 const BETWEEN: [&str; 5] = ["ve", "sonra", "ardindan", "ayrica", "de"];
 
 /// They say what to do, but not to what. The others have to turn up in the last step.
-const PLAIN: [&str; 25] = [
+const PLAIN: [&str; 27] = [
     "bir", "bu", "su", "o", "lutfen", "hemen", "simdi", "tamam", "yap", "ac", "kapat", "bas",
-    "tikla", "git", "gir", "sec", "yaz", "yazip", "ara", "arat", "isaretle", "koy", "getir",
-    "olsun", "ekle",
+    "tikla", "git", "gir", "sec", "yaz", "yazip", "ara", "arat", "arama", "aramaya", "isaretle",
+    "koy", "getir", "olsun", "ekle",
 ];
 
 /// Who asks for a single thing to be set or opened needs no more words than this.
@@ -59,6 +59,9 @@ pub fn left_out(request: &str, done: &[Call]) -> Option<String> {
     let request = fold(request);
     let things = things_in(&request);
     let last = things.last().filter(|_| things.len() > 1)?;
+    if last.last().is_some_and(|word| is_forbidding(word)) {
+        return None;
+    }
     let steps: Vec<String> = done.iter().map(said_of).collect();
     let steps = fold(&steps.join(" "));
     let steps = words_of(&steps);
@@ -67,8 +70,15 @@ pub fn left_out(request: &str, done: &[Call]) -> Option<String> {
     (!named.is_empty() && !named.iter().any(is_touched)).then(|| last.join(" "))
 }
 
+/// "Ama gönderme" is nothing to do.
+fn is_forbidding(word: &str) -> bool {
+    word.len() > 4 && (word.ends_with("me") || word.ends_with("ma"))
+}
+
 fn named_in<'a>(thing: &[&'a str]) -> Vec<&'a str> {
-    let named = thing.iter().filter(|word| !PLAIN.contains(word));
+    let named = thing
+        .iter()
+        .filter(|word| !PLAIN.contains(word) && !is_kind(word));
     named.copied().collect()
 }
 
@@ -239,6 +249,8 @@ mod tests {
         // One thing, or nothing to tell it by.
         assert_eq!(left_out("Spor salonunun postasını aç", &[]), None);
         assert_eq!(left_out("lamba yazıp ara", &done(from_ref(&open))), None);
+        let draft = "Yeni posta hazırla, konu Toplantı. Ama gönderme";
+        assert_eq!(left_out(draft, &done(from_ref(&open))), None);
         let question = "En yüksek fatura hangisi, kaç lira?";
         assert_eq!(left_out(question, &done(from_ref(&open))), None);
     }

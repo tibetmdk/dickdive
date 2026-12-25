@@ -12,6 +12,7 @@ mod consent;
 mod converse;
 mod describe;
 mod doer;
+mod doubts;
 mod effect;
 mod ending;
 mod enough;

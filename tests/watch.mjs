@@ -170,7 +170,7 @@ const tests = {
     const place = await placeOf(page, "#far");
     assert.ok(Math.hypot(x / 1000 - place.x, y / 1000 - place.y) < 0.02, `said ${x}, ${y}`);
     assert.ok((await page.evaluate("document.querySelector('#far').getBoundingClientRect().top")) < 720);
-    live.replies["yok"] = [findOnPage("zürafa"), finish("Yok.")];
+    live.replies["yok"] = [findOnPage("zürafa"), finish("Olmadı.")];
     await ask("yok");
     assert.match(lastOutcome().done, /^“zürafa” bu sayfada yazmıyor\. Sayfadaki düğme ve alanlar: Giriş yap, .*Uzak düğme/);
   },
@@ -186,7 +186,7 @@ const tests = {
     await page.evaluate("scrollTo(0, 0)");
   },
   "an application is only open once its window is there": async ({ ask }) => {
-    live.replies["olmayan"] = [openApp("böyle bir uygulama yok"), finish("Yok.")];
+    live.replies["olmayan"] = [openApp("böyle bir uygulama yok"), finish("Olmadı.")];
     await ask("olmayan");
     assert.match(live.seen.outcomes.at(-2).error, /adında bir uygulama yok/);
   },

@@ -37,8 +37,8 @@ const tests = {
     await ask("girişe bas");
     assert.ok(Date.now() - started < 5000, "it waited for the model");
     assert.equal(live.seen.requests.length, before + 1);
-    live.replies["girişe bas, videoyu aç"] = [login, finish("Video yok.")];
-    assert.equal(await ask("girişe bas, videoyu aç"), "Video yok.", "there was more to do");
+    live.replies["girişe bas, videoyu aç"] = [login, finish("Video kapalı.")];
+    assert.equal(await ask("girişe bas, videoyu aç"), "Video kapalı.", "there was more to do");
     live.replies["giriş yap, ne yazıyor"] = [login, finish("Hoş geldin.")];
     assert.equal(await ask("giriş yap, ne yazıyor"), "Hoş geldin.");
     // The orb has nodded, and is as large as before although work went on at once.
@@ -62,10 +62,23 @@ const tests = {
     // Closes whatever Brave has opened by itself.
     live.replies["boşluğa dokun"] = [nowhere, finish("Dokundum.")];
     await ask("boşluğa dokun");
-    live.replies["olmayan düğmeye bas"] = [nowhere, finish(), finish("Öyle bir düğme yok.")];
-    assert.equal(await ask("olmayan düğmeye bas"), "Öyle bir düğme yok.");
+    live.replies["olmayan düğmeye bas"] = [nowhere, finish(), finish("O düğme kapalı.")];
+    assert.equal(await ask("olmayan düğmeye bas"), "O düğme kapalı.");
     assert.match(live.seen.requests.at(-1), /Son adımın ekranda bir şey değiştirmedi/);
     await page.evaluate("document.querySelector('#dead').remove(); 0");
+  },
+  "what may be behind the bubble is looked at before giving up": async ({ ask, page }) => {
+    const login = click(await placeOf(page, "#login"), "Giriş yap");
+    await page.evaluate("document.title = 'Temiz'");
+    live.replies["saklı düğmeye bas"] = [finish("Sayfada böyle bir düğme görünmüyor."), login, finish("Bastım.")];
+    const running = ask("saklı düğmeye bas");
+    await until(() => /altında kalan yer şimdi görünüyor/.test(live.seen.requests.at(-1)), "the second look");
+    assert.equal(await evaluate("ext._bubble._view.asked"), "");
+    assert.equal(await running, "Bastım.");
+    assert.equal(await title(page), "Tıklandı: Giriş yap");
+    // Once is enough.
+    live.replies["olmayana bas"] = [finish("Öyle bir şey yok."), finish("Gerçekten yok.")];
+    assert.equal(await ask("olmayana bas"), "Gerçekten yok.");
   },
   "text is not lost when something covers its field": async ({ ask, page }) => {
     const field = await placeOf(page, "[name=q]");
