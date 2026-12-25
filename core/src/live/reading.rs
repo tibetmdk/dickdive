@@ -163,6 +163,7 @@ impl Deed {
             },
             "type_text" => Self::Type {
                 text: word(args, "text")?,
+                field: None,
             },
             "press_keys" => {
                 let Press { keys, effect } = parse(args)?;

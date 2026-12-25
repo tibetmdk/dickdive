@@ -39,6 +39,7 @@ mod talk;
 mod task;
 mod waiting;
 mod watch;
+mod writing;
 
 pub use habits::Habits;
 pub use listen::Purpose;

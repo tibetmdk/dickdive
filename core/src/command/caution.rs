@@ -5,7 +5,7 @@ use super::click::question_about_click;
 use super::matching::fold;
 use super::risk::{is_risky_address, question_at};
 use crate::browser::Focus;
-use crate::live::Deed;
+use crate::live::{Deed, Point};
 use crate::shell::{BROWSER_CLASS, FrontWindow};
 
 const TERMINALS: [&str; 9] = [
@@ -64,6 +64,8 @@ pub struct Surroundings {
     pub focus: Option<Focus>,
     /// The name Brave gives to what is about to be clicked.
     pub found: Option<String>,
+    /// Where that is on the screen.
+    pub spot: Option<Point>,
     /// What was typed last and not sent yet.
     pub typed: Option<String>,
 }
@@ -72,6 +74,12 @@ impl Surroundings {
     /// Passwords are only ever typed by the person.
     pub fn wants_password(&self) -> bool {
         self.front.wants_password || self.focus.is_some_and(|focus| focus.password)
+    }
+
+    /// Whether what has the keyboard is surely no field.
+    pub fn takes_no_text(&self) -> bool {
+        let focus = self.focus.filter(|focus| focus.on_page);
+        focus.is_some_and(|focus| focus.takes_text == Some(false))
     }
 
     fn in_browser(&self) -> bool {
@@ -91,7 +99,7 @@ pub fn question(deed: &Deed, place: &Surroundings) -> Option<String> {
         }
         Deed::SetSlider { what, .. } => question_at(what, place.found.as_deref()),
         Deed::Drag { what, .. } => question_at(what, None),
-        Deed::Type { text } => (place.in_terminal() && text.contains(['\n', '\r']))
+        Deed::Type { text, .. } => (place.in_terminal() && text.contains(['\n', '\r']))
             .then(|| format!("Terminalde şu komutlar çalıştırılsın mı? {text}")),
         Deed::Press { keys, effect } => question_about_keys(keys, effect, place),
         Deed::OpenAddress { address } => {
@@ -195,6 +203,7 @@ mod tests {
                 on_page,
                 search,
                 password: false,
+                takes_text: None,
                 layout: Layout {
                     zoom: 1.0,
                     height: 700.0,
@@ -202,6 +211,7 @@ mod tests {
             }),
             typed: typed.map(str::to_owned),
             found: None,
+            spot: None,
         }
     }
 

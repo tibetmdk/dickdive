@@ -104,6 +104,8 @@ pub struct Focus {
     pub search: bool,
     #[serde(default)]
     pub password: bool,
+    /// Missing when that is not known.
+    pub takes_text: Option<bool>,
     pub layout: Layout,
 }
 

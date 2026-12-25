@@ -128,6 +128,13 @@ impl Queue {
         }));
     }
 
+    /// What a call was to write may be written again when it failed.
+    pub fn not_done(&mut self, call: &Call) {
+        if call.name == "type_text" {
+            self.circles.not_written();
+        }
+    }
+
     /// Returns why something is better left undone.
     async fn object_to(
         &mut self,

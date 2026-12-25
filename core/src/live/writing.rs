@@ -26,10 +26,10 @@ impl Deed {
     /// What a call comes down to, one after the other. Writing into a field
     /// begins with a click on it and may end with Enter.
     pub fn read_all(call: &Call) -> Result<Vec<Self>> {
-        let deed = Self::read(call)?;
-        if !matches!(deed, Self::Type { .. }) {
+        let mut deed = Self::read(call)?;
+        let Self::Type { field, .. } = &mut deed else {
             return Ok(vec![deed]);
-        }
+        };
         let Writing {
             what,
             replace,
@@ -41,9 +41,11 @@ impl Deed {
         };
         let mut deeds = Vec::new();
         if let Ok(at) = place(&call.args) {
+            let what = what.unwrap_or_else(|| "yazı alanı".to_owned());
+            *field = Some(what.clone());
             deeds.push(Self::Click {
                 at,
-                what: what.unwrap_or_else(|| "yazı alanı".to_owned()),
+                what,
                 button: Button::Left,
                 times: 1,
                 small: false,
@@ -81,7 +83,9 @@ mod tests {
         let deeds = Deed::read_all(&call(all)).unwrap();
         assert!(matches!(&deeds[0], Deed::Click { what, .. } if what == "Ara"));
         assert!(matches!(&deeds[1], Deed::Press { keys, .. } if keys == &["ctrl", "a"]));
-        assert!(matches!(&deeds[2], Deed::Type { text } if text == "lamba"));
+        assert!(
+            matches!(&deeds[2], Deed::Type { text, field: Some(field) } if text == "lamba" && field == "Ara")
+        );
         assert!(matches!(&deeds[3], Deed::Press { effect, .. } if effect == "arar"));
         assert_eq!(deeds.len(), 4);
     }

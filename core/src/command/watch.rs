@@ -143,6 +143,9 @@ impl Watch {
             self.asked_at = Instant::now();
             return;
         }
+        if outcome.is_err() {
+            self.queue.not_done(call);
+        }
         self.queue.steps.add(call, outcome);
         if !self.queue.is_busy() {
             self.ask(&self.queue.steps.next(&self.talk.request)).await;

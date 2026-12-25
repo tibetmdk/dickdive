@@ -64,6 +64,8 @@ pub enum Deed {
     },
     Type {
         text: String,
+        /// The field it is meant for, when that was clicked for it.
+        field: Option<String>,
     },
     Press {
         keys: Vec<String>,

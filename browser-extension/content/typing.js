@@ -50,13 +50,18 @@
     return {};
   }
 
+  /** Only what surely takes no text. Frames and unknown elements may well do. */
+  const NO_FIELD =
+    "html, body, a, button, summary, input:is([type=button], [type=submit], [type=reset], [type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=image])";
+
   /** What the keyboard goes to. Nothing on the page has it in the address bar. */
   function focused() {
     let element = document.activeElement;
     while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
     if (!document.hasFocus() || !element) return { onPage: false };
     const isPassword = element.type === "password";
-    return { onPage: true, search: isSearchField(element), password: isPassword };
+    const takesText = element.isContentEditable || !element.matches(NO_FIELD);
+    return { onPage: true, search: isSearchField(element), password: isPassword, takesText };
   }
 
   Object.assign(globalThis.dickdive, { type, focused, isSearchField });

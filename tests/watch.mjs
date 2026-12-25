@@ -93,6 +93,18 @@ const tests = {
     await ask("postayı değiştir");
     assert.equal(await mail(page), "yeni@b.c");
   },
+  "text is not lost when something covers its field": async ({ ask, page }) => {
+    const field = await placeOf(page, "[name=q]");
+    await page.evaluate(`document.body.insertAdjacentHTML("beforeend", '<div id="cookies" style="position:fixed;inset:0;background:#eee">Çerezler</div>'); 0`);
+    live.replies["örtülü ara"] = [writeInto(field, "Sitede ara", "balık"), finish()];
+    await ask("örtülü ara");
+    assert.match(live.seen.outcomes.at(-2).error, /“Sitede ara” alanı seçilemedi/);
+    await page.evaluate("document.querySelector('#cookies').remove(); 0");
+    // It was never written, so nothing keeps it from being written now.
+    live.replies["şimdi ara"] = [writeInto(field, "Sitede ara", "balık"), finish()];
+    await ask("şimdi ara");
+    assert.equal(await page.evaluate("document.querySelector('[name=q]').value"), "balık");
+  },
   "passwords are never typed": async ({ ask, page }) => {
     live.replies["şifre"] = [click(await placeOf(page, "#password"), "Şifre"), write("tahmin"), finish("Yazamam.")];
     await ask("şifre");

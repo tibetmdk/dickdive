@@ -80,6 +80,11 @@ impl Circles {
         }
     }
 
+    /// What was to be written did not get there, so it may be written again.
+    pub fn not_written(&mut self) {
+        self.written.pop();
+    }
+
     /// Returns why a deed is not carried out when it was done often enough.
     pub fn refuse(&mut self, deed: &Deed, request: &str) -> Option<&'static str> {
         if let Deed::Press { keys, .. } = deed
@@ -89,7 +94,7 @@ impl Circles {
             self.written.clear();
         }
         self.keys.extend(loading_keys(deed));
-        if let Deed::Type { text } = deed {
+        if let Deed::Type { text, .. } = deed {
             // Right after the click into the field.
             let at = self.clicks.last().copied().unwrap_or_default();
             let is_again =

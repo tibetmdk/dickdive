@@ -74,21 +74,7 @@ impl Doer {
             Aimed::Unsure(done) => return Ok(done),
         };
         let place = self.look_around(&deed, &target).await;
-        if let Deed::Type { .. } = deed {
-            // The model is quick to try again before the first try can be seen.
-            ensure!(
-                self.previous.lock().unwrap().as_ref() != Some(&deed),
-                "bu zaten yazıldı, görüntüyü kontrol et"
-            );
-            ensure!(
-                !place.front.class.is_empty(),
-                "yazıyı alacak bir pencere yok, önce aç ya da tıkla"
-            );
-            ensure!(
-                !place.wants_password(),
-                "burası şifre alanı, kişi kendisi yazmalı"
-            );
-        }
+        self.may_write(&deed, &place)?;
         let asked_at = Instant::now();
         self.ask_person(&deed, &place, request).await?;
         let person = asked_at.elapsed();
@@ -175,7 +161,7 @@ impl Doer {
                 let place = self.place_of(&found).await;
                 return Ok(passages(&words, &found, place));
             }
-            Deed::Type { text } => {
+            Deed::Type { text, .. } => {
                 self.hand.write(&text).await?;
                 *self.typed.lock().unwrap() = Some(text);
             }
@@ -239,6 +225,7 @@ impl Doer {
         place.front = self.hand.front_window().await.unwrap_or_default();
         place.typed = self.typed.lock().unwrap().clone();
         place.found = target.name();
+        place.spot = target.spot();
         if place.front.class == BROWSER_CLASS {
             let asked = timeout(PAGE_ANSWERS, self.ask_page(target, &mut place)).await;
             if asked.is_err() {
