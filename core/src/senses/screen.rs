@@ -21,7 +21,9 @@ use crate::shell::WorkScreen;
 
 /// Wide enough to read small print, and no wider: larger pictures only take longer.
 const WIDTH: u32 = 1366;
-const PICTURES_PER_SECOND: u32 = 10;
+/// Asked for from the desktop, which otherwise copies every frame of its own. It
+/// keeps to whole frames of the monitor, so these make about eleven.
+const PICTURES_PER_SECOND: u32 = 12;
 const FIRST_PICTURE: Duration = Duration::from_secs(5);
 const POINTER_IN_PICTURE: u32 = 1;
 const ORB_COVER: &[u8] = include_bytes!("orb-cover.png");
@@ -167,9 +169,15 @@ fn cover(screen: &WorkScreen) -> Result<String> {
 
 /// Turns the stream into small pictures.
 fn encode(node: u32, height: u32, cover: &str) -> Result<Child> {
+    // The desktop drops what comes too soon after the last picture, and only makes
+    // up for it when something moves again. Where the orb is, something always does.
+    let rate = match cover.is_empty() {
+        true => String::new(),
+        false => format!("! video/x-raw,max-framerate={PICTURES_PER_SECOND}/1"),
+    };
     let pipeline = format!(
         "pipewiresrc path={node} always-copy=true do-timestamp=true \
-         ! videorate drop-only=true max-rate={PICTURES_PER_SECOND} \
+         {rate} \
          ! videoconvertscale ! video/x-raw,format=I420,width={WIDTH},height={height} {cover} \
          ! jpegenc quality=80 ! fdsink fd=1 sync=false"
     );
