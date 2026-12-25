@@ -8,10 +8,10 @@ use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until};
 
 use super::doer::{Doer, Done};
 use super::notes::Notes;
-use super::progress::next;
+use super::progress::{is_all_done, next};
 use super::queue::{Outcome, Queue, told};
 use super::sight::Sight;
-use super::talk::{Talk, clean};
+use super::talk::{Talk, Wish, clean};
 use super::waiting::{listen, tell, until};
 use crate::live::{Call, Deed, Event, Link};
 use crate::senses::{Microphone, Screen, loudness};
@@ -29,12 +29,6 @@ const REMINDER: &str =
     "İstek tamamlandıysa finish'i çağır. Tamamlanmadıysa görüntüye bakıp sıradaki adımı at.";
 const MAX_REMINDERS: u32 = 3;
 
-/// How the person takes part.
-pub enum Wish<'a> {
-    Typed(&'a str),
-    Spoken,
-}
-
 pub struct Watch {
     link: Link,
     sight: Sight,
@@ -47,6 +41,8 @@ pub struct Watch {
     is_answered: bool,
     /// The current turn of the model had a call in it, so its end means nothing.
     has_called: bool,
+    /// It was asked whether really everything is done.
+    is_checked: bool,
     talk: Talk,
     reminders: u32,
     active_at: Instant,
@@ -69,6 +65,7 @@ impl Watch {
             is_close: false,
             is_answered: false,
             has_called: false,
+            is_checked: false,
             reminders: 0,
             active_at: Instant::now(),
             asked_at: Instant::now(),
@@ -112,7 +109,7 @@ impl Watch {
                     }
                 }
                 (call, outcome) = self.queue.finished() => {
-                    self.follow_window().await;
+                    self.sight.follow(&mut self.doer).await;
                     self.report(&call, &outcome).await;
                 }
                 _ = pictures.tick() => self.show_screen().await,
@@ -125,20 +122,6 @@ impl Watch {
                     };
                 }
             }
-        }
-    }
-
-    /// Looks at another screen when the work has moved there.
-    async fn follow_window(&mut self) {
-        let Ok(now) = self.doer.hand.work_screen().await else {
-            return;
-        };
-        if now == self.doer.screen {
-            return;
-        }
-        match Screen::watch(&now).await {
-            Ok(screen) => (self.sight.screen, self.doer.screen) = (screen, now),
-            Err(error) => tracing::warn!("cannot look at the other screen: {error:#}"),
         }
     }
 
@@ -182,7 +165,7 @@ impl Watch {
             Event::Said(_) | Event::TurnOver if is_for_us => {}
             // The end of a turn may come after its call was already carried out.
             Event::TurnOver if std::mem::take(&mut self.has_called) => {}
-            Event::Call(call) if call.name == "finish" => return self.finish(&call),
+            Event::Call(call) if call.name == "finish" => return self.finish(&call).await,
             Event::Call(call) => {
                 self.has_called = true;
                 self.queue.add(call);
@@ -208,10 +191,20 @@ impl Watch {
         Ok(None)
     }
 
-    fn finish(&mut self, call: &Call) -> Result<Option<String>> {
+    async fn finish(&mut self, call: &Call) -> Result<Option<String>> {
         let Deed::Finish { answer } = Deed::read(call)? else {
             return Ok(None);
         };
+        if answer.is_empty() && self.queue.has_begun() && !self.is_checked {
+            self.is_checked = true;
+            let apps = self.doer.hand.running_apps().await.unwrap_or_default();
+            if let Some(check) = is_all_done(&self.talk.request, &apps) {
+                self.has_called = true;
+                self.link.answer(call, &Ok("önce kontrol et".to_owned()));
+                self.ask(&check).await;
+                return Ok(None);
+            }
+        }
         self.link.answer(call, &Ok("gösterildi".to_owned()));
         let said = self.talk.take_said();
         Ok(self.answer(match clean(&answer) {
@@ -249,6 +242,8 @@ impl Watch {
     /// Ends a typed request. A conversation goes on.
     fn answer(&mut self, answer: String) -> Option<String> {
         self.queue.start_over();
+        self.doer.elsewhere.lock().unwrap().take();
+        self.is_checked = false;
         self.reminders = 0;
         self.talk.answer(&answer);
         if self.microphone.is_none() {
@@ -277,6 +272,9 @@ impl Watch {
     async fn show_screen(&mut self) {
         if self.is_close {
             return;
+        }
+        if !self.queue.is_busy() {
+            self.sight.follow(&mut self.doer).await;
         }
         let (hand, screen) = (&self.doer.hand, &self.doer.screen);
         if let Some(picture) = self.sight.look_again(hand, screen).await {

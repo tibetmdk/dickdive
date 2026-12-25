@@ -29,6 +29,20 @@ const CLOSABLE: [&str; 9] = [
     "sekme", "pencere", "brave", "tarayici", "uygulama", "program", "bunu", "sunu", "hepsi",
 ];
 
+/// Leaving something others are in, like a call.
+const LEAVING: [&str; 5] = ["baglantiyi kes", "ayril", "disconnect", "leave", "hang up"];
+/// How the person may ask for that.
+const WANTS_TO_LEAVE: [&str; 8] = [
+    "kes",
+    "ayril",
+    "cik",
+    "kapat",
+    "disconnect",
+    "leave",
+    "birak",
+    "get out",
+];
+
 /// Buttons that make changes last.
 const SAVING: [&str; 4] = ["kaydet", "uygula", "save", "apply"];
 
@@ -49,6 +63,12 @@ pub fn unasked(deed: &Deed, found: Option<&str>, request: &str) -> Option<String
             };
             if (is_saving(&name) || is_saving(&real_name)) && !is_saving(&request) {
                 return Some(format!("Kaydedilsin mi? ({what})"));
+            }
+            let leaves = |text: &str| LEAVING.iter().any(|it| text.contains(it));
+            if (leaves(&name) || leaves(&real_name))
+                && !WANTS_TO_LEAVE.iter().any(|it| request.contains(it))
+            {
+                return Some(format!("Bağlantıdan çıkılsın mı? ({what})"));
             }
             let closes = ["kapa", "carpi", "close"]
                 .iter()
@@ -79,6 +99,7 @@ mod tests {
             button: Button::Left,
             times: 1,
             small: true,
+            effect: None,
         };
         let cross = click("Video sekmesinin kapatma çarpısı");
         assert!(unasked(&cross, None, "Tamam, tekrar videoya gel").is_some());
@@ -96,6 +117,9 @@ mod tests {
         assert!(unasked(&click("Kaydet"), None, "Beni sarılaştır").is_some());
         assert!(unasked(&click("mavi düğme"), Some("Save"), "Beni sarılaştır").is_some());
         assert!(unasked(&click("Kaydet"), None, "Rengi sarı yap ve kaydet").is_none());
+        let leave = click("Bağlantıyı Kes");
+        assert!(unasked(&leave, None, "Kedi botunu kanaldan atsana").is_some());
+        assert!(unasked(&leave, None, "Ses kanalından çık").is_none());
         let keys = Deed::Press {
             keys: vec!["ctrl".into(), "w".into()],
             effect: "sekmeyi kapatır".into(),

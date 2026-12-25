@@ -4,11 +4,17 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-use super::consent::Consent;
+use super::consent::{Answer, Consent};
 use super::notes::Notes;
 
 /// Words come in pieces, and "evet" may go on with "yapma".
 const PAUSE: Duration = Duration::from_millis(500);
+
+/// How the person takes part.
+pub enum Wish<'a> {
+    Typed(&'a str),
+    Spoken,
+}
 
 pub struct Talk {
     notes: Notes,
@@ -56,7 +62,12 @@ impl Talk {
     /// Returns whether it was one of them.
     pub fn take_reply(&mut self) -> bool {
         let reply = self.reply.take();
-        reply.is_some_and(|(reply, _)| self.consent.settle(&reply))
+        let answer = reply.and_then(|(reply, _)| self.consent.settle(&reply));
+        if let Some(Answer::Instead(wish)) = &answer {
+            self.request.push(' ');
+            self.request.push_str(wish);
+        }
+        answer.is_some()
     }
 
     pub fn say(&mut self, words: &str) {
@@ -88,7 +99,7 @@ impl Talk {
 impl Drop for Talk {
     fn drop(&mut self) {
         // An open question is not to be answered any more.
-        self.consent.give(false);
+        self.consent.give(Answer::No);
         if !self.request.trim().is_empty() {
             self.notes.add(&self.request, "yarıda kaldı");
         }
@@ -126,7 +137,10 @@ mod tests {
 
     #[tokio::test]
     async fn takes_a_reply_only_as_a_whole() {
-        for (words, expected) in [(["Ev", "et."], true), (["Evet", " yapma"], false)] {
+        for (words, expected) in [
+            (["Ev", "et."], Answer::Yes),
+            (["Evet", " yapma"], Answer::No),
+        ] {
             let consent = Consent::default();
             let mut talk = Talk::new(Notes::default(), consent.clone());
             talk.hear("mesajı gönder");

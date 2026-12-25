@@ -119,22 +119,36 @@ impl Hand {
     }
 
     pub async fn work_screen(&self) -> Result<WorkScreen> {
-        let (name, x, y, width, height) = self.0.work_screen().await.map_err(plain)?;
-        let area = Rect {
-            x,
-            y,
-            width,
-            height,
-        };
-        let (x, y, width, height) = self.0.orb_area().await.map_err(plain)?;
-        let orb = Rect {
-            x,
-            y,
-            width,
-            height,
-        };
-        Ok(WorkScreen { name, area, orb })
+        let screen = self.0.work_screen().await.map_err(plain)?;
+        Ok(described(screen, self.orb().await?))
     }
+
+    /// Every screen on the desk.
+    pub async fn screens(&self) -> Result<Vec<WorkScreen>> {
+        let screens = self.0.screens().await.map_err(plain)?;
+        let orb = self.orb().await?;
+        Ok(screens.into_iter().map(|it| described(it, orb)).collect())
+    }
+
+    async fn orb(&self) -> Result<Rect> {
+        let (x, y, width, height) = self.0.orb_area().await.map_err(plain)?;
+        Ok(Rect {
+            x,
+            y,
+            width,
+            height,
+        })
+    }
+}
+
+fn described((name, x, y, width, height): (String, f64, f64, f64, f64), orb: Rect) -> WorkScreen {
+    let area = Rect {
+        x,
+        y,
+        width,
+        height,
+    };
+    WorkScreen { name, area, orb }
 }
 
 /// Leaves only what the shell said, without the D-Bus wording around it.

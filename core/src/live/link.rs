@@ -35,14 +35,14 @@ impl Link {
     /// Connects and waits until the model is ready. Nothing is shown to it yet.
     ///
     /// Every request gets a connection of its own: continuing an earlier one made
-    /// each step take three times as long.
-    pub async fn open() -> Result<Self> {
-        timeout(OPENING, Self::connect())
+    /// each step take three times as long. `names` are likely to be said.
+    pub async fn open(names: &[String]) -> Result<Self> {
+        timeout(OPENING, Self::connect(names))
             .await
             .context("canlı bağlantı kurulamadı")?
     }
 
-    async fn connect() -> Result<Self> {
+    async fn connect(names: &[String]) -> Result<Self> {
         let address = settings::live_url()
             .unwrap_or_else(|| "wss://generativelanguage.googleapis.com".to_owned());
         let mut request = format!("{address}/ws/{SERVICE}").into_client_request()?;
@@ -60,7 +60,7 @@ impl Link {
             incoming,
             events: Default::default(),
         };
-        link.send(wire::setup(MODEL));
+        link.send(wire::setup(MODEL, names));
         while !matches!(link.next().await?, Event::Ready) {}
         Ok(link)
     }

@@ -11,15 +11,18 @@ use super::doer::Doer;
 use super::notes::Notes;
 use super::reply::Reply;
 use super::run::Commander;
-use super::watch::{Watch, Wish};
+use super::talk::Wish;
+use super::watch::Watch;
 use crate::aim::Finder;
 use crate::live::Link;
 use crate::senses::Screen;
 use crate::settings;
-use crate::shell::Bubble;
+use crate::shell::{Bubble, Hand};
 
 /// How long a connection opened ahead is kept for the request.
 const KEPT_READY: Duration = Duration::from_secs(40);
+
+const SCREENS: &str = "Bilgisayarda birden çok ekran var, görüntüde yalnızca biri görünür. Üst çubuk (saat, sistem tepsisi, uygulama logoları) tek ekrandadır. Aradığın bu görüntüde yoksa yok deme, other_screen ile öteki ekrana bak.";
 
 /// What outlives a single request.
 #[derive(Clone, Default)]
@@ -37,7 +40,7 @@ struct Ready {
 
 impl Live {
     /// Connects ahead of a request. The screen is not looked at yet.
-    pub fn prepare(&self) {
+    pub fn prepare(&self, hand: Hand) {
         if !settings::uses_live() {
             return;
         }
@@ -49,7 +52,7 @@ impl Live {
             return;
         }
         let since = Instant::now();
-        let link = tokio::spawn(Link::open());
+        let link = tokio::spawn(connect(hand));
         *ready = Some(Ready { since, link });
         drop(ready);
         let live = self.clone();
@@ -62,7 +65,7 @@ impl Live {
         });
     }
 
-    async fn link(&self) -> Result<Link> {
+    async fn link(&self, hand: &Hand) -> Result<Link> {
         let ready = self.ready.lock().unwrap().take();
         if let Some(Ready { since, link }) = ready
             && since.elapsed() < KEPT_READY
@@ -70,12 +73,18 @@ impl Live {
         {
             return Ok(link);
         }
-        Link::open().await
+        connect(hand.clone()).await
     }
 
     pub fn is_conversing(&self) -> bool {
         *self.is_conversing.lock().unwrap()
     }
+}
+
+/// Tells the model from the start which names it may hear.
+async fn connect(hand: Hand) -> Result<Link> {
+    let apps = hand.running_apps().await.unwrap_or_default();
+    Link::open(&apps).await
 }
 
 impl Commander {
@@ -128,7 +137,7 @@ impl Commander {
         let started = Instant::now();
         let hand = self.overlay.hand();
         let work_screen = hand.work_screen().await?;
-        let (link, screen) = tokio::try_join!(self.live.link(), Screen::watch(&work_screen))?;
+        let (link, screen) = tokio::try_join!(self.live.link(&hand), Screen::watch(&work_screen))?;
         tracing::info!(elapsed = ?started.elapsed(), "watching the screen");
         let doer = Doer {
             finder: Finder::new(hand.clone(), self.browser.clone()),
@@ -143,6 +152,8 @@ impl Commander {
             screen: work_screen,
             typed: Arc::default(),
             previous: Arc::default(),
+            is_explained: Arc::default(),
+            elsewhere: Arc::default(),
         };
         // Names are easily misheard. These are likely to be meant.
         match doer.hand.running_apps().await {
@@ -151,6 +162,9 @@ impl Commander {
                 apps.join(", ")
             )),
             _ => {}
+        }
+        if doer.hand.screens().await.is_ok_and(|all| all.len() > 1) {
+            link.mention(SCREENS);
         }
         Ok(Watch::new(link, screen, doer, self.live.notes.clone()))
     }

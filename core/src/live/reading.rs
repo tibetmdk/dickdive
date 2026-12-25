@@ -26,6 +26,7 @@ struct Click {
     times: Option<u32>,
     #[serde(default)]
     small: bool,
+    effect: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -85,6 +86,7 @@ impl Deed {
                     button,
                     times,
                     small,
+                    effect,
                 } = parse(args)?;
                 let button = button.unwrap_or(Button::Left);
                 let times = times.unwrap_or(1).clamp(1, 3);
@@ -94,6 +96,7 @@ impl Deed {
                     button,
                     times,
                     small,
+                    effect: effect.filter(|effect| !effect.trim().is_empty()),
                 }
             }
             "aim" => Self::Aim { at: place(args)? },
@@ -169,6 +172,7 @@ impl Deed {
             "open_app" => Self::OpenApp {
                 name: word(args, "name")?,
             },
+            "other_screen" => Self::OtherScreen,
             "open_address" => Self::OpenAddress {
                 address: word(args, "url")?,
             },
@@ -241,6 +245,7 @@ mod tests {
             button: Button::Left,
             times: 1,
             small: false,
+            effect: None,
         };
         assert_eq!(click, expected);
     }

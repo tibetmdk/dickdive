@@ -91,7 +91,8 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Bir işlemden sonra ekranın durulması beklenir, en çok 1,2 saniye.
 - Penceresi gelmeyen uygulama açılmış sayılmaz. Modelin sesli söylediği değil,
   yalnızca `finish` ile verdiği cevap gösterilir.
-- Çalışılan pencere hangi ekrandaysa o izlenir.
+- Çalışılan pencere hangi ekrandaysa o izlenir. Model `other_screen` ile öteki ekrana
+  bakabilir; üst çubuk ve sistem tepsisi tek ekrandadır.
 
 **Balon**
 
@@ -112,10 +113,19 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 - Bir işe ikinci kez girişmeden önce ekran, modelin karar verdiği görüntüyle
   karşılaştırılır. Geç açılan bir menü ya da geç giden bir mesaj böyle fark edilir.
 - Modele neye basıldığı adıyla söylenir. "Tıklandı" demek yetmiyordu.
+- Enter, geri gitme gibi tuşlardan sonra ekrana biraz daha geç bakılır (`keys.rs`).
+- "Hepsi", "hariç" gibi birden çok iş isteyen sözlerde ilk `finish` kabul edilmez, açık
+  uygulamalar söylenip bir kez daha baktırılır.
 - İş bitince cevap istenmez, top parlar (`Bubble::Ready`). Sorulara cevap verilir.
 - "Biraz daha" bir kez kaydırmaktır.
 - Aynı yere üçüncü tıklama bir kez geri çevrilir, altıncısı reddedilir
   (`progress.rs`). İstekte sayı ya da "defa", "kadar" gibi bir söz varsa sayılmaz.
+
+**Duymak**
+
+- Gemini'ye dilin Türkçe olduğu, sık söylenen sözler ve açık uygulamaların adları
+  bağlanırken verilir (`wire.rs`). Gürültülü 8 kısa sözün önce 1'i, böyle 7'si doğru
+  yazıya döküldü. Öncekinde "geri gel" İspanyolca sanılıyordu.
 
 **Hatırlamak**
 
@@ -136,7 +146,11 @@ Model arada bir şaşar, bu yüzden son iki yol denetlenir:
 **Güvenlik**
 
 - Onay konuşarak da verilir (`consent.rs`). Model o sözü yeni istek sandığı için onay
-  beklenirken modelin istedikleri yapılmaz. Cümlede "hayır" anlamı varsa o sayılır.
+  beklenirken modelin istedikleri yapılmaz. Cümlede "hayır" anlamı varsa o sayılır,
+  "hayır, önce şunu yap" sözünün devamı modele yeni istek olarak gider.
+- Bir düğmenin üzerinde yalnızca "At" yazabilir. Riskli tıklamalarda model kime ne
+  olacağını yazmadan basamaz, soru da onu söyler (`click.rs`).
+- Mesaj kutusuna tıklamak göndermek sayılmaz.
 - Onay kuralını program uygular, model değil: model sayfadaki bir yazıya kanabilir.
 - Model isteneni yapamayınca benzer bir şeyi değiştirebiliyor. Video ya da sekme
   sesi istenmişken bilgisayarın sesini değiştirmesini program engeller (`scope.rs`).

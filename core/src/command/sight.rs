@@ -1,11 +1,22 @@
 //! What the model gets to see of the screen: everything but our own bubble.
 
+use anyhow::{Result, ensure};
+
+use super::doer::Doer;
 use crate::browser::Rect;
 use crate::senses::{Picture, Screen, paint_over};
 use crate::shell::{Hand, WorkScreen};
 
 /// The bubble throws a shadow and may still be growing.
 const MARGIN: f64 = 6.0;
+
+/// Another screen than the one that is worked on. Looked at until the work moves.
+#[derive(Debug, Clone)]
+pub struct Elsewhere {
+    screen: WorkScreen,
+    /// Where the work was at the time.
+    work: String,
+}
 
 pub struct Sight {
     pub screen: Screen,
@@ -21,6 +32,27 @@ impl Sight {
             screen,
             shown: Picture::default(),
             asked: Picture::default(),
+        }
+    }
+
+    /// Looks at another screen when the work has moved there, or when the model
+    /// wanted to see it.
+    pub async fn follow(&mut self, doer: &mut Doer) {
+        let Ok(work) = doer.hand.work_screen().await else {
+            return;
+        };
+        let elsewhere = {
+            let mut elsewhere = doer.elsewhere.lock().unwrap();
+            elsewhere.take_if(|it| it.work != work.name);
+            elsewhere.clone()
+        };
+        let now = elsewhere.map_or(work, |it| it.screen);
+        if now == doer.screen {
+            return;
+        }
+        match Screen::watch(&now).await {
+            Ok(screen) => (self.screen, doer.screen) = (screen, now),
+            Err(error) => tracing::warn!("cannot look at the other screen: {error:#}"),
         }
     }
 
@@ -43,6 +75,20 @@ impl Sight {
         }
         self.shown = latest;
         Some(without_bubble(self.shown.to_vec(), hand, screen.area).await)
+    }
+}
+
+impl Doer {
+    /// Turns to the next screen. The sight follows once this is done.
+    pub(super) async fn look_elsewhere(&self) -> Result<()> {
+        let screens = self.hand.screens().await?;
+        ensure!(screens.len() > 1, "yalnızca bu ekran var");
+        let now = screens.iter().position(|it| it.name == self.screen.name);
+        let next = now.map_or(0, |now| (now + 1) % screens.len());
+        let work = self.hand.work_screen().await?.name;
+        let screen = screens[next].clone();
+        *self.elsewhere.lock().unwrap() = Some(Elsewhere { screen, work });
+        Ok(())
     }
 }
 

@@ -16,6 +16,7 @@ pub fn declarations() -> Value {
                 "button": { "type": "STRING", "enum": ["left", "middle", "right"] },
                 "times": { "type": "INTEGER", "description": "Çift tıklama için 2" },
                 "small": { "type": "BOOLEAN", "description": "Hedef küçükse true: simge, ok, kutucuk, ince çubuk, küçük yazı" },
+                "effect": text("Yalnızca geri alınması zor ya da başkasını etkileyen düğmelerde zorunlu: ekranda yazana göre kime ne olacağı, örneğin: Ali sunucudan atılır"),
             }),
             &["x", "y", "what", "small"]
         ),
@@ -97,6 +98,12 @@ pub fn declarations() -> Value {
                 "name": text("Uygulamanın adı"),
             }),
             &["name"]
+        ),
+        tool(
+            "other_screen",
+            "Birden çok ekran varsa öteki ekrana geçer, sonraki görüntüler oradan gelir. Aranan şey bu ekranda yoksa kullan: üst çubuk, sistem tepsisi, başka bir pencere.",
+            json!({}),
+            &[]
         ),
         tool(
             "open_address",

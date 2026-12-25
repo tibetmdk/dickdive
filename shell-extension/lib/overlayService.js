@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {frontWindow, openApp, runningApps, workScreen} from './apps.js';
+import {frontWindow, openApp, runningApps, screens, workScreen} from './apps.js';
 import {takeCloseup} from './closeup.js';
 import {insertText} from './dictation.js';
 import {pressKeys} from './keyboard.js';
@@ -93,6 +93,9 @@ const INTERFACE = `
       <arg type="d" direction="out" name="y"/>
       <arg type="d" direction="out" name="width"/>
       <arg type="d" direction="out" name="height"/>
+    </method>
+    <method name="Screens">
+      <arg type="a(sdddd)" direction="out" name="screens"/>
     </method>
     <method name="Highlight">
       <arg type="d" direction="in" name="x"/>
@@ -236,6 +239,10 @@ export class OverlayService {
     WorkScreen() {
         const {connector, x, y, width, height} = workScreen();
         return [connector, x, y, width, height];
+    }
+
+    Screens() {
+        return screens().map(({connector, x, y, width, height}) => [connector, x, y, width, height]);
     }
 
     Highlight(x, y, width, height, note) {

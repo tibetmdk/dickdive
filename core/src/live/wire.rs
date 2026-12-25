@@ -35,7 +35,40 @@ pub enum Event {
     TurnOver,
 }
 
-pub fn setup(model: &str) -> Value {
+/// Without this, short words are taken for Spanish or German ones.
+const LANGUAGE: &str = "tr-TR";
+/// Things often said, which are easily misheard.
+const OFTEN_SAID: [&str; 22] = [
+    "Brave",
+    "YouTube",
+    "Discord",
+    "Steam",
+    "tarayıcı",
+    "sekme",
+    "terminal",
+    "geri aç",
+    "geri gel",
+    "biraz daha",
+    "aşağı kaydır",
+    "yukarı kaydır",
+    "sustur",
+    "sesini aç",
+    "sağırlaştır",
+    "mikrofonumu kapat",
+    "tam ekran yap",
+    "simge durumuna küçült",
+    "kaydet",
+    "gönder",
+    "evet",
+    "hayır",
+];
+
+/// `names` are likely to be said as well, such as those of the open applications.
+pub fn setup(model: &str, names: &[String]) -> Value {
+    let words: Vec<&str> = OFTEN_SAID
+        .into_iter()
+        .chain(names.iter().map(String::as_str))
+        .collect();
     json!({ "setup": {
         "model": format!("models/{model}"),
         "generationConfig": {
@@ -45,7 +78,7 @@ pub fn setup(model: &str) -> Value {
         },
         "systemInstruction": { "parts": [{ "text": INSTRUCTIONS }] },
         "tools": [{ "functionDeclarations": tools::declarations() }],
-        "inputAudioTranscription": {},
+        "inputAudioTranscription": { "languageCodes": [LANGUAGE], "customVocabulary": words },
         "outputAudioTranscription": {},
         "contextWindowCompression": {
             "triggerTokens": MOST_REMEMBERED,

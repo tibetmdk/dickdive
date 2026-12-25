@@ -30,9 +30,9 @@ Fare tektir ve önce senindir: sen oynatırken asistan bekler. Çalışırken im
 
 Top beklerken mavi, çalışırken sarıdır; iş bitince parlayıp maviye döner, ayrıca
 haber vermez. Kırmızıysa onayını bekliyordur: "evet" ya da "hayır" diyebilir veya
-düğmelere basabilirsin. Yazarak verdiğin isteklerde mikrofon kapalıdır.
+düğmelere basabilirsin. "Hayır, önce şunu yap" dersen onu yapar. Yazarak verdiğin isteklerde mikrofon kapalıdır.
 
-Silme, gönderme, ödeme ve tanımadığı karmaşık adresleri açma öncesinde onay
+Silme, gönderme, ödeme, birini atma ya da engelleme ve tanımadığı karmaşık adresleri açma öncesinde onay
 ister. İstemediğin bir şeyi kaydedecekse ya da sekme kapatacaksa da sorar.
 Tanıdığı şifre alanlarına yazmaz.
 

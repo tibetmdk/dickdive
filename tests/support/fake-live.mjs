@@ -9,7 +9,7 @@ import { startSocketServer } from "./web-socket.mjs";
  * model hear further words, and `act` makes it do something out of turn.
  */
 export async function startFakeLive(replies) {
-  const seen = { requests: [], outcomes: [], pictures: 0, picture: null, sounds: 0, notes: [], blind: [], key: null };
+  const seen = { requests: [], outcomes: [], pictures: 0, picture: null, sounds: 0, notes: [], blind: [], key: null, setup: null };
   // How long the model thinks before each step.
   const handle = { delay: 0 };
   let say;
@@ -42,7 +42,10 @@ export async function startFakeLive(replies) {
     }
 
     return ({ setup, clientContent, realtimeInput, toolResponse }) => {
-      if (setup) return send({ setupComplete: {} });
+      if (setup) {
+        seen.setup = setup;
+        return send({ setupComplete: {} });
+      }
       if (clientContent) {
         const { parts } = clientContent.turns[0];
         // Something to know, not something to do.
@@ -96,4 +99,5 @@ export const setMedia = (action, args) => call("set_media", { action, ...args })
 export const write = (text) => call("type_text", { text });
 export const press = (keys, effect) => call("press_keys", { keys, effect });
 export const openApp = (name) => call("open_app", { name });
+export const otherScreen = () => call("other_screen", {});
 export const finish = (answer) => call("finish", { answer });

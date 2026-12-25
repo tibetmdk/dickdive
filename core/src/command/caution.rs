@@ -1,6 +1,7 @@
 //! Decides which deeds on the screen need the person's word first. The model has
 //! no say in this, because what is on the screen could talk it into something.
 
+use super::click::question_about_click;
 use super::matching::fold;
 use super::risk::{is_risky_address, question_at};
 use crate::browser::Focus;
@@ -85,7 +86,9 @@ impl Surroundings {
 /// Returns the question to ask when a deed may be hard to undo.
 pub fn question(deed: &Deed, place: &Surroundings) -> Option<String> {
     match deed {
-        Deed::Click { what, .. } => question_at(what, place.found.as_deref()),
+        Deed::Click { what, effect, .. } => {
+            question_about_click(what, effect.as_deref(), place.found.as_deref())
+        }
         Deed::SetSlider { what, .. } => question_at(what, place.found.as_deref()),
         Deed::Drag { what, .. } => question_at(what, None),
         Deed::Type { text } => (place.in_terminal() && text.contains(['\n', '\r']))
@@ -99,6 +102,7 @@ pub fn question(deed: &Deed, place: &Surroundings) -> Option<String> {
         | Deed::SetSystem { .. }
         | Deed::SetMedia { .. }
         | Deed::OpenApp { .. }
+        | Deed::OtherScreen
         | Deed::Draw { .. }
         | Deed::Wait { .. }
         | Deed::Finish { .. } => None,
@@ -267,6 +271,7 @@ mod tests {
             button: crate::live::Button::Left,
             times: 1,
             small: false,
+            effect: None,
         };
         let mut place = place(BROWSER_CLASS, None, None);
         assert_eq!(question(&click, &place), None);

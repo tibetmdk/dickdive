@@ -72,7 +72,7 @@ impl Commander {
 
     /// Takes a yes or no when that is what is waited for.
     pub fn settle_question(&self, text: &str) -> bool {
-        self.live.consent.settle(text)
+        self.live.consent.settle(text).is_some()
     }
 
     /// Runs a command and returns the answer, which is also shown in the bubble.
@@ -185,7 +185,7 @@ impl Commander {
 
     /// Gets ready for a request that is probably about to come.
     pub fn prepare(&self) {
-        self.live.prepare();
+        self.live.prepare(self.overlay.hand());
         if let Ok(model) = self.model.clone() {
             tokio::spawn(async move { model.warm_up().await });
         }

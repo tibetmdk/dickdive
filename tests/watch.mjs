@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { startAssistant } from "./support/assistant.mjs";
-import { click, finish, openApp, press as keys, startFakeLive, write } from "./support/fake-live.mjs";
+import { click, finish, openApp, otherScreen, press as keys, startFakeLive, write } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
 import { clickPointer, evaluate, movePointer, press, screenshot } from "./support/shell.mjs";
 
@@ -283,6 +283,47 @@ const tests = {
     if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-watch-yellow.png`);
     assert.equal(await running, "Tamam");
     await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go by itself");
+  },
+  "throwing somebody out is told in full, and a no can say what is wanted instead": async ({ page }) => {
+    await page.evaluate(`(() => {
+      document.title = "Temiz";
+      const button = document.createElement("button");
+      button.id = "throw"; button.textContent = "At";
+      document.querySelector("main").prepend(button);
+    })()`);
+    const at = click(await placeOf(page, "#throw"), "At");
+    const told = { ...at, args: { ...at.args, effect: "Kedi sunucudan atılır" } };
+    live.replies["*"] = [at, told, finish("Atmadım.")];
+    await press("Control_L", "Alt_L", "v");
+    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
+    assert.match(live.seen.outcomes.at(-1).error, /effect alanına/);
+    assert.equal(await bubble(), "Kedi sunucudan atılır. Yapılsın mı? (“At” düğmesi)");
+    live.say("Hayır hayır hayır hayır hayır. Konuşmadan at sadece.");
+    await until(async () => (await bubble()) === "Atmadım.", "the answer");
+    assert.match(live.seen.outcomes.at(-2).error, /bunun yerine şunu istedi: “.*Konuşmadan at sadece/);
+    assert.match(live.seen.requests.at(-1), /^İstek: Duyulan söz .*Konuşmadan at sadece/);
+    assert.equal(await title(page), "Temiz");
+    await page.evaluate("document.querySelector('#throw').remove()");
+    await press("Control_L", "Alt_L", "v");
+    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+  },
+  "the model can look at the other screen": async ({ ask }) => {
+    assert.ok(live.seen.notes.some((note) => /other_screen/.test(note)));
+    live.replies["öteki ekran"] = [otherScreen(), click({ x: 0.5, y: 0.5 }, "duvar kağıdı"), finish()];
+    await ask("öteki ekran");
+    const [x] = await evaluate("global.get_pointer()");
+    assert.ok(x > 1280, `pointer at ${x}`);
+    // The next request is about the screen in use again.
+    live.replies["bu ekran"] = [{ name: "wait", args: { seconds: 0.2 } }, click({ x: 0.5, y: 0.9 }, "boşluk"), finish()];
+    await ask("bu ekran");
+    assert.ok((await evaluate("global.get_pointer()"))[0] < 1280);
+  },
+  "a request for several things is checked before it ends": async ({ ask }) => {
+    live.replies["bütün pencereleri kapat"] = [{ name: "wait", args: { seconds: 0.2 } }, finish(), finish()];
+    assert.equal(await ask("bütün pencereleri kapat"), "Tamam");
+    assert.match(live.seen.requests.at(-1), /Şu an açık uygulamalar: .*Brave.*Tek tek bak/s);
+    assert.deepEqual(live.seen.setup.inputAudioTranscription.languageCodes, ["tr-TR"]);
+    assert.ok(live.seen.setup.inputAudioTranscription.customVocabulary.some((name) => /Brave Web/.test(name)));
   },
   "no is a no, also aloud": async ({ page }) => {
     await page.evaluate("document.title = 'Temiz'");

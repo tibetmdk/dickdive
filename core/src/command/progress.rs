@@ -1,7 +1,7 @@
 //! Keeps the model on its way through a request: reminds it of what was done,
 //! and notices when it goes round in circles.
 
-use super::doer::presses_enter;
+use super::keys::loading_keys;
 use super::matching::fold;
 use super::queue::{Outcome, told};
 use crate::live::{Call, Deed, Point};
@@ -24,6 +24,24 @@ pub fn next(request: &str, call: &Call, outcome: &Outcome) -> String {
         "İstek: {}\nSon adım: {step}: {result}\n{NEXT}",
         request.trim()
     )
+}
+
+/// Words of requests for more than one thing.
+const SEVERAL: [&str; 6] = ["hepsi", "butun", "tum", "haric", "disinda", "ardindan"];
+
+/// Asked once before a request for several things is taken as done: the model
+/// tends to stop after the first of them.
+pub fn is_all_done(request: &str, apps: &[String]) -> Option<String> {
+    let folded = fold(request);
+    let mut words = folded.split(|letter: char| !letter.is_alphanumeric());
+    let wants_several = words.any(|word| SEVERAL.iter().any(|it| word.starts_with(it)));
+    wants_several.then(|| {
+        format!(
+            "İstek: {}\nŞu an açık uygulamalar: {}.\nKişi birden çok şey istedi. Tek tek bak, hepsi oldu mu? Eksik varsa sıradaki adımı at. Hepsi olduysa finish'i yeniden çağır, yapılamayan varsa answer ile söyle.",
+            request.trim(),
+            apps.join(", ")
+        )
+    })
 }
 
 /// Clicks this close to each other are meant for the same thing.
@@ -65,7 +83,8 @@ pub const MOVED_ON: &str = "yapılmadı: sen karar verirken ekran değişti, ön
 pub struct Circles {
     clicks: Vec<Point>,
     scrolls: usize,
-    entered: bool,
+    /// Keys pressed that make something load.
+    keys: Vec<String>,
     /// Looked again before doing something twice. That is done once.
     is_rechecked: bool,
 }
@@ -80,7 +99,7 @@ impl Circles {
     pub fn is_again(&mut self, deed: &Deed, request: &str) -> bool {
         let is_again = match deed {
             Deed::Click { at, .. } => self.clicks.iter().any(|click| is_same(click, at)),
-            deed => self.entered && presses_enter(deed),
+            deed => loading_keys(deed).is_some_and(|keys| self.keys.contains(&keys)),
         };
         let is_worth_it = is_again && !self.is_rechecked && !wants_repetition(request);
         self.is_rechecked |= is_worth_it;
@@ -89,7 +108,7 @@ impl Circles {
 
     /// Returns why a deed is not carried out when it was done often enough.
     pub fn refuse(&mut self, deed: &Deed, request: &str) -> Option<&'static str> {
-        self.entered |= presses_enter(deed);
+        self.keys.extend(loading_keys(deed));
         if let Deed::Scroll { .. } = deed {
             self.scrolls += 1;
             return (self.scrolls > scrolls_wanted(request)?)
@@ -233,6 +252,14 @@ mod tests {
         assert!(!circles.is_again(&enter, "mesajı gönder"));
         circles.refuse(&enter, "mesajı gönder");
         assert!(circles.is_again(&enter, "mesajı gönder"));
+    }
+
+    #[test]
+    fn checks_requests_for_several_things() {
+        let apps = ["Discord".to_owned(), "Steam".to_owned()];
+        let check = is_all_done("Discord hariç açık bütün uygulamaları kapat", &apps).unwrap();
+        assert!(check.contains("Discord, Steam"));
+        assert!(is_all_done("Discord'u kapat", &apps).is_none());
     }
 
     #[test]

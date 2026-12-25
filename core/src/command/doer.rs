@@ -1,5 +1,6 @@
 //! Carries out what the live model wants done, with the real mouse and keyboard.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -8,10 +9,14 @@ use tokio::time::{Instant, timeout};
 
 use super::aiming::{Aimed, Target, Waiting};
 use super::caution::{Surroundings, question};
-use super::consent::Consent;
+use super::click::question_about_click;
+use super::consent::{Answer, Consent};
+use super::describe::{describe, state_of};
+use super::keys::loading_keys;
 use super::scope::unasked;
+use super::sight::Elsewhere;
 use crate::aim::{Finder, Found};
-use crate::browser::{BrowserLink, Media, Rect};
+use crate::browser::{BrowserLink, Rect};
 use crate::live::{Button, Deed, Point};
 use crate::senses::{EFFECT_STARTS, Picture, Settling};
 use crate::shell::{BROWSER_CLASS, Bubble, Hand, Overlay, WorkScreen};
@@ -20,7 +25,7 @@ use crate::shell::{BROWSER_CLASS, Bubble, Hand, Overlay, WorkScreen};
 const PAGE_ANSWERS: Duration = Duration::from_millis(400);
 const APP_FILLS: Duration = Duration::from_millis(400);
 /// A message that was sent, or a page that was asked for, takes longer to show.
-const ENTER_SHOWS: Duration = Duration::from_millis(600);
+const LOADING_SHOWS: Duration = Duration::from_millis(600);
 /// Until then the question can still be seen in pictures.
 const QUESTION_LEAVES: Duration = Duration::from_millis(300);
 
@@ -55,11 +60,26 @@ pub struct Doer {
     /// Typed, but not sent yet.
     pub typed: Arc<Mutex<Option<String>>>,
     pub previous: Arc<Mutex<Option<Deed>>>,
+    /// The model was asked what comes of a click that may be hard to undo.
+    pub is_explained: Arc<AtomicBool>,
+    /// Set while it looks at another screen than the one being worked on.
+    pub elsewhere: Arc<Mutex<Option<Elsewhere>>>,
 }
 
 impl Doer {
     /// Does one thing and waits until its effect can be seen.
     pub async fn perform(self, deed: Deed, request: &str, settling: Settling) -> Result<Done> {
+        if let Deed::Click {
+            what, effect: None, ..
+        } = &deed
+            && question_about_click(what, None, None).is_some()
+        {
+            // The button may only say "At". The person has to know what that does.
+            ensure!(
+                self.is_explained.swap(true, Ordering::Relaxed),
+                "henüz tıklanmadı: bunu geri almak zor olabilir. Ekranda yazana bak, kime ne olacağını effect alanına yazıp yeniden çağır"
+            );
+        }
         let (deed, target) = match self.take_aim(deed).await? {
             Aimed::At(deed, target) => (deed, target),
             Aimed::Unsure(done) => return Ok(done),
@@ -85,10 +105,18 @@ impl Doer {
             question(&deed, &place).or_else(|| unasked(&deed, place.found.as_deref(), request));
         if let Some(question) = question {
             self.overlay.show(Bubble::Question(question));
-            if !self.consent.wait().await {
+            self.is_explained.store(false, Ordering::Relaxed);
+            let answer = self.consent.wait().await;
+            if answer != Answer::Yes {
                 self.overlay.show(Bubble::Working(String::new()));
                 tokio::time::sleep(QUESTION_LEAVES).await;
-                bail!("kişi buna izin vermedi, vazgeç");
+            }
+            match answer {
+                Answer::Yes => {}
+                Answer::No => bail!("kişi buna izin vermedi, vazgeç"),
+                Answer::Instead(wish) => {
+                    bail!("yapılmadı, kişi bunun yerine şunu istedi: “{wish}”")
+                }
             }
         }
         let person = asked_at.elapsed();
@@ -100,10 +128,9 @@ impl Doer {
         let done = self.carry_out(deed.clone(), target).await?;
         let work = started.elapsed();
         *self.previous.lock().unwrap() = Some(deed.clone());
-        let effect_starts = if presses_enter(&deed) {
-            ENTER_SHOWS
-        } else {
-            EFFECT_STARTS
+        let effect_starts = match loading_keys(&deed) {
+            Some(_) => LOADING_SHOWS,
+            None => EFFECT_STARTS,
         };
         let after = settling.wait(effect_starts).await;
         let screen = started.elapsed() - work;
@@ -168,7 +195,7 @@ impl Doer {
             }
             Deed::Press { keys, .. } => {
                 self.hand.press(&keys).await?;
-                if has_enter(&keys) {
+                if keys.iter().any(|key| key == "enter" || key == "return") {
                     self.typed.lock().unwrap().take();
                 }
             }
@@ -177,6 +204,10 @@ impl Doer {
                 // The window is there, but may still be empty.
                 tokio::time::sleep(APP_FILLS).await;
                 return Ok(format!("{opened} açıldı"));
+            }
+            Deed::OtherScreen => {
+                self.look_elsewhere().await?;
+                return Ok("öteki ekran gösteriliyor".to_owned());
             }
             Deed::OpenAddress { address } => {
                 self.browser.open(&address).await?;
@@ -244,41 +275,5 @@ impl Doer {
             width * self.screen.area.width,
             height * self.screen.area.height,
         )
-    }
-}
-
-pub(super) fn presses_enter(deed: &Deed) -> bool {
-    matches!(deed, Deed::Press { keys, .. } if has_enter(keys))
-}
-
-fn has_enter(keys: &[String]) -> bool {
-    keys.iter().any(|key| key == "enter" || key == "return")
-}
-
-fn state_of(media: &Media) -> String {
-    let playing = if media.paused { "duruyor" } else { "çalıyor" };
-    let sound = match media.muted {
-        true => "sessiz".to_owned(),
-        false => format!("sesi %{:.0}", media.percent),
-    };
-    format!("“{}” {playing}, {sound}", media.title)
-}
-
-/// What the bubble says while it happens.
-fn describe(deed: &Deed) -> String {
-    match deed {
-        Deed::Click { what, .. } => format!("Tıklıyorum: {what}"),
-        Deed::SetSlider { what, value, .. } => format!("{what}: %{:.0}", value * 100.0),
-        Deed::SetSystem { setting, .. } => format!("{} ayarlanıyor", setting.name()),
-        Deed::SetMedia { .. } => "Videoyu ayarlıyorum".to_owned(),
-        Deed::Drag { what, .. } => format!("Sürüklüyorum: {what}"),
-        Deed::Scroll { down: true, .. } => "Aşağı kaydırıyorum".to_owned(),
-        Deed::Scroll { .. } => "Yukarı kaydırıyorum".to_owned(),
-        Deed::Type { text } => format!("Yazıyorum: {text}"),
-        Deed::Press { keys, .. } => format!("Basıyorum: {}", keys.join("+")),
-        Deed::OpenApp { name } => format!("{name} açılıyor"),
-        Deed::OpenAddress { address } => format!("Açıyorum: {address}"),
-        Deed::Draw { note, .. } => note.clone(),
-        Deed::Aim { .. } | Deed::Wait { .. } | Deed::Finish { .. } => "Bekliyorum…".to_owned(),
     }
 }

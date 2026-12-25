@@ -6,13 +6,34 @@ use crate::browser::Element;
 use crate::model::Action;
 
 /// Beginnings of Turkish words, which take suffixes: "sil", "silme", "siliniz".
-const TURKISH_STEMS: [&str; 11] = [
-    "sil", "kaldir", "gonder", "yolla", "odeme", "satin", "siparis", "onayla", "yayinla", "paylas",
+const TURKISH_STEMS: [&str; 17] = [
+    "sil",
+    "kaldir",
+    "gonder",
+    "yolla",
+    "odeme",
+    "satin",
+    "siparis",
+    "onayla",
+    "yayinla",
+    "paylas",
     "havale",
+    "yasakla",
+    "engelle",
+    "uzaklastir",
+    "atilir",
+    "atilacak",
+    "cikaril",
 ];
 
-const WHOLE_WORDS: [&str; 16] = [
+const WHOLE_WORDS: [&str; 22] = [
     "ode",
+    "atar",
+    "cikar",
+    "kick",
+    "ban",
+    "block",
+    "report",
     "delete",
     "remove",
     "send",
@@ -30,6 +51,8 @@ const WHOLE_WORDS: [&str; 16] = [
     "erase",
 ];
 
+/// Kinds of things, as they come after a name: "At düğmesi".
+const KINDS: [&str; 5] = ["dugme", "buton", "button", "secene", "simge"];
 /// Sites whose search addresses may be opened without asking.
 const SEARCH_SITES: [&str; 14] = [
     "google.com",
@@ -74,21 +97,29 @@ pub fn question(action: &Action, element: Option<&Element>) -> Option<String> {
     }
 }
 
-/// The same for a click on something seen in a picture. `what` is the model's
-/// word for it, `found` the name of the element there. Both have to be harmless.
+/// The same for something else that is done to a place in a picture. `what` is the
+/// model's word for it, `found` the name of the element there.
 pub fn question_at(what: &str, found: Option<&str>) -> Option<String> {
     let is_risky = is_risky_name(what) || found.is_some_and(is_risky_name);
     is_risky.then(|| format!("“{what}” tıklansın mı?"))
 }
 
+/// "Sunucudan At" throws somebody out, "Look at this" does not.
+fn ends_in_throwing(name: &str) -> bool {
+    let words = name.split(|letter: char| !letter.is_alphanumeric());
+    let is_kind = |word: &&str| KINDS.iter().any(|kind| word.starts_with(kind));
+    words.rev().find(|word| !word.is_empty() && !is_kind(word)) == Some("at")
+}
+
 /// Asking once too often is fine, so an element without a name is risky too.
-fn is_risky_name(name: &str) -> bool {
+pub fn is_risky_name(name: &str) -> bool {
     let name = fold(name);
     let mut words = name
         .split(|letter: char| !letter.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .peekable();
     words.peek().is_none()
+        || ends_in_throwing(&name)
         || words.any(|word| {
             WHOLE_WORDS.contains(&word) || TURKISH_STEMS.iter().any(|stem| word.starts_with(stem))
         })
@@ -127,6 +158,12 @@ mod tests {
             "Satın al",
             "Send",
             "Pay now",
+            "At",
+            "Sunucudan At",
+            "MilfShaker kullanıcısını at düğmesi",
+            "Engelle",
+            "Yasakla",
+            "Ban",
             "",
         ] {
             assert!(is_risky_name(name), "{name}");
@@ -142,6 +179,9 @@ mod tests {
             "Ara",
             "English",
             "Payment methods",
+            "Look at this",
+            "Atatürk",
+            "Kategoriler",
             "Model",
         ] {
             assert!(!is_risky_name(name), "{name}");

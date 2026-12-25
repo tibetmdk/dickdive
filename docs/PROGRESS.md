@@ -21,6 +21,7 @@
 - [ ] Yeni balon ve topun sesi izlemesi
 - [ ] Yeni nişan alma; kayıtta `found it` satırındaki `off` kaç piksel düzelttiğidir
 - [ ] Balonun modelden gizlenmesi ve döngü freni
+- [ ] Türkçe duyma, öteki ekrana bakma ve atma/engelleme onayı
 - [ ] Konuşarak onay, sessiz bitirme ve topun renkleri
 - [ ] Iskalama denetimi; kayıtta `nothing changed` ve `another window` satırları
 - [ ] Brave'de mıknatıs; 25 Aralık'a kadar eski eklenti yüzünden hiç çalışmamıştı
@@ -69,7 +70,7 @@ piksellik harfi okunamadı ve yanlış yere basmak yerine "yok" dendi.
 - Uygulamaların açılır menüleri düğmelerinin yerini söylemez; orada tahmin ve
   yakınlaştırma kullanılır.
 - Discord ve benzerleri düğmelerinin yerini bildirmez.
-- Benzer sözleri yanlış duyabilir: "sağırlaştır" yerine "sarılaştır".
+- Kısa ve gürültülü sözleri ara sıra yanlış duyar: "geri aç" yerine "garaç".
 - Balonun arkasında kalan düğmeleri model göremez.
 - Video oynarken ekran hep değiştiği için ıskalanan tıklama fark edilmez.
 - Model bazen yapmadığı işe yaptım diyebilir. Pencere ve yazı denetimleri bunu

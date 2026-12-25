@@ -73,7 +73,17 @@ export function frontWindow() {
 /** The screen the person works on: that of the window in front. */
 export function workScreen() {
     const index = global.display.focus_window?.get_monitor() ?? global.display.get_current_monitor();
-    const {x, y, width, height} = Main.layoutManager.monitors[index] ?? Main.layoutManager.primaryMonitor;
+    const {monitors, primaryIndex} = Main.layoutManager;
+    return describeScreen(monitors[index] ? index : primaryIndex);
+}
+
+/** Every screen on the desk. */
+export function screens() {
+    return Main.layoutManager.monitors.map((_monitor, index) => describeScreen(index));
+}
+
+function describeScreen(index) {
+    const {x, y, width, height} = Main.layoutManager.monitors[index];
     const connector = global.backend.get_monitor_manager().get_logical_monitors()
         .find(monitor => monitor.get_number() === index)
         ?.get_monitors()[0].get_connector() ?? '';

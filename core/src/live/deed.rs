@@ -25,6 +25,8 @@ pub enum Deed {
         times: u32,
         /// Too small to be hit by guessing.
         small: bool,
+        /// What comes of it, when that is hard to undo.
+        effect: Option<String>,
     },
     /// Where the target is in the enlarged picture.
     Aim {
@@ -66,6 +68,8 @@ pub enum Deed {
     OpenApp {
         name: String,
     },
+    /// Looks at another screen from now on.
+    OtherScreen,
     OpenAddress {
         address: String,
     },

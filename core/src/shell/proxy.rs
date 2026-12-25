@@ -49,6 +49,9 @@ pub trait Overlay {
 
     /// Name, place and size of the screen the person works on.
     fn work_screen(&self) -> zbus::Result<(String, f64, f64, f64, f64)>;
+
+    /// The same for every screen on the desk.
+    fn screens(&self) -> zbus::Result<Vec<(String, f64, f64, f64, f64)>>;
     fn highlight(&self, x: f64, y: f64, width: f64, height: f64, note: &str) -> zbus::Result<()>;
 
     fn clear_highlight(&self) -> zbus::Result<()>;
