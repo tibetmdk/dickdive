@@ -82,3 +82,4 @@ Brave profili kullanır, açık masaüstüne dokunmaz.
 
 - [Mimari](docs/ARCHITECTURE.md): parçalar ve kararların nedenleri
 - [İlerleme](docs/PROGRESS.md): bitenler, ölçümler ve sıradakiler
+- [Gece raporu](docs/REPORT.md): 25 Aralık'taki hızlandırma, önce ve sonra

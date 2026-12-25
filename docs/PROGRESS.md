@@ -32,7 +32,7 @@
 
 ## Ölçümler
 
-24 Aralık 2026, test ortamı, `gemini-4-live`, ücretsiz hesap:
+24-25 Aralık 2026, test ortamı, `gemini-4-live`, ücretsiz hesap:
 
 | Ne | Süre |
 |---|---|
@@ -40,7 +40,7 @@
 | İstekten ilk tıklamaya | 1,2-2 sn |
 | Her ek adım | 1-2 sn |
 | Söz bitince tıklama kararı | yaklaşık 1 sn |
-| Hesap makinesini açıp hesaplama | 11,7 sn |
+| Hesap makinesini açıp hesaplama | 8 sn; önce 12-26 sn |
 | Açık bir pencereye geçme | 4 sn |
 | Vikipedi'den bir bilgi bulma | 6 sn |
 | Durgun sayfada bir tıklama, sonucuyla | 0,58 sn; önce 0,78 sn |
