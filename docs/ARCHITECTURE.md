@@ -131,6 +131,8 @@ Adlar ve satırlar:
 - Balonun yazıları modele giden görüntüde düz maviyle örtülür (`sight.rs`, 10 ms).
   Model "çeviri önerisini kapat" yazan balonu, kapanmamış öneri sanıp etrafı
   kurcalamıştı.
+- Aranan şey balonun arkasında olabilir. Brave dışında arama başlayınca ya da model
+  "bulunamadı" deyince yazılar çekilip bir kez daha baktırılır (`doubts.rs`).
 - El tıklarken durdurma düğmesi tıklamayı alttaki pencereye geçirir.
 
 **Bitirmek**

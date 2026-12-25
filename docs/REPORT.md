@@ -40,6 +40,24 @@ duran aynı simgelerde bir satır yukarıya basıyordu. Artık Brave her düğme
 yazdığını söylüyor, program doğru satırdakine basıyor ve onay sorusunda satırı da
 gösteriyor. Sonraki 12 silmenin 12'si doğruydu.
 
+## Discord gibi uygulamalar
+
+Discord düğmelerinin yerini kimseye bildirmez. Hesabınla açmadım; aynı deneme sayfalarını,
+düğmelerini bildirmeyen ayrı bir pencerede açarak onu taklit ettim:
+
+| | Önce | Şimdi |
+|---|---|---|
+| Listede doğru satırın simgesine basma | 12'de 4 | 12'de 12 |
+| Balonumuzun arkasında kalan ürünü bulma | 5'te 0 | 7'de 7 |
+| İki ürünü beğenme, kartlar yan yana | 7'de 3 | 4'te 3 |
+
+- Yakından bakarken modelin ilk gösterdiği yer kırmızı çerçeveyle işaretleniyor. Orada
+  yalnızca simgeler göründüğü için bir satır yukarı kayıyordu.
+- Bir şey aranırken balonun yazıları çekiliyor.
+- Kartlarda kalan tek hatada doğru kalplere bastı, sonra beğenileri geri aldı.
+
+"Önce" sütunu bu dalın düzeltmeden önceki hâlidir, `main` burada denenmedi.
+
 ## Ne değişti
 
 **Daha hızlı**
@@ -93,10 +111,11 @@ gösteriyor. Sonraki 12 silmenin 12'si doğruydu.
 
 - Adım süresinin yaklaşık 1 saniyesi modelin kendi süresi. Onu kısaltamıyoruz, yalnızca
   adım sayısını azaltabiliyoruz.
-- Satır bilgisi, sayfada arama ve form doldurma yalnızca Brave'de çalışıyor. Discord'da tahmin ve
-  yakınlaştırma sürüyor.
+- Satır bilgisi, sayfada arama ve form doldurma yalnızca Brave'de çalışıyor. Öteki
+  uygulamalarda tahmin ve yakınlaştırma sürüyor, çubuklar da tahminle ayarlanıyor.
+- Brave dışında yapılan bir beğeniyi ara sıra yeniden basıp geri alabiliyor.
 - Google'ın ücretsiz sınırı dakikalık da işliyor, arka arkaya uzun işlerde dolabilir.
-- Discord, Steam gibi uygulamalar ve gerçek sesin denenmedi.
+- Discord ve Steam'in kendisi ve gerçek sesin denenmedi.
 
 Denemeler Gemini'deki ücretsiz hakkından yedi. Test ortamı bir kez senin ses ayarları
 klasörüne "silence" adlı zararsız bir satır yazdı; artık yazmıyor.

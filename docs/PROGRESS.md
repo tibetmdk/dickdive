@@ -81,7 +81,7 @@ piksellik harfi okunamadı ve yanlış yere basmak yerine "yok" dendi.
   yakınlaştırma kullanılır.
 - Discord ve benzerleri düğmelerinin yerini bildirmez.
 - Kısa ve gürültülü sözleri ara sıra yanlış duyar: "geri aç" yerine "garaç".
-- Balonun arkasında kalan düğmeleri model göremez.
+- Balonun arkasında kalan düğmeleri model göremez; bir şey ararken yazılar çekilir.
 - Model bazen yapmadığı işe yaptım diyebilir. Pencere ve yazı denetimleri bunu
   azaltır, bitirmez.
 - "Müzik durunca bana söyle" gibi beklemeli işleri yapamıyor.
