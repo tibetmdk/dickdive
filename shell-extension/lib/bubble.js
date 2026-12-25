@@ -44,6 +44,11 @@ export class Bubble {
             this._open();
     }
 
+    /** Everything of it, for leaving it out of pictures. */
+    get actor() {
+        return this._view.actor;
+    }
+
     /** Where the orb is, which never stands still. */
     get orbArea() {
         return this._view.orbArea;

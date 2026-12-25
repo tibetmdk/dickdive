@@ -5,7 +5,6 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 
 use super::doer::{Doer, Done};
-use super::sight::without_bubble;
 use crate::aim::{Found, Slider};
 use crate::browser::Rect;
 use crate::live::{Deed, Point};
@@ -179,7 +178,6 @@ impl Doer {
                 return None;
             }
         };
-        let jpeg = without_bubble(jpeg, &self.hand, area).await;
         *self.closeup.lock().unwrap() = Some((area, Arc::new(jpeg.clone())));
         let click = click.clone();
         *self.waiting.lock().unwrap() = Some(Waiting {

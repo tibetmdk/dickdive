@@ -34,6 +34,8 @@ pub fn told(outcome: &Outcome) -> Result<String, String> {
 pub struct Queue {
     waiting: VecDeque<Call>,
     running: Option<BoxFuture<'static, (Call, Outcome)>>,
+    /// What it was started for.
+    underway: Option<Call>,
     /// Done for the current request.
     count: u32,
     circles: Circles,
@@ -60,6 +62,15 @@ impl Queue {
     /// Takes out everything that was not started.
     pub fn clear(&mut self) -> VecDeque<Call> {
         std::mem::take(&mut self.waiting)
+    }
+
+    /// Drops everything, also what is going on. Returns whose answer is still due.
+    pub fn halt(&mut self) -> Vec<Call> {
+        self.running = None;
+        self.is_disowned = false;
+        self.current = None;
+        let underway = self.underway.take();
+        underway.into_iter().chain(self.clear()).collect()
     }
 
     /// Whoever wanted all this is gone. Only what is running goes on.
@@ -120,6 +131,7 @@ impl Queue {
                 refusal = self.object_to(deed, doer, sight, talk).await;
             }
         }
+        self.underway = Some(call.clone());
         let (doer, request) = (doer.clone(), talk.request.clone());
         let view = sight.screen.view();
         self.running = Some(Box::pin(async move {
@@ -206,6 +218,7 @@ impl Queue {
         };
         let finished = running.await;
         self.running = None;
+        self.underway = None;
         finished
     }
 }

@@ -19,6 +19,8 @@
 - [x] **Sayfada arama:** görünmeyen bilgiye kaydırmadan gidilir
 - [x] **Çizim:** resim tek adımda, gerçek fareyle uygulamanın tuvaline çizilir
 - [x] **Gösterme:** çerçeve hedefin kendi kenarlarına oturur
+- [x] **Sesli durdurma:** "dur" deyince iş o an kesilir
+- [x] **Görünmez balon:** model balonu değil, arkasındaki ekranı görür
 - [x] **Refleksler:** yazılan günlük istekler yapay zekâsız ve anında
 
 ## Gerçek oturumda denenecekler
@@ -27,7 +29,7 @@
 - [ ] Yeni hız ve isabet
 - [ ] Yeni balon ve topun sesi izlemesi
 - [ ] Yeni nişan alma; kayıtta `found it` satırındaki `off` kaç piksel düzelttiğidir
-- [ ] Balonun modelden gizlenmesi ve döngü freni
+- [ ] Balonun modelden gizlenmesi, sesli "dur" ve döngü freni
 - [ ] Türkçe duyma, ana ekranda kalma ve atma/engelleme onayı
 - [ ] Konuşarak onay, sessiz bitirme ve topun renkleri
 - [ ] Iskalama denetimi; kayıtta `nothing changed` ve `another window` satırları
@@ -88,7 +90,6 @@ hedefin üstünde. Kalan birinde fiyatın yanındaki düğme çerçevelendi.
   yakınlaştırma kullanılır.
 - Discord ve benzerleri düğmelerinin yerini bildirmez.
 - Kısa ve gürültülü sözleri ara sıra yanlış duyar: "geri aç" yerine "garaç".
-- Balonun arkasında kalan düğmeleri model göremez; bir şey ararken yazılar çekilir.
 - Model bazen yapmadığı işe yaptım diyebilir. Pencere ve yazı denetimleri bunu
   azaltır, bitirmez.
 - "Müzik durunca bana söyle" gibi beklemeli işleri yapamıyor.
@@ -96,6 +97,8 @@ hedefin üstünde. Kalan birinde fiyatın yanındaki düğme çerçevelendi.
 - Çizimler basit çizgi resimlerdir: boyamaz, parçaları bazen üst üste bindirir ve tuvali
   doldurmaz.
 - Ekranın üstüne yalnızca çerçeve koyar, resim çizmez.
+- Excalidraw gibi her şekil için araç seçtiren uygulamalarda çizemiyor: seçili araç
+  kalem değilse çizgiler boşa gider.
 - Oyunlar için uygun değil.
 - Eski yolda Brave'in kenar çubuğu soldaysa çizimler kayar.
 

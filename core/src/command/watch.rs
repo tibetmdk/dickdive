@@ -7,6 +7,7 @@ use anyhow::{Result, anyhow};
 use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until};
 
 use super::doer::{Doer, Done};
+use super::halt::{HALTED, Halt};
 use super::notes::Notes;
 use super::queue::{Outcome, Queue, told};
 use super::sight::Sight;
@@ -39,11 +40,10 @@ pub struct Watch {
     pub(super) has_called: bool,
     /// It was asked whether really everything is done.
     pub(super) is_checked: bool,
-    /// The bubble was taken away for it to see what is behind.
-    pub(super) is_uncovered: bool,
     /// It was asked again for an answer that came in pieces.
     pub(super) is_garbled: bool,
     pub(super) talk: Talk,
+    pub(super) halt: Halt,
     pub(super) reminders: u32,
     active_at: Instant,
     /// Since when the model has had everything it needs for its next step.
@@ -67,8 +67,8 @@ impl Watch {
             is_answered: false,
             has_called: false,
             is_checked: false,
-            is_uncovered: false,
             is_garbled: false,
+            halt: Halt::default(),
             reminders: 0,
             active_at: Instant::now(),
             asked_at: Instant::now(),
@@ -111,6 +111,7 @@ impl Watch {
                         return Ok(Some(answer));
                     }
                 }
+                () = until(self.halt.due()) => self.halt().await,
                 _ = pictures.tick() => self.show_screen().await,
                 sound = listen(&mut self.microphone) => self.hear(&sound?),
                 () = until(self.talk.reply_ends()) => self.is_answered |= self.talk.take_reply(),
@@ -172,6 +173,10 @@ impl Watch {
                 self.link.answer(&call, &Err(reason));
             }
             Event::Said(_) | Event::TurnOver if is_for_us => {}
+            Event::Call(call) if self.halt.is_on => {
+                self.link.answer(&call, &Err(HALTED.to_owned()));
+            }
+            Event::Said(_) | Event::TurnOver if self.halt.is_on => {}
             // The end of a turn may come after its call was already carried out.
             Event::TurnOver if std::mem::take(&mut self.has_called) => {}
             Event::Call(call) if call.name == "finish" => return self.finish(&call).await,
@@ -181,6 +186,12 @@ impl Watch {
             }
             Event::Cancelled(ids) => self.queue.cancel(&ids),
             Event::Heard(words) => {
+                if !is_for_us {
+                    self.halt.hear(&words, self.is_working());
+                    if self.halt.is_on {
+                        return Ok(None);
+                    }
+                }
                 self.talk.hear(&words);
                 self.asked_at = Instant::now();
                 if self.queue.is_busy() {

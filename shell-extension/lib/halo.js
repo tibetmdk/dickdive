@@ -21,6 +21,10 @@ export class Halo {
         addToScreen(this._ring);
     }
 
+    get actor() {
+        return this._ring;
+    }
+
     show() {
         this._ring.remove_all_transitions();
         this._ring.set({opacity: 255, scaleX: 1, scaleY: 1, visible: true});

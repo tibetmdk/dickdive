@@ -39,6 +39,7 @@ const INTERFACE = `
     <method name="SetBusy">
       <arg type="b" direction="in" name="busy"/>
     </method>
+    <method name="Rest"/>
     <method name="Click">
       <arg type="d" direction="in" name="x"/>
       <arg type="d" direction="in" name="y"/>
@@ -189,6 +190,10 @@ export class OverlayService {
             this._hand.rest();
     }
 
+    RestAsync(_args, invocation) {
+        this._serve(invocation, () => this._hand.rest());
+    }
+
     ClickAsync([x, y, button, times], invocation) {
         this._serve(invocation, () => this._hand.click(x, y, button, times));
     }
@@ -222,10 +227,8 @@ export class OverlayService {
     }
 
     CloseupAsync([x, y, width, height], invocation) {
-        this._serve(invocation, () => {
-            this._hand.hideRing();
-            return takeCloseup(x, y, width, height);
-        }, 'ay');
+        const ours = [this._bubble.actor, this._hand.ring];
+        this._serve(invocation, () => takeCloseup(ours, x, y, width, height), 'ay');
     }
 
     PressKeysAsync([names], invocation) {

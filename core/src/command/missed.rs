@@ -7,7 +7,6 @@ use anyhow::{Result, bail};
 
 use super::doer::{Doer, Done};
 use super::effect::loading_keys;
-use super::sight::without_bubble;
 use crate::browser::Rect;
 use crate::live::{Deed, Point};
 use crate::senses::{
@@ -164,7 +163,6 @@ impl Doer {
         let Ok(after) = picture.await else {
             return true;
         };
-        let after = without_bubble(after, &self.hand, area).await;
         let place = Rect {
             x: (spot.0 - COVERED - area.x) / area.width,
             y: (spot.1 - COVERED - area.y) / area.height,

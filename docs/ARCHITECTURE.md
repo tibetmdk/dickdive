@@ -152,12 +152,23 @@ Adlar ve satırlar:
 - Top (`orbEffect.js`) ekran kartında çizilir ve hiç durmaz. Modele giden görüntüde
   üstü sabit bir kareyle örtülür. Yoksa ekran hiç durulmamış görünür: her adım
   0,4 saniye uzar ve her saniye boşuna bir görüntü gider.
-- Balonun yazıları modele giden görüntüde düz maviyle örtülür (`sight.rs`, 10 ms).
-  Model "çeviri önerisini kapat" yazan balonu, kapanmamış öneri sanıp etrafı
-  kurcalamıştı.
-- Aranan şey balonun arkasında olabilir. Brave dışında arama başlayınca ya da model
-  "bulunamadı" deyince yazılar çekilip bir kez daha baktırılır (`doubts.rs`).
+- Balonu yalnızca kişi görür. Modele giden görüntüde onun yerine arkasındaki yer
+  durur (`sight.rs`): GNOME o parçayı iki kare arasında balonsuz bir kez daha boyar
+  (`closeup.js`, 1 ms'den kısa), kişi hiçbir şey fark etmez. Yayının kendisinden tek
+  bir parça çıkarılamaz.
+- Balon görünürken model "çeviri önerisini kapat" yazısını kapanmamış öneri sanmıştı.
+  Maviyle örtülünce de altındaki düğmeleri göremiyordu: Excalidraw'ın araç çubuğu tam
+  oradaydı.
 - El tıklarken durdurma düğmesi tıklamayı alttaki pencereye geçirir.
+
+**Durdurmak**
+
+- Konuşurken "dur", "bırak", "vazgeç" gibi tek başına söylenen bir söz modele
+  bırakılmaz, işi program keser (`halt.rs`, 10 ms'den kısa). Model bunu duyuyor ama
+  önce elindekini bitirmek istiyordu. Yeni bir istek gelene kadar da hiçbir adımı
+  yapılmaz.
+- "Videoyu durdur" bir istektir, işi kesmez. Söz yarım geldiyse ("Dur" + "dur") kısa
+  bir süre devamı beklenir.
 
 **Bitirmek**
 

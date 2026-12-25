@@ -100,7 +100,6 @@ impl Watch {
         self.doer.approved.lock().unwrap().start_over();
         self.doer.screens.lock().unwrap().look_back();
         self.is_checked = false;
-        self.is_uncovered = false;
         self.is_garbled = false;
         self.reminders = 0;
         self.talk.answer(&answer);

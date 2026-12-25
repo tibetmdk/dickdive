@@ -1,14 +1,12 @@
 //! What the model gets to see of the screen: everything but our own bubble.
 
-use std::time::Duration;
-
 use super::doer::Doer;
 use crate::browser::Rect;
-use crate::senses::{Picture, Screen, paint_over};
-use crate::shell::{Bubble, Hand, WorkScreen};
+use crate::senses::{Picture, Screen, paint_over, paste};
+use crate::shell::{Hand, WorkScreen};
 
 /// The bubble throws a shadow and may still be growing.
-const MARGIN: f64 = 6.0;
+const MARGIN: f64 = 24.0;
 
 pub struct Sight {
     pub screen: Screen,
@@ -48,7 +46,7 @@ impl Sight {
     pub async fn look(&mut self, hand: &Hand, screen: &WorkScreen) -> Vec<u8> {
         self.shown = self.screen.latest();
         self.asked = self.shown.clone();
-        without_bubble(self.shown.to_vec(), hand, screen.area).await
+        without_bubble(self.shown.to_vec(), hand, screen).await
     }
 
     /// For in between. Returns nothing when the model has seen it already.
@@ -58,33 +56,53 @@ impl Sight {
             return None;
         }
         self.shown = latest;
-        Some(without_bubble(self.shown.to_vec(), hand, screen.area).await)
+        Some(without_bubble(self.shown.to_vec(), hand, screen).await)
     }
 }
 
-/// Until then the bubble can still be seen in pictures.
-const BUBBLE_LEAVES: Duration = Duration::from_millis(300);
-
-impl Doer {
-    /// Takes our texts away, so that what is behind them can be seen.
-    pub(super) async fn uncover(&self) {
-        let nothing = Bubble::Working(String::new());
-        self.overlay.show_asked("", nothing);
-        tokio::time::sleep(BUBBLE_LEAVES).await;
-    }
-}
-
-/// Paints over the bubble in a picture of a part of the screen.
-pub async fn without_bubble(jpeg: Vec<u8>, hand: &Hand, part: Rect) -> Vec<u8> {
-    let areas = hand.bubble_areas().await.unwrap_or_else(|error| {
-        tracing::debug!("the bubble stays in the picture: {error:#}");
-        Vec::new()
-    });
-    let in_picture = |area: Rect| Rect {
-        x: (area.x - MARGIN - part.x) / part.width,
-        y: (area.y - MARGIN - part.y) / part.height,
-        width: (area.width + 2.0 * MARGIN) / part.width,
-        height: (area.height + 2.0 * MARGIN) / part.height,
+/// Shows what is behind the bubble in a picture of a screen. The person goes on
+/// seeing the bubble.
+async fn without_bubble(jpeg: Vec<u8>, hand: &Hand, screen: &WorkScreen) -> Vec<u8> {
+    let areas = hand.bubble_areas().await.unwrap_or_default();
+    // Where the orb is, a picture lies over the stream.
+    let Some(area) = around(&areas, screen) else {
+        return jpeg;
     };
-    paint_over(jpeg, areas.into_iter().map(in_picture).collect()).await
+    let part = Rect {
+        x: (area.x - screen.area.x) / screen.area.width,
+        y: (area.y - screen.area.y) / screen.area.height,
+        width: area.width / screen.area.width,
+        height: area.height / screen.area.height,
+    };
+    match hand.closeup(area).await {
+        Ok(behind) => paste(jpeg, behind, part).await,
+        Err(error) => {
+            tracing::warn!("cannot look behind the bubble: {error:#}");
+            paint_over(jpeg, vec![part]).await
+        }
+    }
+}
+
+/// All that our bubble takes up on a screen, or nothing when it is on another one.
+fn around(areas: &[Rect], screen: &WorkScreen) -> Option<Rect> {
+    let all = areas.iter().chain([&screen.orb]);
+    let (mut left, mut top) = (f64::MAX, f64::MAX);
+    let (mut right, mut bottom) = (f64::MIN, f64::MIN);
+    for area in all {
+        left = left.min(area.x - MARGIN);
+        top = top.min(area.y - MARGIN);
+        right = right.max(area.x + area.width + MARGIN);
+        bottom = bottom.max(area.y + area.height + MARGIN);
+    }
+    let whole = screen.area;
+    let left = left.max(whole.x).floor();
+    let top = top.max(whole.y).floor();
+    let width = right.min(whole.x + whole.width).ceil() - left;
+    let height = bottom.min(whole.y + whole.height).ceil() - top;
+    (width > 0.0 && height > 0.0).then_some(Rect {
+        x: left,
+        y: top,
+        width,
+        height,
+    })
 }

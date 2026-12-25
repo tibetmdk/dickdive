@@ -55,6 +55,13 @@ impl Hand {
         self.0.click(x, y, button, times).await.map_err(plain)
     }
 
+    /// Lets go of the mouse, whatever it is doing.
+    pub async fn rest(&self) {
+        if let Err(error) = self.0.rest().await {
+            tracing::warn!("the mouse was not let go of: {error}");
+        }
+    }
+
     /// Shows a click without pressing anything.
     pub async fn point(&self, (x, y): (f64, f64)) -> Result<()> {
         self.0.point(x, y).await.map_err(plain)

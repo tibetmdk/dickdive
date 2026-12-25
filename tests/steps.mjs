@@ -67,19 +67,6 @@ const tests = {
     assert.match(live.seen.requests.at(-1), /Son adımın ekranda bir şey değiştirmedi/);
     await page.evaluate("document.querySelector('#dead').remove(); 0");
   },
-  "what may be behind the bubble is looked at before giving up": async ({ ask, page }) => {
-    const login = click(await placeOf(page, "#login"), "Giriş yap");
-    await page.evaluate("document.title = 'Temiz'");
-    live.replies["saklı düğmeye bas"] = [finish("Sayfada böyle bir düğme görünmüyor."), login, finish("Bastım.")];
-    const running = ask("saklı düğmeye bas");
-    await until(() => /altında kalan yer şimdi görünüyor/.test(live.seen.requests.at(-1)), "the second look");
-    assert.equal(await evaluate("ext._bubble._view.asked"), "");
-    assert.equal(await running, "Bastım.");
-    assert.equal(await title(page), "Tıklandı: Giriş yap");
-    // Once is enough.
-    live.replies["olmayana bas"] = [finish("Öyle bir şey yok."), finish("Gerçekten yok.")];
-    assert.equal(await ask("olmayana bas"), "Gerçekten yok.");
-  },
   "text is not lost when something covers its field": async ({ ask, page }) => {
     const field = await placeOf(page, "[name=q]");
     await page.evaluate(`document.body.insertAdjacentHTML("beforeend", '<div id="cookies" style="position:fixed;inset:0;background:#eee">Çerezler</div>'); 0`);

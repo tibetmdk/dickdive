@@ -184,10 +184,8 @@ impl Doer {
             Deed::FindWords { words } => {
                 let front = self.hand.front_window().await?;
                 if front.class != BROWSER_CLASS {
-                    // It may well be behind our own bubble.
-                    self.uncover().await;
                     bail!(
-                        "bu yalnızca Brave'de olur. Balonun altında kalan yer de şimdi görünüyor: önce yeni görüntüye baştan sona bak, aradığın büyük ihtimalle orada. Yoksa scroll'a steps 8 verip ara"
+                        "bu yalnızca Brave'de olur. Önce görüntüye baştan sona bak, aradığın orada olabilir. Yoksa scroll'a steps 8 verip ara"
                     );
                 }
                 let found = self.browser.find_words(&words).await?;

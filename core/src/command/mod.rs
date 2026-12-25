@@ -20,6 +20,7 @@ mod enough;
 mod eyes;
 mod filling;
 mod habits;
+mod halt;
 mod learn;
 mod listen;
 mod live;

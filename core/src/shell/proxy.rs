@@ -25,6 +25,9 @@ pub trait Overlay {
     /// While busy, Escape stops the assistant wherever the person presses it.
     fn set_busy(&self, busy: bool) -> zbus::Result<()>;
 
+    /// Lets go of the mouse at once. Whatever it was doing fails.
+    fn rest(&self) -> zbus::Result<()>;
+
     /// These use the real mouse and keyboard and end when it is done.
     fn click(&self, x: f64, y: f64, button: u32, times: u32) -> zbus::Result<()>;
     fn point(&self, x: f64, y: f64) -> zbus::Result<()>;

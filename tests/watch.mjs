@@ -1,7 +1,8 @@
 // The assistant working on the screen itself: the real pointer, the real
 // keyboard and real windows, with a stand-in for the model that watches.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -36,29 +37,50 @@ const tests = {
     assert.match(live.seen.requests[1], /^İstek: giriş yap\nŞimdiye kadar yaptıkların:\n1\. “Giriş yap” tıklandı, ekran değişti\nEkranın şimdiki hâli bu\. Önce/);
     assert.equal(live.seen.key, "test-key");
   },
-  "the model does not get to read our own bubble": async ({ ask, page }) => {
+  "the model sees what is behind our bubble, and the person the bubble": async ({ ask, page }) => {
+    // Messages of the desktop come and go in the same place.
+    await evaluate("Main.messageTray.getSources().forEach((source) => source.destroy());");
+    await until(() => evaluate("!Main.messageTray._banner"), "the messages to go");
     // The bubble has to say something while the picture is taken.
     live.replies["öneriyi kapat"] = [{ name: "wait", args: { seconds: 0.3 } }, { name: "wait", args: { seconds: 2 } }];
     const running = ask("öneriyi kapat");
     await until(() => live.seen.requests.at(-1).startsWith("İstek: öneriyi kapat"), "the second picture");
-    const areas = await evaluate("globalThis.areas = ext._bubble.areas; areas");
-    assert.equal(areas.length, 2);
-    if (process.env.SCREENSHOT) writeFileSync(`${process.env.SCREENSHOT}-seen.jpg`, Buffer.from(live.seen.picture, "base64"));
-    const others = await page.evaluate(`(async () => {
-      const image = await createImageBitmap(await (await fetch("data:image/jpeg;base64,${live.seen.picture}")).blob());
-      const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d");
-      canvas.drawImage(image, 0, 0);
-      const scale = image.width / 1280;
-      return ${JSON.stringify(areas)}.map(({ x, y, width, height }) => {
-        const { data } = canvas.getImageData(x * scale, y * scale, width * scale, height * scale);
-        let others = 0;
-        for (let i = 0; i < data.length; i += 4) others += Math.abs(data[i] - 73) + Math.abs(data[i + 1] - 157) + Math.abs(data[i + 2] - 232) > 40;
-        return others;
-      });
-    })()`);
-    assert.deepEqual(others, areas.map(() => 0));
+    const areas = await evaluate("globalThis.areas = [...ext._bubble.areas, ext._bubble.orbArea]; areas");
+    assert.equal(areas.length, 3);
+    const seen = live.seen.picture;
+    const shot = async (name) => {
+      const file = join(tmpdir(), `dickdive-${process.pid}-${name}.png`);
+      await screenshot(file);
+      const picture = readFileSync(file, "base64");
+      rmSync(file);
+      return picture;
+    };
+    const withBubble = await shot("with");
     await press("Escape");
     await running;
+    await until(async () => !(await evaluate("ext._bubble._view.actor.visible")), "the bubble to go", 100);
+    const without = await shot("without");
+    /** How much of these areas looks different, in parts of a hundred. Small, because letters are shrunk in their own way. */
+    const difference = (one, other) => page.evaluate(`(async () => {
+      const [a, b] = await Promise.all([${JSON.stringify(one)}, ${JSON.stringify(other)}].map(async (data) => {
+        const image = await createImageBitmap(await (await fetch("data:image/png;base64," + data)).blob());
+        const canvas = new OffscreenCanvas(256, 144).getContext("2d");
+        canvas.imageSmoothingQuality = "high";
+        canvas.drawImage(image, 0, 0, 256, 144);
+        return canvas;
+      }));
+      return Math.max(...${JSON.stringify(areas)}.map(({ x, y, width, height }) => {
+        const [one, other] = [a, b].map((it) => it.getImageData(x / 5, y / 5, width / 5, height / 5).data);
+        let count = 0;
+        for (let i = 0; i < one.length; i += 4) count += Math.abs(one[i] - other[i]) + Math.abs(one[i + 1] - other[i + 1]) + Math.abs(one[i + 2] - other[i + 2]) > 120;
+        return (400 * count) / one.length;
+      }));
+    })()`);
+    if (process.env.SCREENSHOT) writeFileSync(`${process.env.SCREENSHOT}-seen.jpg`, Buffer.from(seen, "base64"));
+    const [toModel, toPerson] = [await difference(seen, without), await difference(withBubble, without)];
+    assert.ok(toModel < 3, `${toModel}% of it looks different to the model`);
+    assert.ok(toPerson > 20, "the person did not see the bubble");
+    return `${toModel.toFixed(1)}% differs for the model, ${toPerson.toFixed(0)}% for the person`;
   },
   "what happened can be looked up later": async ({ journal }) => {
     const day = join(journal, readdirSync(journal)[0]);

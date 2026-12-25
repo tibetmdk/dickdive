@@ -56,6 +56,28 @@ const tests = {
     await sleep(300);
     assert.ok(live.seen.sounds - sounds < 2, "the microphone is still on");
   },
+  "a spoken stop ends the work at once, whatever the model still wants": async ({ page }) => {
+    const place = await placeOf(page, "#login");
+    live.replies["*"] = [{ name: "wait", args: { seconds: 10 } }];
+    await press("Control_L", "Alt_L", "v");
+    await until(async () => (await bubble()) === "Bekliyorum…", "the work to begin", 80);
+    await page.evaluate("document.title = 'Temiz'");
+    const started = performance.now();
+    live.say("Dur.");
+    await until(async () => (await bubble()) === "Durdum.", "the stop");
+    const took = Math.round(performance.now() - started);
+    live.act(click(place, "Giriş yap"));
+    await until(() => live.seen.outcomes.at(-1).name === "click", "the click to be refused");
+    assert.match(live.seen.outcomes.at(-1).error, /kişi durdurdu/);
+    assert.equal(await title(page), "Temiz");
+    // It still listens, and does what is asked for next.
+    live.say("Giriş yap.");
+    live.act(click(place, "Giriş yap"));
+    await until(async () => (await title(page)) === "Tıklandı: Giriş yap", "the click");
+    await press("Control_L", "Alt_L", "v");
+    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    return `${took} ms`;
+  },
   "a lost connection is made again, and the work goes on": async ({ ask, page }) => {
     await page.evaluate("document.title = 'Temiz'");
     const goOn = (step) => `İstek: uzun iş\n${step}Ekranın şimdiki hâli bu. Bağlantı koptu ve yeniden kuruldu, isteğin bir kısmı yapılmış olabilir. Görüntüye bak: olduysa finish'i çağır, olmadıysa kaldığın yerden devam et.`;
@@ -65,12 +87,15 @@ const tests = {
     live.replies["uzun iş"] = [click(place, "Giriş yap"), finish()];
     live.replies[goOn("")] = [click(place, "Giriş yap"), finish("Kaldığım yerden bitirdim.")];
     const { connections } = live.seen;
+    const before = live.seen.outcomes.length;
     let running = ask("uzun iş");
     await until(() => live.seen.requests.at(-1) === "uzun iş", "the request");
     live.drop();
     assert.equal(await running, "Kaldığım yerden bitirdim.");
     assert.equal(await title(page), "Tıklandı: Giriş yap");
     assert.ok(live.seen.connections > connections);
+    // The answer is shown a moment before the model hears that it was.
+    await until(() => live.seen.outcomes.length === before + 2, "the end of the first one");
     // Lost while something is being done: the new model hears how that went.
     live.delay = 0;
     live.replies["uzun iş"] = [{ name: "wait", args: { seconds: 1.5 } }];
