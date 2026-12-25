@@ -166,6 +166,21 @@ const tests = {
     await running;
     assert.equal(await title(page), "Silindi: Banka");
   },
+  "a button is known by its very name and by its sign, wherever it is": async ({ ask, page }) => {
+    const button = (text, left, top, title = "") => `<button title="${title}" onclick="document.title = 'Basıldı: ${text}'" style="position:absolute;left:${left}px;top:${top}px;height:28px">${text}</button>`;
+    // The model remembers the name, but not the place.
+    await put(page, button("Sepete ekle", 10, 10) + button("Listeye ekle", 300, 150));
+    const wrong = onScreen(...(await fromPage(500 + 40, 250 + 24)));
+    live.replies["listeye koy"] = [click(wrong, "Listeye ekle"), finish("Koydum.")];
+    await ask("listeye koy");
+    assert.equal(await title(page), "Basıldı: Listeye ekle");
+    // The page calls it by its title, the model by what it looks like.
+    await put(page, button("⋮", 10, 10, "Diğer") + button("⚙", 60, 10, "Tercihler"));
+    const beside = onScreen(...(await fromPage(500 + 20, 250 + 24)));
+    live.replies["ayarları aç"] = [clickSmall(beside, "ayarlar simgesi"), finish("Açtım.")];
+    await ask("ayarları aç");
+    assert.equal(await title(page), "Basıldı: ⚙");
+  },
   "clicking the same thing again and again is stopped": async ({ ask, page }) => {
     await putCanvas(page);
     const place = onScreen(...(await fromPage(500 + 100, 250 + 100)));

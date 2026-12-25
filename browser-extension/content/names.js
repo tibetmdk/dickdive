@@ -14,6 +14,11 @@ globalThis.dickdive ??= {};
     TEXTAREA: "textbox",
   };
 
+  /** Letters without case and accents, so that "Çalışma" and "calisma" are the same. */
+  function fold(text) {
+    return text.toLocaleLowerCase("tr").replaceAll("ı", "i").normalize("NFD").replace(/\p{M}/gu, "");
+  }
+
   function clean(text) {
     return (text ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_NAME_LENGTH);
   }
@@ -51,8 +56,11 @@ globalThis.dickdive ??= {};
       element.name,
     ];
     const names = candidates.map((text) => clean(text || "")).filter(Boolean);
-    // The title of a button says more than the sign on it.
-    return names.find((name) => HAS_WORDS.test(name)) ?? names[0] ?? (isField ? "" : iconHint(element));
+    const inWords = names.find((name) => HAS_WORDS.test(name));
+    if (!inWords) return names[0] ?? (isField ? "" : iconHint(element));
+    // The title of a button says more than the sign on it, but people see the sign.
+    const sign = isField ? "" : clean(element.innerText);
+    return sign && !HAS_WORDS.test(sign) ? `${inWords} ${sign}` : inWords;
   }
 
   function roleOf(element) {
@@ -64,5 +72,5 @@ globalThis.dickdive ??= {};
     return "textbox";
   }
 
-  Object.assign(globalThis.dickdive, { nameOf, roleOf });
+  Object.assign(globalThis.dickdive, { fold, nameOf, roleOf });
 })();

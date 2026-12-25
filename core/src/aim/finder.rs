@@ -70,7 +70,7 @@ impl Finder {
     /// Returns nothing when nobody knows what is there. `about` is all that is said
     /// about the click.
     pub async fn find(&self, at: Spot, what: &str, about: &str, small: bool) -> Option<Found> {
-        let (targets, nodes): (Vec<_>, Vec<_>) = self.around(at).await.into_iter().unzip();
+        let (targets, nodes): (Vec<_>, Vec<_>) = self.around(at, what).await.into_iter().unzip();
         let chosen = choose(&targets, at, what).filter(|it| !small || pins_down(it, what));
         let names: Vec<&str> = targets.iter().map(|it| it.name.as_str()).collect();
         tracing::debug!(
@@ -103,14 +103,14 @@ impl Finder {
 
     /// The same button in another row, when a place is in the wrong one.
     pub async fn right_row(&self, at: Spot, about: &str) -> Option<Spot> {
-        let (targets, _): (Vec<_>, Vec<_>) = self.around(at).await.into_iter().unzip();
+        let (targets, _): (Vec<_>, Vec<_>) = self.around(at, "").await.into_iter().unzip();
         let there = at_place(&targets, at)?;
         let right = in_right_row(&targets, there, about);
         (right != there).then(|| spot_on(right, at))
     }
 
     pub async fn find_slider(&self, at: Spot, what: &str) -> Result<Slider> {
-        let (targets, nodes): (Vec<_>, Vec<_>) = self.around(at).await.into_iter().unzip();
+        let (targets, nodes): (Vec<_>, Vec<_>) = self.around(at, "").await.into_iter().unzip();
         let target = choose_slider(&targets, at, what)
             .context("burada yerini bildiren bir çubuk yok, click ya da drag ile dene")?;
         Ok(Slider {
@@ -149,14 +149,14 @@ impl Finder {
             height,
         } = slider.target.area;
         let middle = (x + width / 2.0, y + height / 2.0);
-        let around = self.around(middle).await;
+        let around = self.around(middle, "").await;
         let targets: Vec<Target> = around.into_iter().map(|(target, _)| target).collect();
         let same = choose_slider(&targets, middle, &slider.target.name)?;
         same.track.map(|track| track.value)
     }
 
-    async fn around(&self, at: Spot) -> Vec<(Target, Option<Node>)> {
-        match timeout(ANSWERS, self.ask(at)).await {
+    async fn around(&self, at: Spot, what: &str) -> Vec<(Target, Option<Node>)> {
+        match timeout(ANSWERS, self.ask(at, what)).await {
             Ok(Ok(around)) => around,
             Ok(Err(error)) => {
                 tracing::debug!("nobody knows this place: {error:#}");
@@ -169,7 +169,7 @@ impl Finder {
         }
     }
 
-    async fn ask(&self, at: Spot) -> Result<Vec<(Target, Option<Node>)>> {
+    async fn ask(&self, at: Spot, what: &str) -> Result<Vec<(Target, Option<Node>)>> {
         let view = self.hand.look_at(at).await?;
         if let Some(targets) = view.targets {
             return Ok(targets.into_iter().map(|it| (it, None)).collect());
@@ -180,7 +180,7 @@ impl Finder {
             return Ok(Vec::new());
         }
         if window.class == BROWSER_CLASS {
-            let targets = self.ask_page(&window, at).await?;
+            let targets = self.ask_page(&window, at, what).await?;
             return Ok(targets.into_iter().map(|it| (it, None)).collect());
         }
         let targets = self.apps.around(&window, at).await?;
@@ -190,10 +190,10 @@ impl Finder {
             .collect())
     }
 
-    async fn ask_page(&self, window: &Window, at: Spot) -> Result<Vec<Target>> {
+    async fn ask_page(&self, window: &Window, at: Spot, what: &str) -> Result<Vec<Target>> {
         let layout = self.browser.focus().await?.layout;
         let place = to_page(layout, window.area, at).context("orası sayfada değil")?;
-        let around = self.browser.around(place).await?;
+        let around = self.browser.around(place, what).await?;
         let on_screen = |target: Target| Target {
             area: to_screen(around.layout, window.area, target.area),
             row: target.row,

@@ -1,4 +1,4 @@
-//! What people call the signs on buttons that say nothing in words.
+//! What people call the signs on buttons.
 
 use crate::command::{fold, words_of};
 
@@ -25,16 +25,16 @@ const SIGNS: [(&str, &[&str]); 19] = [
     ("🔊🔉🔈🔇", &["ses", "hoparlor"]),
 ];
 
-/// Whether a button without any words on it is what was meant.
+/// Whether a button with a sign on it is what was meant.
 pub fn is_sign_for(name: &str, what: &str) -> bool {
-    if name.chars().any(char::is_alphabetic) {
-        return false;
-    }
     let what = fold(what);
     let what = words_of(&what);
+    // The line in "E-posta" is no minus.
+    let is_sign = |part: &&str| !part.contains(char::is_alphabetic);
+    let shown: String = name.split_whitespace().filter(is_sign).collect();
     SIGNS.iter().any(|(signs, names)| {
         let is_called = |word: &&str| names.iter().any(|it| word.starts_with(it));
-        name.contains(|sign| signs.contains(sign)) && what.iter().any(is_called)
+        shown.contains(|sign| signs.contains(sign)) && what.iter().any(is_called)
     })
 }
 
@@ -50,6 +50,7 @@ mod tests {
             ("⋮", "üç nokta menüsü"),
             ("⚙️", "Ayarlar simgesi"),
             ("🛒0", "Sepet simgesi"),
+            ("Beğen ♡", "kalp simgesi"),
         ] {
             assert!(is_sign_for(name, what), "{name}: {what}");
         }
@@ -57,6 +58,7 @@ mod tests {
             ("−", "artı butonu"),
             ("♡", "üç nokta"),
             ("Kalp", "kalp"),
+            ("E-posta", "eksi"),
             ("", "artı"),
         ] {
             assert!(!is_sign_for(name, what), "{name}: {what}");

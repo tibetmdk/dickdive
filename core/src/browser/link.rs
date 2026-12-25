@@ -98,10 +98,11 @@ impl BrowserLink {
         self.request("place.name", json!({ "x": x, "y": y })).await
     }
 
-    /// What can be operated around a place on the page in front.
-    pub async fn around(&self, Place { x, y }: Place) -> Result<Around> {
-        self.request("place.around", json!({ "x": x, "y": y }))
-            .await
+    /// What can be operated around a place on the page in front, and whatever is
+    /// called exactly `what`.
+    pub async fn around(&self, Place { x, y }: Place, what: &str) -> Result<Around> {
+        let params = json!({ "x": x, "y": y, "what": what });
+        self.request("place.around", params).await
     }
 
     /// Controls what plays in a tab, or without a name what can be heard.

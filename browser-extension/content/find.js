@@ -1,16 +1,11 @@
 // Finds words on the page, wherever they are, and brings them into view.
 (() => {
-  const { interactiveElements, isRendered, nameOf } = globalThis.dickdive;
+  const { fold, interactiveElements, isRendered, nameOf } = globalThis.dickdive;
 
   const MOST = 4;
   const MOST_BUTTONS = 25;
   const LONGEST = 220;
   const SKIPPED = "script, style, noscript, template, svg, head";
-
-  /** Letters without case and accents, so that "Çalışma" and "calisma" are the same. */
-  function fold(text) {
-    return text.toLocaleLowerCase("tr").replaceAll("ı", "i").normalize("NFD").replace(/\p{M}/gu, "");
-  }
 
   const isInline = (node) =>
     node.nodeType === Node.TEXT_NODE || (node.nodeType === Node.ELEMENT_NODE && getComputedStyle(node).display === "inline");

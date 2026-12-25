@@ -1,11 +1,13 @@
 // Tells what can be operated around a place, for aiming the real mouse.
 (() => {
   const { INTERACTIVE, interactiveElements, deepElementFromPoint, nameOf } = globalThis.dickdive;
-  const { isRendered, hasSize, rowOf } = globalThis.dickdive;
+  const { fold, isRendered, hasSize, rowOf } = globalThis.dickdive;
 
   /** In pixels of the page. What is further away is not what was aimed at. */
   const REACH = 130;
   const MOST = 60;
+  /** No name of a button is longer than this. */
+  const LONGEST = 120;
 
   function distance({ x, y, width, height }, point) {
     return Math.hypot(
@@ -40,12 +42,21 @@
     return { value: Number.isFinite(value) ? value : 0, inset: 0 };
   }
 
-  /** The place is given in fractions of the visible page. */
-  function around(place) {
-    const point = { x: place.x * innerWidth, y: place.y * innerHeight };
+  const isInView = ({ x, y, width, height }) => x + width > 0 && y + height > 0 && x < innerWidth && y < innerHeight;
+
+  /**
+   * The place is given in fractions of the visible page. What is called exactly
+   * `what` is told wherever it can be seen: the model may know the name better.
+   */
+  function around({ x, y, what }) {
+    const point = { x: x * innerWidth, y: y * innerHeight };
+    const wanted = fold(what ?? "").trim();
+    const isWanted = (element) => wanted && element.textContent.length < LONGEST && fold(nameOf(element)) === wanted;
     const targets = [];
     for (const element of interactiveElements(document)) {
-      const near = areasOf(element).filter((area) => distance(area, point) <= REACH);
+      const seen = areasOf(element).filter(isInView);
+      let near = seen.filter((area) => distance(area, point) <= REACH);
+      if (!near.length && seen.length && isWanted(element)) near = seen;
       if (!near.length || !isRendered(element)) continue;
       const area = near.sort((a, b) => distance(a, point) - distance(b, point))[0];
       if (!isOnTop(element, area)) continue;

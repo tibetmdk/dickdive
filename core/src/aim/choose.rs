@@ -9,7 +9,7 @@ type Spot = (f64, f64);
 /// Something meant by its name may be this far from where it was thought to be.
 const REACH: f64 = 60.0;
 /// The very name, when nothing else around has it, counts from further away.
-const FAR: f64 = 200.0;
+const FAR: f64 = 600.0;
 /// Without a name to go by, only a near miss is put right.
 const NEAR_MISS: f64 = 10.0;
 /// Larger things are clicked where the model wants, because it may matter there.
@@ -205,7 +205,7 @@ mod tests {
     fn stays_where_it_is_without_a_better_idea() {
         let buttons = [
             target("Geri", 0.0, 0.0, 30.0, 30.0),
-            target("Ayarlar", 400.0, 0.0, 30.0, 30.0),
+            target("Ayarlar", 800.0, 0.0, 30.0, 30.0),
         ];
         assert_eq!(choose(&buttons, (5.0, 5.0), "ok").unwrap().name, "Geri");
         // Too far away, whatever it is called.
