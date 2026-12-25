@@ -79,6 +79,10 @@ judge() {
     isolated tests/support/shell-session.sh node tests/judge.mjs
 }
 
+staying() {
+    DOCK=1 isolated tests/support/shell-session.sh node tests/staying.mjs
+}
+
 controls() {
     SOUND=1 isolated tests/support/shell-session.sh node tests/controls.mjs
 }
@@ -96,7 +100,7 @@ together() {
 }
 
 together lint core
-[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch screens steps talk aiming drawing judge controls
+[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch screens steps talk aiming drawing judge staying controls
 
 [ "$status" = 0 ] && echo "All checks passed" || echo "Checks failed"
 exit "$status"

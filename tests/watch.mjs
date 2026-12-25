@@ -58,6 +58,7 @@ const tests = {
     const withBubble = await shot("with");
     await press("Escape");
     await running;
+    await evaluate("ext._bubble.putAway();");
     await until(async () => !(await evaluate("ext._bubble._view.actor.visible")), "the bubble to go", 100);
     const without = await shot("without");
     /** How much of these areas looks different, in parts of a hundred. Small, because letters are shrunk in their own way. */

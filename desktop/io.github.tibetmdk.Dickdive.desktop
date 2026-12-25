@@ -6,8 +6,4 @@ Exec=@binary@ run
 Icon=io.github.tibetmdk.Dickdive
 Categories=Utility;
 StartupNotify=false
-Actions=quit;
-
-[Desktop Action quit]
-Name=Kapat
-Exec=@binary@ ask çık
+SingleMainWindow=true

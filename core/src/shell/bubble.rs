@@ -17,6 +17,8 @@ pub enum Bubble {
     Done,
     /// The same, and it goes on listening.
     Ready,
+    /// Nothing is going on, and it waits for the person.
+    Rest,
     /// It hears the person. What it said last stays until they go on.
     Listening { said: String },
 }
@@ -44,6 +46,7 @@ impl Bubble {
             Self::Question(text) => ("question", shorten(text)),
             Self::Done => ("done", String::new()),
             Self::Ready => ("ready", String::new()),
+            Self::Rest => ("rest", String::new()),
             Self::Listening { said } => ("listening", shorten(said)),
         }
     }

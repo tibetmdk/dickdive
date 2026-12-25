@@ -14,6 +14,7 @@ mod course;
 mod describe;
 mod doer;
 mod doubts;
+mod doze;
 mod drawing;
 mod ear;
 mod effect;

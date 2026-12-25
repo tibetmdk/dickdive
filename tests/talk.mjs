@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { asked, bubble, startDesk, title } from "./support/desk.mjs";
 import { aloud, click, finish, press as keys, write, writeInto } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
-import { evaluate, press, screenshot } from "./support/shell.mjs";
+import { evaluate, isResting, screenshot, startListening, stopEverything } from "./support/shell.mjs";
 
 const { live, assistant, placeOf } = await startDesk();
 
@@ -43,15 +43,14 @@ const tests = {
   "speech is heard, carried out, and listened to again": async ({ page }) => {
     await page.evaluate("document.title = 'Temiz'");
     live.replies["*"] = [click(await placeOf(page, "#login"), "Giriş yap"), finish("Tıkladım.")];
-    await press("Control_L", "Alt_L", "v");
+    await startListening();
     await until(async () => (await title(page)) === "Tıklandı: Giriş yap", "the click", 80);
     await until(async () => (await bubble()) === "Tıkladım.", "the answer");
     assert.equal(await asked(), "Duyulan söz");
     live.say("Başka söz");
     await until(async () => (await asked()) === "Başka söz", "the new words");
     assert.equal(await bubble(), "Dinliyorum");
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    await stopEverything();
     const { sounds } = live.seen;
     await sleep(300);
     assert.ok(live.seen.sounds - sounds < 2, "the microphone is still on");
@@ -59,7 +58,7 @@ const tests = {
   "a spoken stop ends the work at once, whatever the model still wants": async ({ page }) => {
     const place = await placeOf(page, "#login");
     live.replies["*"] = [{ name: "wait", args: { seconds: 10 } }];
-    await press("Control_L", "Alt_L", "v");
+    await startListening();
     await until(async () => (await bubble()) === "Bekliyorum…", "the work to begin", 80);
     await page.evaluate("document.title = 'Temiz'");
     const started = performance.now();
@@ -74,8 +73,7 @@ const tests = {
     live.say("Giriş yap.");
     live.act(click(place, "Giriş yap"));
     await until(async () => (await title(page)) === "Tıklandı: Giriş yap", "the click");
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    await stopEverything();
     return `${took} ms`;
   },
   "a lost connection is made again, and the work goes on": async ({ ask, page }) => {
@@ -120,7 +118,7 @@ const tests = {
     live.opening = 1500;
     const { sounds } = live.seen;
     const started = performance.now();
-    await press("Control_L", "Alt_L", "v");
+    await startListening();
     await until(() => evaluate("ext._bubble.isVisible"), "the bubble");
     const shown = performance.now() - started;
     await until(() => live.seen.sounds > sounds, "the first sound", 80);
@@ -131,13 +129,11 @@ const tests = {
     assert.ok(shown < 500, `the bubble came after ${shown} ms`);
     assert.ok(heard > (waited - 600) * 0.8, `${heard} ms of sound after ${waited} ms`);
     await until(async () => (await bubble()) === "Duydum.", "the answer", 80);
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    await stopEverything();
     // Pressed again before it is connected, it ends.
-    await press("Control_L", "Alt_L", "v");
+    await startListening();
     await until(() => evaluate("ext._bubble.isVisible"), "the bubble");
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    await stopEverything();
     live.opening = 0;
     return `the bubble after ${Math.round(shown)} ms`;
   },
@@ -147,20 +143,19 @@ const tests = {
     live.replies["*"] = [
       [click(field, "Mesaj yaz"), keys("enter", "mesajı gönderir")], finish("Gönderdim."),
     ];
-    await press("Control_L", "Alt_L", "v");
+    await startListening();
     await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
     live.say("Ev");
     live.say("et.");
     await until(async () => /Gönderildi/.test(await title(page)), "the message to be sent");
     await until(async () => (await bubble()) === "Gönderdim.", "the answer");
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    await stopEverything();
   },
   "a yes in other words is enough, whatever the model makes of it": async ({ page }) => {
     await page.evaluate("document.title = 'Temiz'");
     const field = await placeOf(page, "[name=message]");
     live.replies["*"] = [[click(field, "Mesaj yaz"), write("selam"), keys("enter", "mesajı gönderir")], finish()];
-    await press("Control_L", "Alt_L", "v");
+    await startListening();
     await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
     await until(() => evaluate("ext._bubble._view._orb._asking > 0.9"), "the orb to turn red");
     if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-watch-red.png`);
@@ -174,14 +169,13 @@ const tests = {
     await until(() => evaluate("ext._bubble._view._orb._kind === 'ready'"), "the end of the work");
     assert.equal(await bubble(), "Dinliyorum");
     await until(() => evaluate("ext._bubble._view._orb._busy < 0.05 && ext._bubble._view._orb._asking < 0.05"), "the orb to be blue");
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    await stopEverything();
     live.replies["bekle"] = [{ name: "wait", args: { seconds: 1 } }, finish()];
     const running = assistant.ask("bekle");
     await until(() => evaluate("ext._bubble._view._orb._busy > 0.9"), "the orb to turn yellow");
     if (process.env.SCREENSHOT) await screenshot(`${process.env.SCREENSHOT}-watch-yellow.png`);
     assert.equal(await running, "Tamam");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go by itself");
+    await until(isResting, "the bubble to rest by itself");
   },
   "what was approved and done is not done again": async ({ ask, page }) => {
     await page.evaluate("document.title = 'Temiz'");
@@ -241,18 +235,19 @@ const tests = {
     const at = click(await placeOf(page, "#throw"), "At");
     const told = { ...at, args: { ...at.args, effect: "Kedi sunucudan atılır" } };
     live.replies["*"] = [at, told, finish("Atmadım.")];
-    await press("Control_L", "Alt_L", "v");
+    await startListening();
     await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
     assert.match(live.seen.outcomes.at(-1).error, /effect alanına/);
     assert.equal(await bubble(), "Kedi sunucudan atılır. Yapılsın mı? (“At” düğmesi)");
     live.say("Hayır hayır hayır hayır hayır. Konuşmadan at sadece.");
     await until(async () => (await bubble()) === "Atmadım.", "the answer");
+    // The answer is shown a moment before the model hears that it was.
+    await until(() => live.seen.outcomes.at(-1).name === "finish", "the end");
     assert.match(live.seen.outcomes.at(-2).error, /bunun yerine şunu istedi: “.*Konuşmadan at sadece/);
     assert.match(live.seen.requests.at(-1), /^İstek: Duyulan söz .*Konuşmadan at sadece/);
     assert.equal(await title(page), "Temiz");
     await page.evaluate("document.querySelector('#throw').remove()");
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    await stopEverything();
   },
   "a request for several things is checked before it ends": async ({ ask }) => {
     live.replies["bütün pencereleri kapat"] = [{ name: "wait", args: { seconds: 0.2 } }, finish(), finish()];
@@ -265,13 +260,12 @@ const tests = {
     await page.evaluate("document.title = 'Temiz'");
     const field = await placeOf(page, "[name=message]");
     live.replies["*"] = [[click(field, "Mesaj yaz"), keys("enter", "mesajı gönderir")], finish("Göndermedim.")];
-    await press("Control_L", "Alt_L", "v");
+    await startListening();
     await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
     live.say("Yok, gönderme.");
     await until(async () => (await bubble()) === "Göndermedim.", "the answer");
     assert.doesNotMatch(await title(page), /Gönderildi/);
-    await press("Control_L", "Alt_L", "v");
-    await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
+    await stopEverything();
   },
 };
 

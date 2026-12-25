@@ -17,6 +17,15 @@ const NOD = 0.16;
 const ROOM = 0.04;
 /** How fast it moves by itself. */
 const PACE = {listening: 1, ready: 1, working: 2.4, question: 1.3};
+/**
+ * After this long without a word it falls asleep, which spares the graphics card.
+ * Until then the screen is watched, and the last picture of a change only comes when
+ * something else moves.
+ */
+const AWAKE_MS = 17000;
+const TIRED = ['rest', 'listening', 'ready', 'answer', 'done'];
+const DROWSY_MS = 700;
+const STILL = 0.01;
 
 /**
  * The face of the assistant. It floats while it waits, hurries while it works,
@@ -43,24 +52,28 @@ export class Orb {
         this._level = 0;
         this._busy = this._asking = this._flash = 0;
         this._loudness = 0;
+        this._pace = 1;
+        this._quietMs = 0;
     }
 
     show(kind) {
         if (kind === 'answer' || kind === 'done')
             this._loudness = 0;
         this._kind = kind;
-        if (!this._timeline.is_playing())
-            this._timeline.start();
+        this._wake();
     }
 
     /** How loud the person is, from 0 to 1. */
     hear(loudness) {
         this._loudness = Math.max(0, (loudness - ROOM) / (1 - ROOM)) ** 0.6;
+        if (this._loudness)
+            this._wake();
     }
 
     /** Says without words that something is done. */
     nod() {
         this._flash = 1;
+        this._wake();
     }
 
     pop() {
@@ -78,7 +91,18 @@ export class Orb {
         this.actor.set_scale(1, 1);
     }
 
+    _wake() {
+        this._quietMs = 0;
+        if (!this._timeline.is_playing())
+            this._timeline.start();
+    }
+
     _move(ms) {
+        this._quietMs += ms;
+        const isTired = TIRED.includes(this._kind) && this._quietMs > AWAKE_MS;
+        this._pace = approach(this._pace, isTired ? 0 : PACE[this._kind] ?? 0.8, ms, DROWSY_MS);
+        if (isTired && this._pace < STILL)
+            this._timeline.stop();
         this._level = approach(this._level, this._loudness, ms, this._loudness > this._level ? RISE_MS : FALL_MS);
         this._busy = approach(this._busy, this._kind === 'working' ? 1 : 0, ms, COLOR_MS);
         this._asking = approach(this._asking, this._kind === 'question' ? 1 : 0, ms, COLOR_MS);
@@ -86,7 +110,7 @@ export class Orb {
             this._fade(ms);
         // Whoever turned animations off still sees that they are heard.
         if (St.Settings.get().enableAnimations)
-            this._phase += ms / 1000 * ((PACE[this._kind] ?? 0.8) + 2 * this._level);
+            this._phase += ms / 1000 * (this._pace + 2 * this._level);
         this._effect.paintWith({
             phase: this._phase, level: this._level,
             busy: this._busy, asking: this._asking, flash: this._flash,

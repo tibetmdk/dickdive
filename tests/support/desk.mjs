@@ -19,6 +19,9 @@ export async function startDesk({ judge } = {}) {
   }, "the window to be in front");
   await sleep(400);
 
+  // The answer to the first question of the test may still be there to read.
+  await evaluate("ext._bubble.dismiss();");
+
   /** Where the middle of an element is, as fractions of the screen. */
   async function placeOf(page, selector) {
     const [x, y] = await page.evaluate(`(() => {

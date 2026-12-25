@@ -13,7 +13,9 @@ const DONE_SECONDS = 1;
 
 /**
  * The bubble at the top of the screen: takes a request, shows what is going on
- * and then the answer. This part decides what happens; the view draws it.
+ * and then the answer. In between it rests there, with a place to write and a
+ * microphone, until the person puts it away. This part decides what happens; the
+ * view draws it.
  */
 export class Bubble {
     constructor({onOpen, onSubmit, onListen, onStop, onDismiss}) {
@@ -22,7 +24,9 @@ export class Bubble {
         this._onListen = onListen;
         this._onDismiss = onDismiss;
         this._grab = null;
-        this._hideTimer = 0;
+        this._timer = 0;
+        /** Whether it stays when there is nothing to show. */
+        this._isWanted = false;
         this._history = new History();
         this._view = new BubbleView({
             onActivate: () => this._submit(this._view.request),
@@ -30,6 +34,9 @@ export class Bubble {
             onMicrophone: () => this._listen(),
             onReply: reply => this._submit(reply),
             onStop,
+            onEntry: () => this._type(),
+            onApproach: onOpen,
+            onClickBeside: () => this._release(),
         });
     }
 
@@ -37,11 +44,14 @@ export class Bubble {
         return this._view.isVisible;
     }
 
+    /** Puts it away, or brings it back. What is going on is not hidden. */
     toggle() {
-        if (this._grab)
-            this.dismiss();
+        if (!this.isVisible)
+            this.rest();
+        else if (this._view.isResting)
+            this.putAway();
         else
-            this._open();
+            this._view.nod();
     }
 
     /** Everything of it, for leaving it out of pictures. */
@@ -63,20 +73,37 @@ export class Bubble {
      * Shows what the person asked for and what the assistant says to it. `kind`
      * is what is going on: "listening", "working", "question", "answer", or
      * without words that something is "done". "ready" means that as well, and
-     * that it goes on listening.
+     * that it goes on listening. A "notice" comes while the assistant is off.
      */
     show(kind, asked, text) {
         // The person is typing the next request; do not disturb them.
         if (this._grab)
             return;
-        this._cancelHide();
+        this._cancelTimer();
         this._view.show(kind, asked, text);
-        if (kind === 'answer')
-            this._hideAfter(Math.max(MIN_ANSWER_SECONDS, Math.ceil(text.length / LETTERS_READ_PER_SECOND)));
+        const readingTime = Math.max(MIN_ANSWER_SECONDS, Math.ceil(text.length / LETTERS_READ_PER_SECOND));
+        if (kind === 'answer' || kind === 'notice')
+            this._after(readingTime, () => this._settle());
         else if (kind === 'done')
-            this._hideAfter(DONE_SECONDS);
+            this._after(DONE_SECONDS, () => this._settle());
         else if (kind === 'question')
-            this._hideAfter(QUESTION_SECONDS);
+            this._after(QUESTION_SECONDS, () => this._settle());
+        else if (kind === 'listening' && text)
+            this._after(readingTime, () => this._view.show('listening', '', ''));
+    }
+
+    /** Waits for the person, unless something is going on already. */
+    rest() {
+        this._isWanted = true;
+        if (!this.isVisible)
+            this._view.show('rest', '', '');
+    }
+
+    putAway() {
+        this._isWanted = false;
+        this._cancelTimer();
+        this._release();
+        this._view.hide();
     }
 
     /** How loud the person is, from 0 to 1. */
@@ -89,24 +116,35 @@ export class Bubble {
         this._view.stepAside(aside);
     }
 
+    /** What was going on is over. */
     dismiss() {
-        this._cancelHide();
         this._release();
-        this._view.hide();
+        this._settle();
         this._onDismiss();
     }
 
     destroy() {
-        this._cancelHide();
+        this._cancelTimer();
         this._release();
         this._view.destroy();
     }
 
-    _open() {
-        this._cancelHide();
+    _settle() {
+        this._cancelTimer();
+        if (this._isWanted)
+            this._view.show('rest', '', '');
+        else
+            this._view.hide();
+    }
+
+    /** Takes the keyboard for as long as the person writes. */
+    _type() {
+        if (this._grab)
+            return;
+        this._cancelTimer();
         this._history.rewind();
-        this._view.request = '';
-        this._view.show('entry', '', '');
+        // Whatever has the keyboard now gets it back in the end, which must not be us.
+        global.stage.set_key_focus(null);
         this._grab = Main.pushModal(this._view.actor, {actionMode: Shell.ActionMode.POPUP});
         this._view.focusEntry();
         this._onOpen();
@@ -119,6 +157,7 @@ export class Bubble {
         // Give the keyboard back first, so the person can go on working.
         this._release();
         this._history.add(text);
+        this._view.request = '';
         this.show('working', text, '');
         this._onSubmit(text);
     }
@@ -131,7 +170,7 @@ export class Bubble {
     _onKeyPress(event) {
         switch (event.get_key_symbol()) {
         case Clutter.KEY_Escape:
-            this.dismiss();
+            this._release();
             return Clutter.EVENT_STOP;
         case Clutter.KEY_Up:
             this._view.request = this._history.older(this._view.request);
@@ -151,20 +190,20 @@ export class Bubble {
         this._grab = null;
     }
 
-    _hideAfter(seconds) {
-        this._hideTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, seconds, () => {
+    _after(seconds, action) {
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, seconds, () => {
             // Somebody still reading keeps the pointer on it.
             if (this._view.isHovered)
                 return GLib.SOURCE_CONTINUE;
-            this._hideTimer = 0;
-            this._view.hide();
+            this._timer = 0;
+            action();
             return GLib.SOURCE_REMOVE;
         });
     }
 
-    _cancelHide() {
-        if (this._hideTimer)
-            GLib.source_remove(this._hideTimer);
-        this._hideTimer = 0;
+    _cancelTimer() {
+        if (this._timer)
+            GLib.source_remove(this._timer);
+        this._timer = 0;
     }
 }

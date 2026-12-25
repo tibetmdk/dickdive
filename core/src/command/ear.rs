@@ -65,6 +65,11 @@ impl Ear {
         self.is_aside = false;
     }
 
+    /// It was quiet for so long that anybody may be spoken to next.
+    pub fn grow_wary(&mut self) {
+        self.is_first = false;
+    }
+
     pub fn end_sentence(&mut self) {
         self.is_over = true;
     }
@@ -124,6 +129,7 @@ impl Watch {
         self.talk.repeats = Some(meant.repeats >= REPEATS);
         // What was typed was not heard at all.
         if self.microphone.is_none() || self.ear.is_first || meant.for_us >= FOR_US {
+            self.hush(true);
             return false;
         }
         tracing::info!("said to somebody else");

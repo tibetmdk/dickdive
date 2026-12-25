@@ -26,7 +26,7 @@ use crate::voice::{Finish, Voice};
 pub(super) const OUT_OF_QUOTA: &str =
     "Gemini'nin dakikalık ücretsiz sınırı doldu. Bir dakika sonra yeniden dene.";
 
-const GREETING: &str = "Hazırım. Ctrl+Alt+Boşluk ile yaz, Ctrl+Alt+V ile konuş.";
+const GREETING: &str = "Hazırım. Balona yaz ya da mikrofona bas.";
 
 #[derive(Clone)]
 pub struct Commander {
@@ -90,10 +90,13 @@ impl Commander {
         if self.settle_question(text) {
             return "Tamam.".to_owned().into();
         }
+        if text.trim().is_empty() {
+            self.overlay.show_asked("", Bubble::Rest);
+            return GREETING.to_owned().into();
+        }
         let started = Instant::now();
         tracing::debug!(text, "request");
         let result = match parse(text) {
-            _ if text.trim().is_empty() => Ok(GREETING.to_owned().into()),
             // Done with the real mouse where possible, like everything else.
             Some(Command::Click(_) | Command::Show(_)) if settings::uses_live() => {
                 self.respond(text).await

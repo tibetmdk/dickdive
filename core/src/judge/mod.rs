@@ -95,6 +95,11 @@ impl Judge {
         }
     }
 
+    pub fn is_set_up(&self) -> bool {
+        self.0.is_some()
+    }
+
+    /// Whether it answers these days.
     pub fn is_there(&self) -> bool {
         self.0.as_ref().is_some_and(|inner| !inner.is_resting())
     }

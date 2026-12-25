@@ -65,6 +65,12 @@ impl Talk {
         }
     }
 
+    /// Nothing has come of it, and nobody waits for that any more.
+    pub fn forget(&mut self) {
+        self.request.clear();
+        self.repeats = None;
+    }
+
     pub fn wants_repetition(&self) -> bool {
         wants_repetition(&self.request, self.repeats)
     }
@@ -72,6 +78,11 @@ impl Talk {
     /// What was asked for before the current request.
     pub fn earlier_request(&self) -> Option<String> {
         self.notes.latest_request()
+    }
+
+    /// The latest few of them, for a model that was not there.
+    pub fn earlier_requests(&self) -> Option<String> {
+        self.notes.recent()
     }
 
     /// When the reply to a question can be taken as complete.
@@ -107,8 +118,7 @@ impl Talk {
             answer
         };
         self.notes.add(&self.request, outcome);
-        self.request.clear();
-        self.repeats = None;
+        self.forget();
         self.answer = Some(answer.to_owned()).filter(|answer| !answer.is_empty());
     }
 

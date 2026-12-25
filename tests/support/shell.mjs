@@ -2,6 +2,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
+import { until } from "./runner.mjs";
+
 const run = promisify(execFile);
 const EXTENSION = "Main.extensionManager.lookup('dickdive@tibetmdk.github.io').stateObj";
 
@@ -28,12 +30,28 @@ const DEVICES = `
   globalThis.testPointer ??= seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
   const now = () => imports.gi.GLib.get_monotonic_time();`;
 
-/** Presses keys together, e.g. press("Control_L", "Alt_L", "space"). */
+/** Presses keys together, e.g. press("Control_L", "Alt_L", "y"). */
 export function press(...names) {
   return evaluate(`${DEVICES}
     const keys = ${JSON.stringify(names)}.map(name => Clutter['KEY_' + name]);
     for (const key of keys) testKeyboard.notify_keyval(now(), key, Clutter.KeyState.PRESSED);
     for (const key of keys.reverse()) testKeyboard.notify_keyval(now(), key, Clutter.KeyState.RELEASED);`);
+}
+
+const PILL = "ext._bubble._view._pill";
+
+/** Whether the bubble waits for the person, with nothing going on. */
+export const isResting = () => evaluate("ext._bubble.isVisible && ext._bubble._view._kind === 'rest'");
+/** Presses a button in the bubble. It has to be there. */
+async function pressButton(name) {
+  await until(() => evaluate(`${PILL}.${name}.mapped`), `the button ${name}`);
+  await evaluate(`${PILL}.${name}.emit('clicked', 1);`);
+}
+export const startListening = () => pressButton("_microphone");
+/** Ends whatever goes on. The bubble stays. */
+export async function stopEverything() {
+  await pressButton("_stop");
+  await until(isResting, "the bubble to rest");
 }
 
 export function movePointer(x, y) {

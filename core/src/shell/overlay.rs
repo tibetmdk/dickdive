@@ -24,6 +24,9 @@ pub struct Overlay {
     busy: watch::Sender<bool>,
 }
 
+/// Quieter than this is the room, not the person. The orb takes it that way too.
+const ROOM: f64 = 0.04;
+
 /// Proof that the assistant is working.
 pub struct Busy(watch::Sender<bool>);
 
@@ -85,7 +88,10 @@ impl Overlay {
 
     /// Moves the orb with the voice of the person.
     pub fn hear(&self, loudness: f64) {
-        self.voice.send_replace(loudness);
+        // The noise of the room moves nothing.
+        let heard = if loudness < ROOM { 0.0 } else { loudness };
+        self.voice
+            .send_if_modified(|shown| std::mem::replace(shown, heard) != heard);
     }
 
     pub fn hide_bubble(&self) {

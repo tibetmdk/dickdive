@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Runs a command inside a throwaway headless GNOME Shell with the extension on.
+# DOCK=1 adds the dock of Ubuntu.
 # Nothing here can reach the real desktop: settings, sockets and both D-Bus
 # buses are private. Start it through dbus-run-session (see scripts/check.sh).
 set -euo pipefail
@@ -17,8 +18,11 @@ unset DISPLAY XDG_SESSION_ID
 
 mkdir -p -m 700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME/gnome-shell/extensions"
 cp -r "$root/shell-extension" "$XDG_DATA_HOME/gnome-shell/extensions/$uuid"
+mkdir -p "$XDG_DATA_HOME/applications"
+sed "s|@binary@|$root/target/debug/dickdive|" "$root/desktop/io.github.tibetmdk.Dickdive.desktop" \
+    >"$XDG_DATA_HOME/applications/io.github.tibetmdk.Dickdive.desktop"
 glib-compile-schemas "$XDG_DATA_HOME/gnome-shell/extensions/$uuid/schemas"
-gsettings set org.gnome.shell enabled-extensions "['$uuid']"
+gsettings set org.gnome.shell enabled-extensions "['$uuid'${DOCK:+, 'ubuntu-dock@ubuntu.com'}]"
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
 
 # The screen is watched through PipeWire. This one does not see any hardware.

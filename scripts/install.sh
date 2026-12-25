@@ -45,6 +45,5 @@ Kuruldu. Son iki adım:
   1. Brave'de brave://extensions sayfasını aç, "Geliştirici modu"nu aç,
      "Paketlenmemiş öğe yükle" ile şu klasörü seç: $PWD/browser-extension
   2. Oturumu kapatıp yeniden aç.
-Sonra uygulamalar menüsünden dickdive'ı aç. Ctrl+Alt+Boşluk ile yaz,
-Ctrl+Alt+V ile konuş.
+Sonra uygulamalar menüsünden dickdive'ı aç. Balona yaz ya da mikrofona bas.
 NEXT

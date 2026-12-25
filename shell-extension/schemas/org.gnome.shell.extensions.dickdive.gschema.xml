@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
   <schema id="org.gnome.shell.extensions.dickdive" path="/org/gnome/shell/extensions/dickdive/">
-    <key name="toggle-bubble" type="as">
-      <default><![CDATA[['<Control><Alt>space']]]></default>
-      <summary>Open or close the command bubble</summary>
-    </key>
-    <key name="speak" type="as">
-      <default><![CDATA[['<Control><Alt>v']]]></default>
-      <summary>Speak a request, or finish speaking</summary>
-    </key>
     <key name="dictate" type="as">
       <default><![CDATA[['<Control><Alt>y']]]></default>
       <summary>Speak, and have it typed into the current application</summary>

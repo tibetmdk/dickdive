@@ -5,7 +5,8 @@
 - [x] **Canlı göz:** ekranı Gemini Live ile izleme, bütün uygulamalarda çalışma
 - [x] **Gerçek imleç:** hareket, tıklama, sürükleme, kaydırma, klavye
 - [x] **Balon:** sesle dalgalanan top, durdurma düğmesi, söz ve cevap ayrı yerde
-- [x] **Konuşma:** dinle, yap, yine dinle; dikte bilgisayarda
+- [x] **Konuşma:** kişi durdurana kadar dinle, yap, yine dinle; dikte bilgisayarda
+- [x] **Hep orada:** balon yerinde bekler, dock'ta görünür ve oradan kapanır
 - [x] **Onay:** gönderme, silme, ödeme ve terminal komutları için
 - [x] **Hız:** her istek taze bağlantıyla başlar, öncekileri kısa nottan bilir
 - [x] **İsabet:** model her adımda net görüntüyü bekler
@@ -31,6 +32,8 @@
 - [ ] Yeni balon ve topun sesi izlemesi
 - [ ] Yeni nişan alma; kayıtta `found it` satırındaki `off` kaç piksel düzelttiğidir
 - [ ] Balonun modelden gizlenmesi, sesli "dur" ve döngü freni
+- [ ] Uzun süre açık dinleme; kayıtta `dozing` ve `awake` satırları
+- [ ] Dock simgesi, noktası ve **Çık**
 - [ ] Jev kararları; kayıtta `judged` satırında sayılar, `said to somebody else` ve `stuck` satırları
 - [ ] Türkçe duyma, ana ekranda kalma ve atma/engelleme onayı
 - [ ] Konuşarak onay, sessiz bitirme ve topun renkleri
@@ -55,7 +58,8 @@
 | Vikipedi'den bir bilgi bulma | 6 sn |
 | Durgun sayfada bir tıklama, sonucuyla | 0,58 sn; önce 0,78 sn |
 | Video oynarken bir tıklama, sonucuyla | 0,67-0,88 sn; önce 1,55 sn |
-| Tuşa basınca balonun gelmesi | yaklaşık 10 ms |
+| Mikrofona basınca balonun dinlemeye geçmesi | yaklaşık 15 ms |
+| Uyuklarken konuşunca ekrana yeniden bakma | yaklaşık 70 ms |
 | Sesi ayarlama, karanlık modu açma | 2 sn; önce 3,5 sn |
 | İş sırasında işlemci yükü, video oynarken | bir çekirdeğin %24'ü; önce %66'sı |
 | Küçük hedefe yakınlaştırarak tıklama | yaklaşık 1,2 sn fazladan |

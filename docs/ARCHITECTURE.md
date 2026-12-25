@@ -13,7 +13,7 @@ gerçek fare ve klavye             |   |                        sekmeler, müzik
 | `core/` | İsteği anlar, yerine getirir, parçaları bağlar |
 | `voice/` | Dikteyi bilgisayarda yazıya çevirir; yalnızca gerektiğinde çalışır |
 | `browser-extension/` | Sayfayı okur ve üzerinde işlem yapar |
-| `shell-extension/` | Gösterir, kısayolları yakalar, fareyi ve klavyeyi kullanır |
+| `shell-extension/` | Gösterir, dock'ta durur, fareyi ve klavyeyi kullanır |
 | `desktop/`, `scripts/` | Menü simgesi, kurulum ve kontroller |
 | `tests/` | Uçtan uca testler; ortak kısımlar `support/` içinde |
 
@@ -111,7 +111,8 @@ Adlar ve satırlar:
   köşeleri yuvarlar.
 - Alanın dört köşesi ve ortası aynı pencerede değilse çizilmez; yoksa fare tuttuğu şeyi
   sürüklerdi.
-- Çizimden sonra ekranda çizgi belirmediyse modele çizilmediği söylenir. JS Paint
+- Çizimden sonra ekranda çizgi belirmediyse modele çizilmediği söylenir. Buna halkasız
+  bir görüntüde bakılır: küçük bir çizim imlecin çevresindeki halkanın altında kalıyordu. JS Paint
   yüklenmemişken boş sayfaya çizip "Tamam" demişti.
 
 **Görmek**
@@ -146,11 +147,31 @@ Adlar ve satırlar:
 - Bir şey yazılmadan ve tuşa basılmadan önce klavye izlenen ekrana alınır. Yoksa ana
   ekrana bakıp Discord'a yazardı.
 
+**Hep orada olmak**
+
+- Mikrofon bir kez açılınca kişi durdurana kadar dinlenir (`doze.rs`). 15 saniye bir şey
+  olmazsa uyuklar: ses gitmeye devam eder, ekran yayını kapanır. Konuşma başlayınca,
+  sözler anlaşılmadan, yayın yeniden açılır (yaklaşık 0,1 saniye); model sözü bitirene
+  kadar ekranı görmüş olur.
+- Uyuklarken modelle bağlantı tazelenir. Uzun hafıza her adımı yavaşlatıyordu,
+  bağlantının ömrü de sınırlıdır. Önceki istekler yeni modele kısaca söylenir.
+- Jev anahtarı yoksa uyuklamaz, dinleme biter: başkasına söyleneni ayıracak kimse yoktur.
+- Tarayıcının sesi, kişinin asistanla konuştuğu anlaşılınca kısılır. Baştan kısılsaydı
+  müzik saatlerce susardı.
+- `Esc` yalnızca iş yapılırken alınır, dinlerken uygulamalarındır.
+- Dock yalnızca penceresi olan uygulamaları bilir, dickdive'ın ise penceresi yoktur.
+  `presence.js` onu çalışanlara ekler, simgesine nokta ve **Çık** verir. Boş bir pencere
+  açmak `Alt+Tab`'da da görünürdü. Dock'un içi değişirse yalnızca nokta ve **Çık** kaybolur.
+- Kilit ekranında eklenti kapanır, kapanırken dinlemeyi de durdurur.
+
 **Balon**
 
+- İş bitince kapanmaz, yazı alanı ve mikrofonla bekler. Yazmak için tıklanınca klavyeyi
+  alır; dışarı tıklamak ya da `Esc` geri verir.
 - Kişinin sözü, yapılan adım ve cevap ayrı alanlardır ve hep birlikte gönderilir;
   biri ötekinin yerine yazılamaz.
-- Top (`orbEffect.js`) ekran kartında çizilir ve hiç durmaz. Modele giden görüntüde
+- Top (`orbEffect.js`) ekran kartında çizilir ve iş sırasında hiç durmaz; 17 saniye ses
+  çıkmazsa uyur, yoksa saatlerce ekranı yeniden boyatırdı. Modele giden görüntüde
   üstü sabit bir kareyle örtülür. Yoksa ekran hiç durulmamış görünür: her adım
   0,4 saniye uzar ve her saniye boşuna bir görüntü gider.
 - Balonu yalnızca kişi görür. Modele giden görüntüde onun yerine arkasındaki yer

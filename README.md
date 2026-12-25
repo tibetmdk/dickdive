@@ -9,14 +9,21 @@ Ubuntu'da (GNOME 50, Wayland) çalışır.
 
 ## Kullanım
 
-Uygulamalar menüsünden **dickdive**'ı aç. Kendiliğinden başlamaz.
+Uygulamalar menüsünden **dickdive**'ı aç; kendiliğinden başlamaz. Balon ekranın üstüne
+gelir ve bekler, simgesi de çalıştığı sürece dock'ta durur.
 
-| Kısayol | Ne yapar |
+| Ne yaparsan | Ne olur |
 |---|---|
-| `Ctrl+Alt+Boşluk` | Yazmak için balonu açar. Yukarı ok önceki istekleri getirir |
-| `Ctrl+Alt+V` | Konuşmayı başlatır: dinler, yapar, yine dinler. Tekrar basınca ya da 15 saniye sessizlikte biter |
-| `Ctrl+Alt+Y` | Dinler ve söylediğini açık olan uygulamaya yazar |
-| `Esc` ya da ■ | Balonu kapatır, dinlemeyi ve yapılan işi durdurur |
+| Mikrofona bas | Dinler, yapar, yine dinler. Sen durdurana kadar sürer |
+| ■ düğmesine ya da iş sırasında `Esc`'ye bas | İş ve dinleme durur, balon yerinde kalır |
+| Balona tıklayıp yaz | İsteğini yapar. Yukarı ok önceki istekleri getirir |
+| Dock simgesine tıkla | Boştaki balonu gizler, bir daha tıklayınca getirir |
+| Dock simgesine sağ tıkla, **Çık** | Uygulamayı kapatır |
+
+Yanındakine ya da telefonda söylediklerine karışmaz (Jev anahtarı gerekir; yoksa 15
+saniye sessizlikte dinlemeyi bırakır). Ekran kilitlenince de dinlemeyi bırakır.
+
+`Ctrl+Alt+Y` dikte eder: söylediğini açık olan uygulamaya yazar.
 
 Normal cümleyle konuş:
 
@@ -37,7 +44,6 @@ Silme, gönderme, ödeme, birini atma ya da engelleme ve tanımadığı karmaş�
 ister. İstemediğin bir şeyi kaydedecekse ya da sekme kapatacaksa da sorar.
 Tanıdığı şifre alanlarına yazmaz.
 
-Kapatmak için simgesine sağ tıklayıp **Kapat**'ı seç ya da `çık` yaz.
 Uçbirimden de çalışır: `dickdive ask bu sayfa ne hakkında`
 
 ## Kurulum
@@ -66,8 +72,9 @@ adımları ekrana yazar. Kaldırmak için: `./scripts/uninstall.sh`
 
 ### Gizlilik
 
-Ekranın ve sesin yalnızca bir istek sürerken Google'a gider. O sırada GNOME üst
-çubukta turuncu paylaşım simgesini gösterir.
+Mikrofonu açtığında, sen durdurana kadar duyulan **bütün ses** Google'a gider. Ekranın
+yalnızca konuşurken ve iş yapılırken gider: 15 saniye sessizlikte durur, sen konuşunca
+yeniden başlar. O sırada GNOME üst çubukta turuncu paylaşım simgesini gösterir.
 
 - Ana ekranında görünen **her şey** gönderilir, bildirimler de. Öteki ekran yalnızca
   oraya geçilirse gönderilir.

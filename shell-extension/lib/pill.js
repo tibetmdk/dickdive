@@ -9,19 +9,27 @@ const PLACEHOLDERS = {
     question: 'Onayını bekliyorum',
 };
 
+/** Whether the person can write or press the microphone then. */
+export function takesRequests(kind) {
+    return ['rest', 'answer', 'done'].includes(kind);
+}
+
 /** The small bar under the orb: what is going on now, or where to write. */
 export class Pill {
-    constructor({onActivate, onKeyPress, onMicrophone, onStop}) {
+    /** `onEntry` is called when the person wants to write, `onApproach` before that. */
+    constructor({onActivate, onKeyPress, onMicrophone, onStop, onEntry, onApproach}) {
         this._entry = new St.Entry({
             styleClass: 'dickdive-entry',
-            hintText: 'Ne yapayım?',
+            hintText: 'Yaz ya da mikrofona bas',
             canFocus: true,
         });
         this._entry.clutterText.connect('activate', onActivate);
         this._entry.clutterText.connect('key-press-event', (_text, event) => onKeyPress(event));
+        this._entry.clutterText.connect('key-focus-in', onEntry);
         this._microphone = new St.Button({
             styleClass: 'dickdive-microphone',
             iconName: 'audio-input-microphone-symbolic',
+            accessibleName: 'Dinle',
             yAlign: Clutter.ActorAlign.CENTER,
         });
         this._microphone.connect('clicked', onMicrophone);
@@ -35,7 +43,16 @@ export class Pill {
         });
         this._stop.connect('clicked', onStop);
 
-        this.actor = new St.BoxLayout({styleClass: 'dickdive-pill', xAlign: Clutter.ActorAlign.CENTER});
+        this.actor = new St.BoxLayout({
+            styleClass: 'dickdive-pill',
+            xAlign: Clutter.ActorAlign.CENTER,
+            reactive: true,
+            trackHover: true,
+        });
+        this.actor.connect('notify::hover', () => {
+            if (this.actor.hover && this._entry.visible)
+                onApproach();
+        });
         for (const child of [this._entry, this._microphone, this._status, this._stop])
             this.actor.add_child(child);
     }
@@ -54,7 +71,7 @@ export class Pill {
     }
 
     show(kind, step) {
-        const isEntry = kind === 'entry';
+        const isEntry = takesRequests(kind);
         this._entry.visible = this._microphone.visible = isEntry;
         this._status.visible = !isEntry;
         this._stop.visible = ['listening', 'ready', 'working'].includes(kind);
@@ -68,6 +85,7 @@ export class Pill {
 
     /** Whether clicks go through to what is behind the button. */
     stepAside(aside) {
-        this._stop.reactive = !aside;
+        for (const part of [this.actor, this._entry, this._entry.clutterText, this._microphone, this._stop])
+            part.reactive = !aside;
     }
 }

@@ -64,7 +64,7 @@ function isInFront(app) {
 
 /** The names of the applications with a window. */
 export function runningApps() {
-    return Shell.AppSystem.get_default().get_running().map(app => app.get_name());
+    return Shell.AppSystem.get_default().get_running().filter(app => app.get_windows().length).map(app => app.get_name());
 }
 
 /** What the keyboard is talking to right now. The class is empty for nothing. */

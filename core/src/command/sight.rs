@@ -25,6 +25,18 @@ impl Sight {
         }
     }
 
+    /// Stops looking, and keeps the last picture.
+    pub fn rest(&mut self) {
+        self.screen.rest();
+    }
+
+    pub async fn wake(&mut self, screen: &WorkScreen) {
+        match Screen::watch(screen).await {
+            Ok(screen) => self.screen = screen,
+            Err(error) => tracing::warn!("cannot look at the screen: {error:#}"),
+        }
+    }
+
     /// Looks at another screen when the work has moved there, or when the model
     /// wanted to see it. Where the person clicks meanwhile does not matter.
     pub async fn follow(&mut self, doer: &mut Doer) {

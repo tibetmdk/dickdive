@@ -7,16 +7,11 @@ import { asked, bubble, startDesk, title } from "./support/desk.mjs";
 import { startFakeJudge } from "./support/fake-judge.mjs";
 import { click, finish } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
-import { evaluate, press } from "./support/shell.mjs";
+import { evaluate, startListening, stopEverything } from "./support/shell.mjs";
 
 const judge = await startFakeJudge();
 const { live, assistant, placeOf } = await startDesk({ judge: judge.url });
 const lastOutcome = () => live.seen.outcomes.at(-1);
-const talk = () => press("Control_L", "Alt_L", "v");
-const hangUp = async () => {
-  await talk();
-  await until(async () => !(await evaluate("ext._bubble.isVisible")), "the bubble to go");
-};
 const isAside = ({ last_words }) => (/Kanka/.test(last_words) ? 0.02 : 0.95);
 
 const tests = {
@@ -25,7 +20,7 @@ const tests = {
     judge.says = { for_us: isAside };
     judge.delay = 200;
     live.replies["*"] = [finish("Merhaba.")];
-    await talk();
+    await startListening();
     await until(async () => (await bubble()) === "Merhaba.", "the first answer", 80);
     await page.evaluate("document.title = 'Temiz'");
     // The model is faster than the judge, and has to wait for it.
@@ -44,23 +39,23 @@ const tests = {
     await until(async () => (await title(page)) === "Tıklandı: Giriş yap", "the click");
     const took = Math.round(performance.now() - started);
     judge.delay = 0;
-    await hangUp();
+    await stopEverything();
     return `the click after ${took} ms`;
   },
   "whoever has just pressed the keys is trusted": async ({ page }) => {
     await page.evaluate("document.title = 'Temiz'");
     judge.says = { for_us: 0 };
     live.replies["*"] = [click(await placeOf(page, "#login"), "Giriş yap"), finish("Tıkladım.")];
-    await talk();
+    await startListening();
     await until(async () => (await title(page)) === "Tıklandı: Giriş yap", "the click", 80);
     await until(async () => (await bubble()) === "Tıkladım.", "the answer");
-    await hangUp();
+    await stopEverything();
   },
   "an aside does not end the work, nor change what it is about": async ({ page }) => {
     await page.evaluate("document.title = 'Temiz'");
     judge.says = { for_us: isAside };
     live.replies["*"] = [{ name: "wait", args: { seconds: 1.5 } }];
-    await talk();
+    await startListening();
     await until(async () => (await bubble()) === "Bekliyorum…", "the work to begin", 80);
     await sleep(100);
     const before = live.seen.requests.length;
@@ -69,7 +64,7 @@ const tests = {
     assert.match(live.seen.requests.at(-1), /^İstek: Duyulan söz\n/);
     live.act(click(await placeOf(page, "#login"), "Giriş yap"));
     await until(async () => (await title(page)) === "Tıklandı: Giriş yap", "the work to go on");
-    await hangUp();
+    await stopEverything();
   },
   "the same is done often only when that was meant": async ({ ask, page }) => {
     await page.evaluate(`document.body.insertAdjacentHTML("afterbegin", '<button id="more" onclick="this.textContent = Number(this.textContent) + 1">0</button>'); 0`);

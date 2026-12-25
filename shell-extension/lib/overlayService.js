@@ -134,22 +134,29 @@ const INTERFACE = `
 
 /** The D-Bus door through which the assistant draws on the screen. */
 export class OverlayService {
-    constructor({bubble, hand, highlight, stopKey}) {
+    constructor({bubble, hand, highlight, stopKey, presence}) {
         this._bubble = bubble;
         this._hand = hand;
         this._highlight = highlight;
         this._stopKey = stopKey;
+        this._presence = presence;
         this._object = Gio.DBusExportedObject.wrapJSObject(INTERFACE, this);
         this._object.export(Gio.DBus.session, OBJECT_PATH);
 
         this._assistant = null;
         this._watch = Gio.bus_watch_name(
             Gio.BusType.SESSION, ASSISTANT, Gio.BusNameWatcherFlags.NONE,
-            (_bus, _name, owner) => (this._assistant = owner),
+            (_bus, _name, owner) => {
+                this._assistant = owner;
+                this._presence.setRunning(true);
+                this._bubble.rest();
+            },
             () => {
                 this._assistant = null;
                 this._stopKey.setActive(false);
                 this._hand.rest();
+                this._presence.setRunning(false);
+                this._bubble.putAway();
             });
     }
 
@@ -158,7 +165,10 @@ export class OverlayService {
     }
 
     ShowBubble(kind, asked, text) {
-        this._bubble.show(kind, asked, text);
+        if (kind === 'rest')
+            this._bubble.rest();
+        else
+            this._bubble.show(kind, asked, text);
     }
 
     HearVoice(loudness) {
@@ -298,6 +308,8 @@ export class OverlayService {
     }
 
     destroy() {
+        // The screen is being locked, and nobody should be listened to then.
+        this.emit('Stopped');
         Gio.bus_unwatch_name(this._watch);
         this._object.unexport();
     }

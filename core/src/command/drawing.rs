@@ -1,11 +1,15 @@
 //! Puts frames around things, and draws pictures with the real pointer.
 
+use std::time::Duration;
+
 use anyhow::{Result, bail, ensure};
 use kurbo::{Affine, BezPath, PathEl, flatten};
+use tokio::time::sleep;
 
 use super::doer::Doer;
 use crate::browser::Rect;
 use crate::live::{Part, Point};
+use crate::senses::is_same;
 
 /// The model draws on a square of this size, wherever that ends up.
 const SIDE: f64 = 1000.0;
@@ -15,6 +19,13 @@ const SMOOTH: f64 = 0.5;
 const STRIDE: f64 = 60.0;
 /// Drawing more than this would take half a minute.
 const MOST_PLACES: usize = 1500;
+
+const NOT_DRAWN: &str = "çizilmedi: ekranda hiçbir çizgi belirmedi. Görüntüye bak: tuval henüz yüklenmediyse wait ile bekle, alan yanlışsa boş tuvali ver, kalem seçili değilse seç. Olmuyorsa çizemediğini finish ile söyle";
+/// Slow applications show the lines a moment later.
+const BETWEEN_LOOKS: Duration = Duration::from_millis(150);
+const LOOKS: u32 = 6;
+/// A line is wider than the way of the pointer.
+const PEN: f64 = 4.0;
 
 /// Drawn without lifting the pointer.
 type Stroke = Vec<Point>;
@@ -37,9 +48,26 @@ impl Doer {
             strokes.iter().map(Vec::len).sum::<usize>() <= MOST_PLACES,
             "çizim çok ayrıntılı, daha az ve daha sade parçayla ver"
         );
+        let place = around(&strokes);
+        let before = self.hand.closeup(place).await;
         self.hand.trace(&strokes).await?;
+        if let Ok(before) = before {
+            self.wait_for_lines(place, &before).await?;
+        }
         let names: Vec<&str> = parts.iter().map(|part| part.name.as_str()).collect();
         Ok(format!("{what} çizildi: {}", names.join(", ")))
+    }
+
+    /// Looks without our own ring, which hides a small drawing. In the pictures of
+    /// the screen everything under it is left out.
+    async fn wait_for_lines(&self, place: Rect, before: &[u8]) -> Result<()> {
+        for _ in 0..LOOKS {
+            sleep(BETWEEN_LOOKS).await;
+            if !is_same(&self.hand.closeup(place).await?, before)? {
+                return Ok(());
+            }
+        }
+        bail!(NOT_DRAWN)
     }
 
     /// Where the pointer is once everything is drawn.
@@ -78,6 +106,21 @@ impl Doer {
             width: area.width * screen.width,
             height: area.height * screen.height,
         }
+    }
+}
+
+fn around(strokes: &[Stroke]) -> Rect {
+    let (mut left, mut top) = (f64::MAX, f64::MAX);
+    let (mut right, mut bottom) = (f64::MIN, f64::MIN);
+    for &(x, y) in strokes.iter().flatten() {
+        (left, top) = (left.min(x - PEN), top.min(y - PEN));
+        (right, bottom) = (right.max(x + PEN), bottom.max(y + PEN));
+    }
+    Rect {
+        x: left,
+        y: top,
+        width: right - left,
+        height: bottom - top,
     }
 }
 

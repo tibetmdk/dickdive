@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use anyhow::{Result, anyhow};
-use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until};
+use tokio::time::{Instant, MissedTickBehavior, interval};
 
 use super::course::Course;
 use super::doer::{Doer, Done};
@@ -16,21 +16,21 @@ use super::sight::Sight;
 use super::talk::{Talk, Wish};
 use super::waiting::{listen, until};
 use crate::live::{Call, Event, Link};
-use crate::senses::{Microphone, Screen, loudness};
-use crate::shell::{Bubble, Overlay};
+use crate::senses::{Microphone, Screen};
+use crate::shell::{Bubble, Busy, Overlay};
 
 /// The model takes no more pictures than this.
 const BETWEEN_PICTURES: Duration = Duration::from_secs(1);
 /// A model that says nothing for this long will not say anything any more.
 const SILENCE: Duration = Duration::from_secs(20);
-/// A conversation ends when nothing was said or done for this long.
+/// A conversation dozes off when nothing was said or done for this long.
 const LULL: Duration = Duration::from_secs(15);
 
 pub struct Watch {
     pub(super) link: Link,
     /// When it had to be made again.
     pub(super) relinked_at: Option<Instant>,
-    sight: Sight,
+    pub(super) sight: Sight,
     pub(super) doer: Doer,
     pub(super) microphone: Option<Microphone>,
     pub(super) queue: Queue,
@@ -49,6 +49,17 @@ pub struct Watch {
     pub(super) ear: Ear,
     pub(super) course: Course,
     pub(super) reminders: u32,
+    /// It hears, but does not look.
+    pub(super) is_dozing: bool,
+    /// Something was said since the connection was made.
+    pub(super) has_heard: bool,
+    /// Loud bits of sound in a row.
+    pub(super) loud: u32,
+    /// What plays in the browser is silenced.
+    pub(super) is_hushed: bool,
+    /// Held while something is done during a conversation, so that Escape belongs
+    /// to the applications the rest of the time.
+    busy: Option<Busy>,
     pub(super) active_at: Instant,
     /// Since when the model has had everything it needs for its next step.
     asked_at: Instant,
@@ -56,9 +67,6 @@ pub struct Watch {
 
 impl Watch {
     pub fn new(link: Link, screen: Screen, doer: Doer, notes: Notes) -> Self {
-        if let Some(notes) = notes.recent() {
-            link.mention(&notes);
-        }
         Self {
             talk: Talk::new(notes, doer.consent.clone()),
             ear: Ear::new(doer.judge.clone()),
@@ -76,6 +84,11 @@ impl Watch {
             is_garbled: false,
             halt: Halt::default(),
             reminders: 0,
+            is_dozing: false,
+            has_heard: false,
+            loud: 0,
+            is_hushed: false,
+            busy: None,
             active_at: Instant::now(),
             asked_at: Instant::now(),
         }
@@ -92,6 +105,7 @@ impl Watch {
             Wish::Spoken(microphone) => {
                 self.show_screen().await;
                 self.microphone = Some(microphone);
+                self.is_hushed = true;
             }
         }
         self.follow().await
@@ -101,6 +115,7 @@ impl Watch {
         let mut pictures = interval(BETWEEN_PICTURES);
         pictures.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
+            self.mark_work();
             self.queue
                 .start_next(&self.doer, &self.sight, &self.talk, self.asked_at)
                 .await;
@@ -124,13 +139,15 @@ impl Watch {
                 }
                 () = self.course.judged() => {}
                 _ = pictures.tick() => self.show_screen().await,
-                sound = listen(&mut self.microphone) => self.hear(&sound?),
+                sound = listen(&mut self.microphone) => self.hear(&sound?).await,
                 () = until(self.talk.reply_ends()) => self.is_answered |= self.talk.take_reply(),
-                () = sleep_until(patience), if !self.queue.is_running() => {
-                    return match self.microphone {
-                        Some(_) => Ok(self.talk.take_answer()),
-                        None => Err(anyhow!("yapay zekâ sustu, bir daha dener misin?")),
-                    };
+                () = until(patience), if !self.queue.is_running() => {
+                    if self.microphone.is_none() {
+                        return Err(anyhow!("yapay zekâ sustu, bir daha dener misin?"));
+                    }
+                    if !self.doze().await {
+                        return Ok(self.talk.take_answer());
+                    }
                 }
             }
         }
@@ -176,6 +193,9 @@ impl Watch {
 
     /// Returns the answer when a typed request ends with this event.
     async fn take_in(&mut self, event: Event) -> Result<Option<String>> {
+        if matches!(event, Event::Heard(_) | Event::Call(_)) {
+            self.wake().await;
+        }
         let quiet_since = std::mem::replace(&mut self.active_at, Instant::now());
         self.is_close = false;
         let is_ours = matches!(event, Event::Call(_) | Event::Said(_) | Event::TurnOver);
@@ -223,6 +243,10 @@ impl Watch {
             }
             Event::Cancelled(ids) => self.queue.cancel(&ids),
             Event::Heard(words) => {
+                self.has_heard = true;
+                if !self.ear.judge.is_there() {
+                    self.hush(true);
+                }
                 if !is_for_us {
                     self.halt.hear(&words, self.is_working());
                     if self.halt.is_on {
@@ -260,19 +284,14 @@ impl Watch {
         self.asked_at = Instant::now();
     }
 
-    fn hear(&self, sound: &[u8]) {
-        self.link.play(sound);
-        self.overlay().hear(loudness(sound));
-    }
-
     fn show_listening(&self) {
         let said = String::new();
         self.overlay()
             .show_asked(&self.talk.request, Bubble::Listening { said });
     }
 
-    async fn show_screen(&mut self) {
-        if self.is_close {
+    pub(super) async fn show_screen(&mut self) {
+        if self.is_close || self.is_dozing {
             return;
         }
         if !self.queue.is_busy() {
@@ -284,12 +303,28 @@ impl Watch {
         }
     }
 
-    fn patience(&self) -> Instant {
+    /// Until when to wait for something to happen.
+    fn patience(&self) -> Option<Instant> {
+        if self.is_dozing {
+            return None;
+        }
         let limit = match self.microphone {
             Some(_) => LULL,
             None => SILENCE,
         };
-        self.active_at + limit
+        Some(self.active_at + limit)
+    }
+
+    /// Something happens, so it is no time to doze off.
+    pub(super) fn stir(&mut self) {
+        self.active_at = Instant::now();
+    }
+
+    fn mark_work(&mut self) {
+        let is_working = self.queue.is_busy() || self.queue.has_begun();
+        if self.microphone.is_some() && is_working != self.busy.is_some() {
+            self.busy = is_working.then(|| self.doer.overlay.busy());
+        }
     }
 
     pub(super) fn overlay(&self) -> &Overlay {

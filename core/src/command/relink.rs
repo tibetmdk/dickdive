@@ -26,6 +26,7 @@ impl Watch {
             bail!(reason);
         };
         self.link = link;
+        self.acquaint().await;
         self.relinked_at = Some(Instant::now());
         self.is_close = false;
         self.has_called = false;

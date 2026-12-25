@@ -12,7 +12,7 @@ use super::doer::Doer;
 use super::notes::Notes;
 use super::reply::Reply;
 use super::run::Commander;
-use super::screens::{Screens, introduce};
+use super::screens::Screens;
 use super::talk::Wish;
 use super::waiting::tell;
 use super::watch::Watch;
@@ -137,7 +137,6 @@ impl Commander {
         let said = String::new();
         self.overlay.show_asked("", Bubble::Listening { said });
         tell(&self.browser, "media.hush");
-        let _busy = self.overlay.busy();
         let result = tokio::select! {
             result = async {
                 let mut watch = self.open_watch().await?;
@@ -185,17 +184,8 @@ impl Commander {
             is_explained: Arc::default(),
             approved: Arc::default(),
         };
-        // Names are easily misheard. These are likely to be meant.
-        match doer.hand.running_apps().await {
-            Ok(apps) if !apps.is_empty() => link.mention(&format!(
-                "Açık uygulamalar: {}. Kişinin söylediği ad bunlardan birine benziyorsa onu kastediyordur.",
-                apps.join(", ")
-            )),
-            _ => {}
-        }
-        if let Some(desk) = introduce(&screens) {
-            link.mention(&desk);
-        }
-        Ok(Watch::new(link, screen, doer, self.live.notes.clone()))
+        let mut watch = Watch::new(link, screen, doer, self.live.notes.clone());
+        watch.acquaint().await;
+        Ok(watch)
     }
 }

@@ -7,7 +7,6 @@ use super::progress::is_all_done;
 use super::questions::{is_answer, wants_words};
 use super::queue::Outcome;
 use super::talk::{clean, is_garbled};
-use super::waiting::tell;
 use super::watch::Watch;
 use crate::live::{Call, Deed};
 use crate::shell::Bubble;
@@ -108,7 +107,7 @@ impl Watch {
             return Some(answer);
         }
         // The person may want to hear what they asked for.
-        tell(&self.doer.browser, "media.unhush");
+        self.hush(false);
         match answer.is_empty() {
             true => self.overlay().show_asked("", Bubble::Ready),
             false => self.overlay().show(Bubble::Listening { said: answer }),

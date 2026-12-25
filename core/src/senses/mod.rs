@@ -9,7 +9,7 @@ mod screen;
 mod settling;
 mod squares;
 
-pub use closeup::enlarge;
+pub use closeup::{enlarge, is_same};
 pub use cover::{frame, paint_over, paste};
 pub use difference::{Difference, Ignored, compare, has_changed_at};
 pub use microphone::{Microphone, loudness};

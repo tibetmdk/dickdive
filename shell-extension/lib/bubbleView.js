@@ -5,7 +5,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {addToScreen, removeFromScreen} from './layer.js';
 import {Message} from './message.js';
 import {ORB_SIZE, Orb} from './orb.js';
-import {Pill} from './pill.js';
+import {Pill, takesRequests} from './pill.js';
 
 const WIDTH = 460;
 /** The orb is drawn smaller than its square and rests on the pill. */
@@ -20,9 +20,9 @@ const LEAVE_MS = 180;
  * they mean.
  */
 export class BubbleView {
-    constructor({onActivate, onKeyPress, onMicrophone, onReply, onStop}) {
+    constructor({onReply, onClickBeside, ...handlers}) {
         this._orb = new Orb();
-        this._pill = new Pill({onActivate, onKeyPress, onMicrophone, onStop});
+        this._pill = new Pill(handlers);
         this._mine = new Message('dickdive-mine', Clutter.ActorAlign.END);
         this._theirs = new Message('dickdive-theirs', Clutter.ActorAlign.START);
         this._replies = makeReplies(onReply);
@@ -40,12 +40,25 @@ export class BubbleView {
         this.actor = new St.Widget({layoutManager: new Clutter.BinLayout(), width: WIDTH, visible: false});
         this.actor.add_child(column);
         this.actor.add_child(this._orb.actor);
+        // While the person writes, every click comes here first.
+        this.actor.connect('captured-event', (_actor, event) => {
+            const isClick = event.type() === Clutter.EventType.BUTTON_PRESS;
+            if (isClick && !this._pill.actor.contains(global.stage.get_event_actor(event)))
+                onClickBeside();
+            return Clutter.EVENT_PROPAGATE;
+        });
         addToScreen(this.actor);
+        this._kind = '';
         this._isLeaving = false;
     }
 
     get isVisible() {
         return this.actor.visible && !this._isLeaving;
+    }
+
+    /** Nothing is going on, whatever may still be there to read. */
+    get isResting() {
+        return takesRequests(this._kind);
     }
 
     get isHovered() {
@@ -88,17 +101,22 @@ export class BubbleView {
     }
 
     show(kind, asked, text) {
+        this._kind = kind;
         const isStep = kind === 'working';
         this._pill.show(kind, isStep ? text : '');
         this._mine.show(asked);
         this._theirs.show(isStep ? '' : text);
         // While the assistant works, it can click through to what is behind.
-        this._theirs.actor.reactive = kind === 'answer' || kind === 'question';
+        this._theirs.actor.reactive = ['answer', 'notice', 'question'].includes(kind);
         this._replies.visible = kind === 'question';
         this._orb.show(kind);
         if (kind === 'done' || kind === 'ready')
             this._orb.nod();
         this._appear();
+    }
+
+    nod() {
+        this._orb.nod();
     }
 
     hear(loudness) {

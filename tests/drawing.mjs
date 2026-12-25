@@ -16,8 +16,12 @@ const frame = () => evaluate("const f = ext._highlight._frame; [f.visible, f.x, 
 /** Sides around a middle, all in fractions of the screen. */
 const around = ({ x, y }, width, height) => ({ left: x - width / 2, top: y - height / 2, right: x + width / 2, bottom: y + height / 2 });
 
-/** A canvas that remembers its strokes, as a drawing program would see them. Without a pen nothing shows. */
-const putCanvas = (page, hasPen = true) => page.evaluate(`(() => {
+/**
+ * A canvas that remembers its strokes, as a drawing program would see them. Without
+ * a pen nothing shows. It has to be on the screen before anything is drawn.
+ */
+const putCanvas = async (page, hasPen = true) => {
+  await page.evaluate(`(() => {
   document.querySelector("#canvas")?.remove();
   document.body.insertAdjacentHTML("beforeend", '<canvas id="canvas" width="600" height="400" style="position:fixed;left:300px;top:150px;background:white;z-index:9"></canvas>');
   const canvas = document.querySelector("#canvas");
@@ -35,6 +39,8 @@ const putCanvas = (page, hasPen = true) => page.evaluate(`(() => {
     strokes.at(-1).push([offsetX, offsetY]);
   };
 })()`);
+  await sleep(500);
+};
 const canvasSides = async (page) => around(await placeOf(page, "#canvas"), 600 / 1280, 400 / 720);
 const isNear = ([x, y], [toX, toY], by = 3) => Math.hypot(x - toX, y - toY) <= by;
 
@@ -77,7 +83,15 @@ const tests = {
     await putCanvas(page);
     live.replies["yıldız çiz"] = [sketch(await canvasSides(page), "yıldız", { "yıldız": "M360 450 L370 480 L400 480 L375 500 L385 530 L360 510 L335 530 L345 500 L320 480 L350 480 Z" }), finish()];
     await ask("yıldız çiz");
-    assert.equal(lastOutcome().done, "yıldız çizildi: yıldız");
+    assert.deepEqual(lastOutcome(), { name: "sketch", done: "yıldız çizildi: yıldız" });
+  },
+  "lines beside those drawn a moment ago are noticed": async ({ ask, page }) => {
+    await putCanvas(page);
+    const sides = await canvasSides(page);
+    const square = (at) => sketch(sides, "kare", { "kare": `M${at} ${at} h60 v60 h-60 Z` });
+    live.replies["kareler çiz"] = [square(300), square(310), square(320), square(330), finish("Bitti.")];
+    await ask("kareler çiz");
+    assert.deepEqual(live.seen.outcomes.slice(-5, -1).map(({ done }) => done), Array(4).fill("kare çizildi: kare"));
   },
   "the model is told when no line has appeared": async ({ ask, page }) => {
     await putCanvas(page, false);

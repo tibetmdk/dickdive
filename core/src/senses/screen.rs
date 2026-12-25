@@ -47,8 +47,8 @@ pub struct View {
 /// A running view of the screen. Watching ends when this is dropped.
 pub struct Screen {
     view: View,
-    _session: Session,
-    _encoder: Child,
+    /// Nothing while it is only remembered what was seen last.
+    running: Option<(Session, Child)>,
 }
 
 impl Screen {
@@ -72,9 +72,13 @@ impl Screen {
             .context("ekran görüntüsü kesildi")?;
         Ok(Self {
             view: View { pictures, past },
-            _session: session,
-            _encoder: encoder,
+            running: Some((session, encoder)),
         })
+    }
+
+    /// The sharing sign goes as well.
+    pub fn rest(&mut self) {
+        self.running = None;
     }
 
     pub fn latest(&self) -> Picture {

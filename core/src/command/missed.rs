@@ -30,7 +30,6 @@ const AT_THE_END: &str =
     "ekran kaymadı: sonuna gelindi ya da burası kaymıyor. Aşağı kaydırmayı bırak";
 const AT_THE_TOP: &str =
     "ekran kaymadı: başına gelindi ya da burası kaymıyor. Yukarı kaydırmayı bırak";
-const NOT_DRAWN: &str = "çizilmedi: ekranda hiçbir çizgi belirmedi. Görüntüye bak: tuval henüz yüklenmediyse wait ile bekle, alan yanlışsa boş tuvali ver, kalem seçili değilse seç. Olmuyorsa çizemediğini finish ile söyle";
 const SEARCH: &str = ", sayfada bir şey arıyorsan find_on_page ile ara";
 const LOOK: &str = "Tıklandı ama ekranda bir şey değişmedi, büyük ihtimalle ıskalandı. Bu, tıklanan yerin büyütülmüş görüntüsü; tıklanan yer kırmızı çerçevede. Hedef zaten istenen hâle geldiyse devam et. Gelmediyse hedefin tam ortasını aim ile ver. Yerine başka bir şeyi değiştirme.";
 
@@ -111,7 +110,7 @@ impl Doer {
         })
     }
 
-    /// Tells what came of scrolling, drawing and of keys. Without being told that there is
+    /// Tells what came of scrolling and of keys. Without being told that there is
     /// nothing left to scroll to, the model goes on and on.
     pub(super) async fn check_rest(
         &self,
@@ -130,17 +129,13 @@ impl Doer {
             | Deed::OpenAddress { .. } => {
                 return Ok(Done::Worked(done));
             }
-            Deed::Scroll { .. } | Deed::Sketch { .. } => {}
+            Deed::Scroll { .. } => {}
             deed if loading_keys(deed).is_some() => {}
             _ => return Ok(Done::Said(done)),
         }
         let difference = compare(before, settled.picture, settled.ignored).await;
         let search = if in_browser { SEARCH } else { "" };
         Ok(Done::Said(match (deed, difference) {
-            // Even a small star changes far more than that.
-            (Deed::Sketch { .. }, Difference::Unchanged | Difference::Slightly) => {
-                bail!(NOT_DRAWN)
-            }
             (Deed::Scroll { down: true, .. }, Difference::Unchanged) => {
                 format!("{AT_THE_END}{search}")
             }
