@@ -203,6 +203,12 @@ pub struct Chosen {
     pub open: bool,
 }
 
+/// What a field holds after it was filled in.
+#[derive(Debug, Deserialize)]
+pub struct Filled {
+    pub text: String,
+}
+
 /// Where something was brought into view, if it was.
 #[derive(Debug, Deserialize)]
 pub struct Brought {

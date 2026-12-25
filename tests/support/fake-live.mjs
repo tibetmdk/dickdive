@@ -89,6 +89,9 @@ function isLoud(data) {
 
 const call = (name, args) => ({ name, args });
 /** Places are fractions of the screen. */
+/** Several fields of a page, by their names. */
+export const fillForm = (fields) =>
+  call("fill_form", { fields: Object.entries(fields).map(([what, text]) => ({ what, text })) });
 /** Only said, without calling anything. */
 export const aloud = (text) => ({ aloud: text });
 export const click = ({ x, y }, what, effect) =>

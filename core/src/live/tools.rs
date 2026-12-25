@@ -101,6 +101,25 @@ pub fn declarations() -> Value {
             &["text", "last"]
         ),
         tool(
+            "fill_form",
+            "Brave'deki sayfada birden çok alanı bir kerede doldurur, açılır listelerden de seçer. Kaydırmak ya da tıklamak gerekmez. Göndermez.",
+            json!({
+                "fields": {
+                    "type": "ARRAY",
+                    "items": {
+                        "type": "OBJECT",
+                        "properties": {
+                            "what": text("Alanın yanında ya da içinde yazan ad, açılır listede görünen yazı"),
+                            "text": text("Yazılacak metin ya da seçilecek olan"),
+                        },
+                        "required": ["what", "text"],
+                    },
+                },
+                "last": last,
+            }),
+            &["fields", "last"]
+        ),
+        tool(
             "press_keys",
             "Tuşlara birlikte basar. Metin ve sayılar için type_text kullan.",
             json!({

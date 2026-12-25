@@ -1,9 +1,10 @@
 // What comes of a step: how text gets into its field, what the model is told
 // about it, and when a request is over.
 import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { startDesk, title } from "./support/desk.mjs";
-import { click, findOnPage, finish, write, writeInto } from "./support/fake-live.mjs";
+import { click, fillForm, findOnPage, finish, write, writeInto } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
 import { evaluate } from "./support/shell.mjs";
 
@@ -94,6 +95,37 @@ const tests = {
     await ask("konu sipariş olsun");
     assert.equal(await title(page), "Seçildi: Sipariş");
     await page.evaluate("document.querySelector('#topic').remove(); 0");
+  },
+  "a whole form is filled in with one call": async ({ ask, page }) => {
+    await page.evaluate(`document.body.insertAdjacentHTML("beforeend", '<form id="order" style="margin-top:900px"><label>Adınız <input id="who"></label><input id="city" placeholder="Şehir" value="Bursa"><select id="how"><option>Teslimat seçin</option><option>Kargo</option></select><textarea id="wish" placeholder="Notunuz" style="display:block;margin-top:900px"></textarea><input type="password" id="secret" placeholder="Parola"></form>');
+      document.querySelector("#order").addEventListener("input", ({ target }) => (globalThis.inputs ??= []).push(target.id));`);
+    const values = () => page.evaluate("['who', 'city', 'how', 'wish', 'secret'].map((id) => document.getElementById(id).value).join('|')");
+    live.replies["siparişi doldur"] = [fillForm({ "Adınız": "Ayşe Kaya", "Şehir alanı": "İzmir", "Teslimat seçin": "kargo", Notunuz: "Kapıya bırakın" }), finish()];
+    await ask("siparişi doldur");
+    assert.equal(await values(), "Ayşe Kaya|İzmir|Kargo|Kapıya bırakın|");
+    assert.equal(await page.evaluate("[...new Set(globalThis.inputs)].join()"), "who,city,how,wish", "the page has to notice");
+    assert.match(live.seen.requests.at(-1), /1\. dolduruldu, “Adınız”: Ayşe Kaya, “Şehir alanı”: İzmir, “Teslimat seçin”: Kargo, “Notunuz”: Kapıya bırakın/);
+    live.replies["yanlış doldur"] = [fillForm({ "Adınız": "Can", Meslek: "Aşçı" }), finish("Olmadı.")];
+    await ask("yanlış doldur");
+    assert.match(lastOutcome().error, /“Meslek” adında bir alan yok\. Alanlar: .*Notunuz.*\. Doldurulanlar: “Adınız”: Can/);
+    live.replies["parolayı yaz"] = [fillForm({ Parola: "gizli" }), finish("Yazamam.")];
+    await ask("parolayı yaz");
+    assert.match(lastOutcome().error, /kişi kendisi yazmalı/);
+    await page.evaluate("document.querySelector('#order').remove(); scrollTo(0, 0); 0");
+  },
+  "texts typed right after each other leave the clipboard alone": async ({ page }) => {
+    await page.evaluate("const q = document.querySelector('[name=q]'); q.value = ''; q.focus(); 0");
+    const clipboard = "imports.gi.St.Clipboard.get_default()"; const kind = "imports.gi.St.ClipboardType.CLIPBOARD";
+    await evaluate(`${clipboard}.set_text(${kind}, "kişinin metni");
+      import(ext.dir.get_child("lib/dictation.js").get_uri()).then((it) => (globalThis.dictation = it));`);
+    await until(() => evaluate("Boolean(globalThis.dictation)"), "the module");
+    // The second comes just before the clipboard is put back after the first.
+    await evaluate("dictation.insertText('bir '); globalThis.second = setTimeout(() => dictation.insertText('iki'), 570);");
+    await until(async () => (await page.evaluate("document.querySelector('[name=q]').value")) === "bir iki", "both texts", 20);
+    await sleep(900);
+    await evaluate(`${clipboard}.get_text(${kind}, (_, text) => (globalThis.kept = text));`);
+    await until(() => evaluate("Boolean(globalThis.kept)"), "the clipboard");
+    assert.equal(await evaluate("globalThis.kept"), "kişinin metni");
   },
   "a field behind a bar is uncovered, and found by its name": async ({ ask, page }) => {
     await page.evaluate(`document.body.insertAdjacentHTML("beforeend", '<textarea id="letter" placeholder="Mektubunuz" style="display:block;margin:900px 0"></textarea><div id="bar" style="position:fixed;left:0;right:0;bottom:0;height:120px;background:#ccc">Çerezler</div>');

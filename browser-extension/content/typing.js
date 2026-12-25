@@ -85,5 +85,5 @@
     };
   }
 
-  Object.assign(globalThis.dickdive, { type, focused, isSearchField, isField });
+  Object.assign(globalThis.dickdive, { type, focused, isSearchField, isField, replaceText });
 })();

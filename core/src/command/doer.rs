@@ -188,6 +188,7 @@ impl Doer {
                 self.hand.write(&text).await?;
                 *self.typed.lock().unwrap() = Some(text);
             }
+            Deed::Fill { fields } => return self.fill(&fields).await,
             Deed::Press { keys, .. } => {
                 self.hand.press(&keys).await?;
                 if keys.iter().any(|key| key == "enter" || key == "return") {

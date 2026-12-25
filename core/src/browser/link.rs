@@ -13,8 +13,8 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
 use super::protocol::{
-    Around, Brought, Chosen, Focus, FoundWords, Inspected, Media, MediaCommand, Named, News, Page,
-    Place, Rect, Request, Response, Revealed, Screenshot, Snapshot, Stale, Unsent,
+    Around, Brought, Chosen, Filled, Focus, FoundWords, Inspected, Media, MediaCommand, Named,
+    News, Page, Place, Rect, Request, Response, Revealed, Screenshot, Snapshot, Stale, Unsent,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -85,6 +85,18 @@ impl BrowserLink {
     /// What has appeared on the page in front since this was last asked.
     pub async fn news(&self) -> Result<News> {
         self.request("page.news", json!({})).await
+    }
+
+    /// Brings the only field of this name into view.
+    pub async fn find_field(&self, what: &str) -> Result<Brought> {
+        self.request("field.find", json!({ "what": what })).await
+    }
+
+    /// Writes into that field, or chooses from it. Returns what it holds then.
+    pub async fn fill_in(&self, what: &str, text: &str) -> Result<String> {
+        let params = json!({ "what": what, "text": text });
+        let Filled { text } = self.request("field.fill", params).await?;
+        Ok(text)
     }
 
     /// Chooses from the list at a place.

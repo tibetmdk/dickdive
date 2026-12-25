@@ -64,6 +64,17 @@ struct Scroll {
 }
 
 #[derive(Deserialize)]
+struct Fill {
+    fields: Vec<Field>,
+}
+
+#[derive(Deserialize)]
+struct Field {
+    what: String,
+    text: String,
+}
+
+#[derive(Deserialize)]
 struct Press {
     keys: String,
     effect: String,
@@ -165,6 +176,14 @@ impl Deed {
                 text: word(args, "text")?,
                 field: None,
             },
+            "fill_form" => {
+                let Fill { fields } = parse(args)?;
+                ensure!(!fields.is_empty(), "hangi alanlar olduğu belli değil");
+                let fields = fields.into_iter().map(|it| (it.what, it.text));
+                Self::Fill {
+                    fields: fields.collect(),
+                }
+            }
             "press_keys" => {
                 let Press { keys, effect } = parse(args)?;
                 let keys = keys

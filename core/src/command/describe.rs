@@ -14,6 +14,10 @@ pub fn describe(deed: &Deed) -> String {
         Deed::Scroll { down: true, .. } => "Aşağı kaydırıyorum".to_owned(),
         Deed::Scroll { .. } => "Yukarı kaydırıyorum".to_owned(),
         Deed::FindWords { words } => format!("Sayfada arıyorum: {words}"),
+        Deed::Fill { fields } => {
+            let names: Vec<&str> = fields.iter().map(|(what, _)| what.as_str()).collect();
+            format!("Dolduruyorum: {}", names.join(", "))
+        }
         Deed::Type { text, .. } => format!("Yazıyorum: {text}"),
         Deed::Press { keys, .. } => format!("Basıyorum: {}", keys.join("+")),
         Deed::OpenApp { name } => format!("{name} açılıyor"),

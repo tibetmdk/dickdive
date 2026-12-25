@@ -42,6 +42,7 @@ fn starts(deed: &Deed) -> Duration {
         Deed::FindWords { .. }
         | Deed::SetSlider { .. }
         | Deed::OpenApp { .. }
+        | Deed::Fill { .. }
         | Deed::OpenAddress { .. } => 200,
         // Their effect is not on the screen, or it was already waited for.
         Deed::SetSystem { .. } | Deed::SetMedia { .. } | Deed::Draw { .. } => 100,

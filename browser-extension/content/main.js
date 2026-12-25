@@ -3,10 +3,11 @@
   globalThis.dickdive.isListening = true;
 
   const { snapshot, reveal, click, type, scroll, scrollToEdge, back } = globalThis.dickdive;
-  const { find, focused, inspect, nameAt, around, bring, choose, clickAt, media, news, openFirstVideo, settle } = globalThis.dickdive;
+  const { find, focused, inspect, nameAt, around, bring, choose, clickAt } = globalThis.dickdive;
+  const { fillIn, findField, media, news, openFirstVideo, settle } = globalThis.dickdive;
   const actions = {
     snapshot, reveal, click, type, scroll, scrollToEdge, back, focused, inspect,
-    find, nameAt, around, bring, choose, clickAt, media, news, openFirstVideo, settle,
+    find, nameAt, around, bring, choose, clickAt, fillIn, findField, media, news, openFirstVideo, settle,
   };
 
   async function run(action, params) {

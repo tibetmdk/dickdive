@@ -1,6 +1,8 @@
 //! Judges whether what was done is all that was asked for. The model says so too,
 //! but it is quick to call the first of several steps the last one.
 
+use serde_json::Value;
+
 use super::matching::{fold, words_of};
 use super::questions::asks_something;
 use crate::aim::is_same_word;
@@ -96,7 +98,11 @@ fn things_in(request: &str) -> Vec<Vec<&str>> {
 
 /// Writing into a field and sending it are two things done at once.
 fn worth(call: &Call) -> usize {
-    Deed::read_all(call).map_or(1, |deeds| deeds.len().min(2))
+    match Deed::read_all(call).as_deref() {
+        Ok([Deed::Fill { fields }]) => fields.len(),
+        Ok(deeds) => deeds.len().min(2),
+        Err(_) => 1,
+    }
 }
 
 /// What a step was done to, as the model calls it. What it says about the effect
@@ -106,14 +112,23 @@ fn touched_by(call: &Call) -> String {
     match call.name.as_str() {
         "press_keys" => named("effect").to_owned(),
         "open_address" => named("url").to_owned(),
+        "fill_form" => said_of(call),
         _ => format!("{} {}", named("what"), named("text")),
     }
 }
 
 /// All that the model says about a step.
 fn said_of(call: &Call) -> String {
-    let texts = call.args.as_object().into_iter().flatten();
-    let texts: Vec<&str> = texts.filter_map(|(_, value)| value.as_str()).collect();
+    fn collect(value: &Value, texts: &mut Vec<String>) {
+        match value {
+            Value::String(text) => texts.push(text.clone()),
+            Value::Array(values) => values.iter().for_each(|it| collect(it, texts)),
+            Value::Object(values) => values.values().for_each(|it| collect(it, texts)),
+            _ => {}
+        }
+    }
+    let mut texts = Vec::new();
+    collect(&call.args, &mut texts);
     texts.join(" ")
 }
 
@@ -121,7 +136,7 @@ fn said_of(call: &Call) -> String {
 mod tests {
     use std::slice::from_ref;
 
-    use serde_json::{Value, json};
+    use serde_json::json;
 
     use super::*;
 

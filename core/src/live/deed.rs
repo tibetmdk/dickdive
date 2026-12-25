@@ -67,6 +67,10 @@ pub enum Deed {
         /// The field it is meant for, when that was clicked for it.
         field: Option<String>,
     },
+    /// Fills in fields of a page by their names.
+    Fill {
+        fields: Vec<(String, String)>,
+    },
     Press {
         keys: Vec<String>,
         effect: String,
