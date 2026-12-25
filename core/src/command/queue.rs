@@ -8,7 +8,7 @@ use tokio::time::Instant;
 
 use super::circles::{Circles, MOVED_ON};
 use super::doer::{Doer, Done};
-use super::enough::is_enough;
+use super::enough::{is_enough, left_out};
 use super::missed::is_in_vain;
 use super::overreach::overreach;
 use super::progress::Steps;
@@ -185,6 +185,11 @@ impl Queue {
     pub fn has_done_all(&self, request: &str) -> bool {
         let is_last = |call: &Call| call.args["last"].as_bool() == Some(true);
         !self.is_busy() && self.done.last().is_some_and(is_last) && is_enough(request, &self.done)
+    }
+
+    /// What a request ends with, when no step had to do with that.
+    pub fn left_out(&self, request: &str) -> Option<String> {
+        left_out(request, &self.done)
     }
 
     /// Waits for what is going on, forever when that is nothing.

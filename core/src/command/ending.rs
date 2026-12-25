@@ -40,9 +40,12 @@ impl Watch {
             let apps = self.doer.hand.running_apps().await.unwrap_or_default();
             let request = self.talk.request.trim();
             let check = match self.queue.is_in_vain {
-                true => Some(format!("İstek: {request}\n{IN_VAIN}")),
-                false => is_all_done(request, &apps),
+                true => Some(IN_VAIN.to_owned()),
+                false => self.queue.left_out(request).map(|it| left_out(&it)),
             };
+            let check = check
+                .map(|check| format!("İstek: {request}\n{check}"))
+                .or_else(|| is_all_done(request, &apps));
             if let Some(check) = check {
                 self.has_called = true;
                 self.link.answer(call, &Ok("önce kontrol et".to_owned()));
@@ -106,4 +109,10 @@ impl Watch {
         }
         None
     }
+}
+
+fn left_out(thing: &str) -> String {
+    format!(
+        "Kişi son olarak şunu da istedi: “{thing}”. Adımlarında bu görünmüyor. Olmadıysa şimdi yap, gerekirse find_on_page ile ara. Olduysa finish'i yeniden çağır. Yapılamıyorsa nedenini answer alanına yaz."
+    )
 }

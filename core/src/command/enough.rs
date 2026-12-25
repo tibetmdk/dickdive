@@ -54,6 +54,20 @@ pub fn is_enough(request: &str, done: &[Call]) -> bool {
     }
 }
 
+/// The last of several things to do, when no step had to do with it. The model
+/// tends to forget that one.
+pub fn left_out(request: &str, done: &[Call]) -> Option<String> {
+    let request = fold(request);
+    let things = things_in(&request);
+    let last = things.last().filter(|_| things.len() > 1)?;
+    let steps: Vec<String> = done.iter().map(said_of).collect();
+    let steps = fold(&steps.join(" "));
+    let steps = words_of(&steps);
+    let named = named_in(last);
+    let is_touched = |word: &&str| steps.iter().any(|it| is_same_word(word, it));
+    (!named.is_empty() && !named.iter().any(is_touched)).then(|| last.join(" "))
+}
+
 fn named_in<'a>(thing: &[&'a str]) -> Vec<&'a str> {
     let named = thing.iter().filter(|word| !PLAIN.contains(word));
     named.copied().collect()
@@ -97,6 +111,13 @@ fn touched_by(call: &Call) -> String {
         "open_address" => named("url").to_owned(),
         _ => format!("{} {}", named("what"), named("text")),
     }
+}
+
+/// All that the model says about a step.
+fn said_of(call: &Call) -> String {
+    let texts = call.args.as_object().into_iter().flatten();
+    let texts: Vec<&str> = texts.filter_map(|(_, value)| value.as_str()).collect();
+    texts.join(" ")
 }
 
 #[cfg(test)]
@@ -193,6 +214,19 @@ mod tests {
             request,
             &done(&[menu, click("Listeye ekle", "")])
         ));
+    }
+
+    #[test]
+    fn notices_what_was_left_out() {
+        let open = click("Spor Salonu", "Spor salonunun postası açılır");
+        let request = "Spor salonunun postasını açıp en alttan abonelikten çık";
+        let left = left_out(request, &done(from_ref(&open)));
+        assert_eq!(left.as_deref(), Some("en alttan abonelikten cik"));
+        let leave = click("Abonelikten çık", "");
+        assert_eq!(left_out(request, &done(&[open.clone(), leave])), None);
+        // One thing, or nothing to tell it by.
+        assert_eq!(left_out("Spor salonunun postasını aç", &[]), None);
+        assert_eq!(left_out("lamba yazıp ara", &done(from_ref(&open))), None);
     }
 
     #[test]
