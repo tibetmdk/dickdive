@@ -54,15 +54,36 @@
   const NO_FIELD =
     "html, body, a, button, summary, input:is([type=button], [type=submit], [type=reset], [type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=image])";
 
-  /** What the keyboard goes to. Nothing on the page has it in the address bar. */
-  function focused() {
+  const takesText = (element) => element.isContentEditable || !element.matches(NO_FIELD);
+  /** Whether it is there to be written into, for sure. */
+  const isField = (element) =>
+    element.isContentEditable || (/^(INPUT|TEXTAREA)$/.test(element.tagName) && takesText(element));
+
+  /** Whether a field where Enter may only begin a new line still has a text in it. */
+  function stillHolds(element, text) {
+    const isOneLine = !element.isContentEditable && element.tagName !== "TEXTAREA";
+    if (!text || isOneLine) return false;
+    const plain = (it) => it.replace(/\s+/g, " ").trim();
+    return plain(element.isContentEditable ? element.innerText : element.value).includes(plain(text));
+  }
+
+  /**
+   * What the keyboard goes to. Nothing on the page has it in the address bar.
+   * `typed` is a text that may have been sent from there.
+   */
+  function focused({ typed } = {}) {
     let element = document.activeElement;
     while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
     if (!document.hasFocus() || !element) return { onPage: false };
     const isPassword = element.type === "password";
-    const takesText = element.isContentEditable || !element.matches(NO_FIELD);
-    return { onPage: true, search: isSearchField(element), password: isPassword, takesText };
+    return {
+      onPage: true,
+      search: isSearchField(element),
+      password: isPassword,
+      takesText: takesText(element),
+      unsent: stillHolds(element, typed),
+    };
   }
 
-  Object.assign(globalThis.dickdive, { type, focused, isSearchField });
+  Object.assign(globalThis.dickdive, { type, focused, isSearchField, isField });
 })();

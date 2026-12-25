@@ -4,11 +4,12 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use anyhow::{Result, bail, ensure};
+use tokio::time::timeout;
 
 use super::caution::{Surroundings, question};
 use super::click::question_about_click;
 use super::consent::Answer;
-use super::doer::{Doer, Done};
+use super::doer::{Doer, Done, PAGE_ANSWERS};
 use super::matching::fold;
 use super::missed::is_in_vain;
 use super::scope::unasked;
@@ -19,12 +20,16 @@ use crate::shell::Bubble;
 const QUESTION_LEAVES: Duration = Duration::from_millis(300);
 
 const EXPLAIN: &str = "henüz tıklanmadı: bunu geri almak zor olabilir. Ekranda yazana bak, kime ne olacağını effect alanına yazıp yeniden çağır";
-const ALREADY: &str = "yapılmadı: kişi bunu bu istekte zaten onayladı ve yapıldı. İkinci kez basmak yapılanı geri alabilir. Form boşaldıysa gönderilmiş demektir, baştan doldurma. Sıradaki adıma geç, kalmadıysa finish'i çağır. Gerçekten bir kez daha gerekiyorsa yeniden çağır";
+const ALREADY: &str = "yapılmadı: kişi bunu bu istekte zaten onayladı ve yapıldı. İkinci kez basmak yapılanı geri alabilir. Başka bir şeyi kastettiysen yeri yanlış, görüntüye yeniden bak. Form boşaldıysa gönderilmiş demektir, baştan doldurma. Sıradaki adıma geç, kalmadıysa finish'i çağır. Gerçekten bir kez daha gerekiyorsa yeniden çağır";
 
 const ONCE: &str = "Onaylanan iş yapıldı, yineleme; form boşaldıysa gönderilmiş demektir";
 
 /// Told of a click on a page where nothing is known to be operable.
 const NOWHERE: &str = "Ama sayfada orada bilinen bir düğme yok, gerçekten oldu mu diye bak";
+
+/// Told when Enter has not sent anything.
+const UNSENT: &str =
+    "yazı hâlâ kutuda: Enter göndermedi, yeni satır açtı. Gönderme düğmesine tıkla";
 
 /// Clicks this close to each other are on the same button.
 const SAME_PLACE: f64 = 40.0;
@@ -44,7 +49,7 @@ pub struct Approved {
 #[derive(Debug, Clone)]
 pub struct Subject {
     name: String,
-    /// A heart that was pressed has another name, but is there for the same.
+    /// A button that was pressed may have another name, but is there for the same.
     effect: Option<String>,
     /// Tells things of the same name apart, like the hearts in a list.
     spot: Option<Point>,
@@ -97,8 +102,11 @@ impl Subject {
         let is_there = self.spot.zip(other.spot).is_none_or(is_close);
         let is_name = self.name == other.name;
         let is_effect = self.effect.is_some() && self.effect == other.effect;
-        let has_words = self.name.contains(char::is_alphabetic);
-        is_there && (is_name || is_effect) || has_scrolled && has_words && is_name
+        let has_words = |name: &str| name.contains(char::is_alphabetic);
+        // Two signs in one place are one button, before and after it was pressed.
+        let is_sign = !has_words(&self.name) && !has_words(&other.name);
+        is_there && (is_name || is_effect || is_sign)
+            || has_scrolled && is_name && has_words(&self.name)
     }
 }
 
@@ -118,15 +126,34 @@ impl Doer {
     }
 
     /// Remembers what the person has agreed to once it has come to something.
-    pub(super) fn note_approved(&self, subject: Subject, place: &Surroundings, done: Done) -> Done {
-        match done {
-            Done::Said(text) if place.is_nowhere => Done::Said(format!("{text}. {NOWHERE}")),
-            Done::Said(text) if !is_in_vain(&text) => {
-                self.approved.lock().unwrap().add(subject);
-                Done::Said(format!("{text}. {ONCE}"))
-            }
-            done => done,
+    pub(super) async fn note_approved(
+        &self,
+        subject: Subject,
+        place: &Surroundings,
+        done: Done,
+    ) -> Done {
+        let Done::Said(text) = done else {
+            return done;
+        };
+        if subject.spot.is_none() && self.is_unsent(place).await {
+            return Done::Said(format!("{text}, ama {UNSENT}"));
         }
+        if place.is_nowhere {
+            return Done::Said(format!("{text}. {NOWHERE}"));
+        }
+        if is_in_vain(&text) {
+            return Done::Said(text);
+        }
+        self.approved.lock().unwrap().add(subject);
+        Done::Said(format!("{text}. {ONCE}"))
+    }
+
+    async fn is_unsent(&self, place: &Surroundings) -> bool {
+        let Some(typed) = place.typed.as_deref().filter(|_| place.in_browser()) else {
+            return false;
+        };
+        let asked = timeout(PAGE_ANSWERS, self.browser.is_unsent(typed));
+        matches!(asked.await, Ok(Ok(true)))
     }
 
     /// Returns what the person agreed to, or nothing when there was no need to
@@ -201,14 +228,22 @@ mod tests {
 
     #[test]
     fn knows_a_button_that_has_changed_its_name() {
-        let heart = |name: &str, effect: &str| Subject {
+        let button = |name: &str, effect: &str| Subject {
             effect: Some(effect.to_owned()),
             ..subject(name, (588.0, 560.0))
         };
-        let mut approved = Approved::default();
-        approved.add(heart("♡", "semsiye begenilir"));
-        assert!(!approved.is_again(&heart("♥", "begeni geri alinir")));
-        assert!(approved.is_again(&heart("♥", "semsiye begenilir")));
+        let again = |first: Subject, second: Subject| {
+            let mut approved = Approved::default();
+            approved.add(first);
+            approved.is_again(&second)
+        };
+        let follow = button("takip et", "ali takip edilir");
+        assert!(again(follow, button("takiptesin", "ali takip edilir")));
+        // The model takes the heart of one thing for that of another.
+        let heart = button("♡", "lamba begenilir");
+        assert!(again(heart, button("♥", "semsiye begenilir")));
+        let next = button("ileri", "sonraki sayfaya gecer");
+        assert!(!again(next, button("ode", "odeme yapilir")));
     }
 
     #[test]

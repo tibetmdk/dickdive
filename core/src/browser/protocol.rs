@@ -109,6 +109,13 @@ pub struct Focus {
     pub layout: Layout,
 }
 
+/// Whether a text that should have been sent is still in its field.
+#[derive(Debug, Deserialize)]
+pub struct Unsent {
+    #[serde(default)]
+    pub unsent: bool,
+}
+
 /// Something that can be operated. `area` is in pixels of whoever reports it.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Target {

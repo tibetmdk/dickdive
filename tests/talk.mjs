@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { asked, bubble, startDesk, title } from "./support/desk.mjs";
-import { click, finish, press as keys, write } from "./support/fake-live.mjs";
+import { click, finish, press as keys, write, writeInto } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
 import { evaluate, press, screenshot } from "./support/shell.mjs";
 
@@ -155,6 +155,18 @@ const tests = {
     assert.equal(await running, "Gönderilmiş.");
     assert.match(live.seen.outcomes.at(-2).error, /zaten onayladı ve yapıldı/);
     assert.doesNotMatch(await title(page), /Gönderildi/);
+  },
+  "Enter that only begins a new line is not taken for sent": async ({ ask, page }) => {
+    await page.evaluate(`document.body.insertAdjacentHTML("afterbegin", '<textarea id="letter"></textarea>'); 0`);
+    const letter = await placeOf(page, "#letter");
+    live.replies["mektubu gönder"] = [writeInto(letter, "Mektup", "Paketim gelmedi.", { enter: "mektubu gönderir" }), finish()];
+    const running = ask("mektubu gönder");
+    await until(() => evaluate("ext._bubble._view._replies.visible"), "the question", 80);
+    await evaluate("ext._bubble._view._replies.get_first_child().emit('clicked', 0);");
+    await running;
+    assert.match(live.seen.outcomes.at(-2).done, /yazı hâlâ kutuda/);
+    assert.doesNotMatch(live.seen.outcomes.at(-2).done, /Onaylanan iş yapıldı/);
+    await page.evaluate("document.querySelector('#letter').remove(); 0");
   },
   "hearts in a list are not taken for the same one": async ({ ask, page }) => {
     await page.evaluate(`(() => {

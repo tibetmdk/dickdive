@@ -14,7 +14,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::protocol::{
     Around, Focus, FoundWords, Inspected, Media, MediaCommand, Named, Page, Place, Rect, Request,
-    Response, Revealed, Screenshot, Snapshot, Stale,
+    Response, Revealed, Screenshot, Snapshot, Stale, Unsent,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -73,6 +73,13 @@ impl BrowserLink {
 
     pub async fn focus(&self) -> Result<Focus> {
         self.request("page.focus", json!({})).await
+    }
+
+    /// Whether Enter has only begun a new line instead of sending a text.
+    pub async fn is_unsent(&self, typed: &str) -> Result<bool> {
+        let params = json!({ "typed": typed });
+        let Unsent { unsent } = self.request("page.focus", params).await?;
+        Ok(unsent)
     }
 
     /// Goes to where some words are on the page in front.

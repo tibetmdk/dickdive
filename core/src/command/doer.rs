@@ -20,7 +20,7 @@ use crate::senses::{Ignored, Picture, View};
 use crate::shell::{BROWSER_CLASS, Bubble, Hand, Overlay, WorkScreen};
 
 /// A page that takes longer to answer is acted on without its opinion.
-const PAGE_ANSWERS: Duration = Duration::from_millis(400);
+pub const PAGE_ANSWERS: Duration = Duration::from_millis(400);
 const APP_FILLS: Duration = Duration::from_millis(400);
 
 /// What came of a deed.
@@ -108,7 +108,7 @@ impl Doer {
             _ => self.check_rest(&deed, before, settled, done).await?,
         };
         Ok(match approved {
-            Some(subject) => self.note_approved(subject, &place, done),
+            Some(subject) => self.note_approved(subject, &place, done).await,
             None => done,
         })
     }

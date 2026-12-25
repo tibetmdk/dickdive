@@ -84,7 +84,7 @@ impl Surroundings {
         focus.is_some_and(|focus| focus.takes_text == Some(false))
     }
 
-    fn in_browser(&self) -> bool {
+    pub fn in_browser(&self) -> bool {
         self.front.class == BROWSER_CLASS
     }
 
