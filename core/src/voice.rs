@@ -109,7 +109,7 @@ impl Helper {
         for file in [&models.speech, &models.detector] {
             ensure!(
                 file.is_file(),
-                "ses modeli kurulu değil, scripts/install.sh indirir"
+                "dikte kurulu değil. Dock'taki simgeye sağ tıklayıp Kurulum'u seç, oradan ekle"
             );
         }
         let mut process = Command::new(settings::voice_program()?)

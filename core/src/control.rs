@@ -7,6 +7,14 @@ use tokio::net::{UnixListener, UnixStream};
 use crate::command::Commander;
 use crate::paths;
 
+/// Whether the assistant is there to be asked.
+pub async fn is_running() -> bool {
+    match paths::control_socket() {
+        Ok(socket) => UnixStream::connect(socket).await.is_ok(),
+        Err(_) => false,
+    }
+}
+
 /// Sends one command and waits for the answer.
 pub async fn ask(text: &str) -> Result<String> {
     let mut stream = UnixStream::connect(paths::control_socket()?)

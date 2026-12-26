@@ -9,7 +9,7 @@ use crate::browser::BrowserLink;
 use crate::command::{Commander, Habits, Purpose};
 use crate::model::Model;
 use crate::shell::{Input, Overlay};
-use crate::{control, paths, settings};
+use crate::{control, paths, settings, setup};
 
 /// Time for the last answer to reach the person before the process ends.
 const FAREWELL: Duration = Duration::from_millis(100);
@@ -19,6 +19,10 @@ pub async fn run() -> Result<()> {
     if let Ok(greeting) = control::ask("").await {
         println!("{greeting}");
         return Ok(());
+    }
+
+    if setup::is_needed().await {
+        return setup::open();
     }
 
     let control_listener = paths::bind(paths::control_socket()?)?;

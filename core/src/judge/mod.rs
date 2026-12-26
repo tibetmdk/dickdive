@@ -19,7 +19,7 @@ use crate::settings;
 
 /// The probabilities shift between versions, so it stays the one that was measured.
 const MODEL: &str = "jev-1.16.0";
-const ADDRESS: &str = "https://api.typesafe.ai";
+pub const ADDRESS: &str = "https://api.typesafe.ai";
 /// An answer takes 0.2 to 0.4 seconds.
 const PATIENCE: Duration = Duration::from_millis(700);
 /// After this many failures in a row it is left alone for a while.

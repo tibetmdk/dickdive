@@ -7,3 +7,8 @@ Icon=io.github.tibetmdk.Dickdive
 Categories=Utility;
 StartupNotify=false
 SingleMainWindow=true
+Actions=setup;
+
+[Desktop Action setup]
+Name=Kurulum
+Exec=@binary@ setup

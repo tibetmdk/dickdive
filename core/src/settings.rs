@@ -1,22 +1,29 @@
 //! What the person has set up.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
 
 /// Reads the model's API key. It lives outside the project on purpose.
 pub fn model_key() -> Result<String> {
-    key("gemini.key")
+    read_key(&model_key_file()?)
 }
 
 /// The same for the judge, which is not needed.
 pub fn judge_key() -> Result<String> {
-    key("jev.key")
+    read_key(&judge_key_file()?)
 }
 
-fn key(file: &str) -> Result<String> {
-    let path = config_dir()?.join(file);
-    let key = std::fs::read_to_string(&path)
+pub fn model_key_file() -> Result<PathBuf> {
+    Ok(config_dir()?.join("gemini.key"))
+}
+
+pub fn judge_key_file() -> Result<PathBuf> {
+    Ok(config_dir()?.join("jev.key"))
+}
+
+fn read_key(path: &Path) -> Result<String> {
+    let key = std::fs::read_to_string(path)
         .with_context(|| format!("API anahtarı okunamadı: {}", path.display()))?;
     let key = key.trim().to_owned();
     ensure!(!key.is_empty(), "API anahtarı boş: {}", path.display());
@@ -94,6 +101,16 @@ pub fn voice_models() -> Result<VoiceModels> {
     })
 }
 
+/// The person may have left that out.
+pub fn has_dictation() -> bool {
+    voice_models().is_ok_and(|it| it.speech.is_file() && it.detector.is_file())
+}
+
+/// The window that leads through the setup. `install.sh` puts it there.
+pub fn setup_window() -> Result<PathBuf> {
+    Ok(data_dir()?.join("setup/main.js"))
+}
+
 /// Where learned habits are kept.
 pub fn habits_file() -> Result<PathBuf> {
     Ok(state_dir()?.join("habits.json"))
@@ -117,6 +134,11 @@ pub fn live_url() -> Option<String> {
 /// The same for the judge.
 pub fn judge_url() -> Option<String> {
     std::env::var("DICKDIVE_JUDGE_URL").ok()
+}
+
+/// Whether some model was replaced for a test.
+pub fn has_stand_in() -> bool {
+    live_url().is_some() || model_url().is_some() || std::env::var_os("DICKDIVE_CODEX").is_some()
 }
 
 /// Whether the screen is watched. Tests of the older way have a stand-in for

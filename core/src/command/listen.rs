@@ -36,7 +36,13 @@ impl Commander {
                     let sorry = Bubble::Answer(OUT_OF_QUOTA.to_owned());
                     return self.overlay.show_asked("", sorry);
                 }
-                Err(error) => tracing::warn!("cannot converse: {error:#}"),
+                Err(error) => {
+                    tracing::warn!("cannot converse: {error:#}");
+                    if !settings::has_dictation() {
+                        let sorry = Bubble::Answer(format!("Dinleyemedim: {error:#}"));
+                        return self.overlay.show_asked("", sorry);
+                    }
+                }
             }
         }
         self.prepare();

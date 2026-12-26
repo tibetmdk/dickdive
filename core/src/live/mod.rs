@@ -9,5 +9,5 @@ mod wire;
 mod writing;
 
 pub use deed::{Button, Deed, Part, Point};
-pub use link::Link;
+pub use link::{Link, MODEL};
 pub use wire::{Call, Event};

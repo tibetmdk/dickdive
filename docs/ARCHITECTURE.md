@@ -12,6 +12,7 @@ gerçek fare ve klavye             |   |                        sekmeler, müzik
 |---|---|
 | `core/` | İsteği anlar, yerine getirir, parçaları bağlar |
 | `voice/` | Dikteyi bilgisayarda yazıya çevirir; yalnızca gerektiğinde çalışır |
+| `setup/` | Kurulum penceresi |
 | `browser-extension/` | Sayfayı okur ve üzerinde işlem yapar |
 | `shell-extension/` | Gösterir, dock'ta durur, fareyi ve klavyeyi kullanır |
 | `desktop/`, `scripts/` | Menü simgesi, kurulum ve kontroller |
@@ -24,6 +25,7 @@ gerçek fare ve klavye             |   |                        sekmeler, müzik
 | `command/` | İstekler. Canlı oturum `watch.rs`, sıradaki işler `queue.rs`, yapılışları `doer.rs`, konuşma `talk.rs`, önceki istekler `notes.rs`, yapılan adımlar `progress.rs`, onay `asking.rs` ve kuralları `caution.rs` |
 | `live/` | Ekranı izleyen modelle bağlantı ve ona verilen araçlar |
 | `judge/` | Evet-hayır sorularını Jev'e sorar; olmasa da her şey çalışır |
+| `setup/` | Neyin eksik olduğunu söyler, anahtarları deneyip saklar |
 | `aim/` | Hedefin gerçek yerini bulur: masaüstünün menüleri, sayfalar, uygulamalar |
 | `system.rs` | Ses, karanlık mod gibi ayarları menü açmadan değiştirir |
 | `senses/` | Ekran görüntüsü, iki görüntünün farkı, ekranın durulması ve mikrofon |
@@ -163,6 +165,21 @@ Adlar ve satırlar:
   `presence.js` onu çalışanlara ekler, simgesine nokta ve **Çık** verir. Boş bir pencere
   açmak `Alt+Tab`'da da görünürdü. Dock'un içi değişirse yalnızca nokta ve **Çık** kaybolur.
 - Kilit ekranında eklenti kapanır, kapanırken dinlemeyi de durdurur.
+
+**Kurulum**
+
+- Pencere (`setup/`) GJS ve libadwaita ile yazıldı; ikisi de Ubuntu ile gelir. Rust'tan
+  GTK kullanmak, kaynaktan kuran herkese ek paketler kurdururdu.
+- Pencere karar vermez: durumu `dickdive setup status` söyler, anahtarı
+  `dickdive setup key` dener ve saklar. Anahtar borudan geçer, çünkü bir programın
+  parametrelerini başkaları da görebilir. Çalışmayan anahtar saklanmaz.
+- Anahtar yoksa ya da masaüstü eklentiyi henüz görmüyorsa dickdive'ı açmak bu pencereyi
+  getirir. Yoksa kişi uygulamayı açar ve ekranda hiçbir şey olmazdı.
+- Brave'e eklentiyi yalnızca kişi yükleyebilir. Yüklendiği, Brave'in başlattığı
+  `browser-host` sürecinden anlaşılır.
+- İndirilen pakette (`scripts/package.sh`) programlar hazırdır. Dikte orada işlemcide
+  çalışır; ekran kartı için kaynaktan kurmak gerekir. Kurulan hiçbir şey indirilen klasöre
+  bağlı kalmaz.
 
 **Balon**
 

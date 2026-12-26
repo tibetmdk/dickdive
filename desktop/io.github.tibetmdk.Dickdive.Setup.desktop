@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=dickdive kurulumu
+Exec=@binary@ setup
+Icon=io.github.tibetmdk.Dickdive
+NoDisplay=true

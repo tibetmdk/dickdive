@@ -22,6 +22,7 @@
 - [x] **Gösterme:** çerçeve hedefin kendi kenarlarına oturur
 - [x] **Sesli durdurma:** "dur" deyince iş o an kesilir
 - [x] **Görünmez balon:** model balonu değil, arkasındaki ekranı görür
+- [x] **Kurulum:** hazır paket, adım adım pencere, anahtar denetimi
 - [x] **Jev:** başkasına söylenen söz, tekrar, eksik iş, takılma ve riskli düğme kararları
 - [x] **Refleksler:** yazılan günlük istekler yapay zekâsız ve anında
 
@@ -32,6 +33,7 @@
 - [ ] Yeni balon ve topun sesi izlemesi
 - [ ] Yeni nişan alma; kayıtta `found it` satırındaki `off` kaç piksel düzelttiğidir
 - [ ] Balonun modelden gizlenmesi, sesli "dur" ve döngü freni
+- [ ] Kurulum, başka bir bilgisayarda ve gerçek bir oturum kapatıp açmayla
 - [ ] Uzun süre açık dinleme; kayıtta `dozing` ve `awake` satırları
 - [ ] Dock simgesi, noktası ve **Çık**
 - [ ] Jev kararları; kayıtta `judged` satırında sayılar, `said to somebody else` ve `stuck` satırları

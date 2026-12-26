@@ -10,6 +10,7 @@ mod model;
 mod paths;
 mod senses;
 mod settings;
+mod setup;
 mod shell;
 mod system;
 mod voice;
@@ -31,6 +32,11 @@ enum Action {
     Run,
     /// Send a request to the running assistant, e.g. `dickdive ask bu sayfa ne hakkında`
     Ask { words: Vec<String> },
+    /// Open the window that leads through the setup
+    Setup {
+        #[command(subcommand)]
+        part: Option<setup::Part>,
+    },
     /// Relay between the browser and the assistant; started by the browser
     BrowserHost,
 }
@@ -57,6 +63,7 @@ async fn main() -> anyhow::Result<()> {
             println!("{}", control::ask(&words.join(" ")).await?);
             Ok(())
         }
+        Action::Setup { part } => setup::run(part).await,
         Action::BrowserHost => browser::host::run().await,
     }
 }

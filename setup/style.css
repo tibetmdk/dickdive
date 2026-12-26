@@ -1,0 +1,13 @@
+.step-number {
+    min-width: 26px;
+    min-height: 26px;
+    border-radius: 13px;
+    font-weight: bold;
+    color: white;
+    background-color: #1f7cf2;
+}
+
+.fact {
+    margin-left: 4px;
+    margin-right: 4px;
+}

@@ -17,7 +17,7 @@ use super::wire::{self, Call, Event};
 use crate::{journal, settings};
 
 /// Compared on the same tasks: the newer one does not go round in circles.
-const MODEL: &str = "gemini-4-live";
+pub const MODEL: &str = "gemini-4-live";
 const SERVICE: &str = "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 const OPENING: Duration = Duration::from_secs(6);
 

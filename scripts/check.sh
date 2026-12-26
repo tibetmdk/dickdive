@@ -83,6 +83,10 @@ staying() {
     DOCK=1 isolated tests/support/shell-session.sh node tests/staying.mjs
 }
 
+setup() {
+    isolated tests/support/shell-session.sh node tests/setup.mjs
+}
+
 controls() {
     SOUND=1 isolated tests/support/shell-session.sh node tests/controls.mjs
 }
@@ -100,7 +104,7 @@ together() {
 }
 
 together lint core
-[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch screens steps talk aiming drawing judge staying controls
+[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch screens steps talk aiming drawing judge staying setup controls
 
 [ "$status" = 0 ] && echo "All checks passed" || echo "Checks failed"
 exit "$status"
