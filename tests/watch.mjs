@@ -225,6 +225,15 @@ const tests = {
     assert.match(await front(), /brave/i);
     await closeCalculator();
   },
+  "questions, answers and stops can be looked up as well": async ({ journal }) => {
+    const log = readFileSync(join(journal, readdirSync(journal)[0], "log.txt"), "utf8");
+    for (const part of [
+      /the bubble says bubble=Question\(".*gönder/i, /taken for an answer words="/,
+      /the question is settled answer=Yes/, /the question is settled answer=No/, /from the person input=Stopped/,
+    ]) {
+      assert.match(log, part);
+    }
+  },
   "a new request knows about the earlier ones": async ({ ask }) => {
     live.replies["bir daha"] = [finish("Peki.")];
     await ask("bir daha");

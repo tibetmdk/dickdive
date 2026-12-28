@@ -60,6 +60,7 @@ pub async fn run() -> Result<()> {
 
 async fn handle_inputs(mut inputs: mpsc::Receiver<Input>, commander: Commander) -> Result<()> {
     while let Some(input) = inputs.recv().await {
+        tracing::debug!(?input, "from the person");
         let commander = commander.clone();
         match input {
             Input::Opened => commander.prepare(),

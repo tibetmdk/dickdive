@@ -302,8 +302,10 @@ dakika hiç sorulmaz.
   altına da yazılır: her gün için bir klasör, içinde `log.txt` ve görüntüler.
 - Diske ayrı bir iş parçacığı yazar. Bir görüntü ve satırı 0,05 ms sürer, bir adım
   ise 1-2 saniyedir.
-- 7 günden eskiler silinir, toplam 500 MB'ı geçince en eskiden başlanır. Dikte
+- Balonun yazdıkları, onay soruları ve cevapları, durdurmalar da yazılır. Dikte
   edilen metin yazılmaz.
+- 7 günden eskiler silinir. Toplam 500 MB'ı geçince en eski görüntüler daha önce
+  gider, `log.txt` 7 gün kalır.
 
 **Güvenlik**
 

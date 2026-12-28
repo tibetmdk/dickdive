@@ -72,13 +72,15 @@ impl Overlay {
     }
 
     pub fn show(&self, bubble: Bubble) {
-        self.shown.send_modify(|shown| shown.bubble = bubble);
+        self.shown.send_modify(|shown| shown.turn_to(bubble));
     }
 
     /// Shows together with what the person asked for, which stays from then on.
     pub fn show_asked(&self, asked: &str, bubble: Bubble) {
-        let asked = newest(asked);
-        self.shown.send_replace(Shown { asked, bubble });
+        self.shown.send_modify(|shown| {
+            shown.asked = newest(asked);
+            shown.turn_to(bubble);
+        });
     }
 
     /// The person went on while something else is shown.

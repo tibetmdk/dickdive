@@ -18,7 +18,9 @@ use tracing_subscriber::fmt::time::ChronoLocal;
 use tracing_subscriber::{Layer, Registry, fmt};
 
 const KEPT_FOR: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+/// Pictures take up nearly all of it. What is written is kept all the same.
 const MOST_BYTES: u64 = 500_000_000;
+const LOG: &str = "log.txt";
 /// Old things are thrown away at the start, and again after this many pictures.
 const PICTURES_BETWEEN_CLEANING: u32 = 200;
 
@@ -90,13 +92,14 @@ fn write_down(folder: &Path, entry: &Entry) -> io::Result<()> {
         Entry::Line(line) => OpenOptions::new()
             .create(true)
             .append(true)
-            .open(today.join("log.txt"))?
+            .open(today.join(LOG))?
             .write_all(line),
         Entry::Picture { name, jpeg } => File::create(today.join(name))?.write_all(jpeg),
     }
 }
 
-/// Throws away what is old, and then the oldest until the rest is small enough.
+/// Throws away what is old, and then the oldest pictures until the rest is small
+/// enough.
 fn clean(folder: &Path, kept_for: Duration, most_bytes: u64) {
     let days = entries_of(folder);
     let mut files: Vec<(SystemTime, u64, PathBuf)> = days
@@ -111,8 +114,8 @@ fn clean(folder: &Path, kept_for: Duration, most_bytes: u64) {
     let mut bytes: u64 = files.iter().map(|(_, size, _)| size).sum();
     for (written, size, file) in files {
         let is_old = written.elapsed().is_ok_and(|age| age > kept_for);
-        if !is_old && bytes <= most_bytes {
-            break;
+        if !is_old && (bytes <= most_bytes || file.ends_with(LOG)) {
+            continue;
         }
         let _ = std::fs::remove_file(file);
         bytes -= size;
@@ -140,6 +143,7 @@ mod tests {
             ("1", "a", 300),
             ("2", "b", 200),
             ("2", "c", 100),
+            ("2", LOG, 90),
             ("3", "d", 0),
         ] {
             std::fs::create_dir_all(folder.join(day)).unwrap();
@@ -157,10 +161,10 @@ mod tests {
             names.concat()
         };
         clean(&folder, Duration::from_secs(250), 1000);
-        assert_eq!(left(), "bcd");
+        assert_eq!(left(), "bcdlog.txt");
         assert!(!folder.join("1").exists());
         clean(&folder, Duration::from_secs(250), 20);
-        assert_eq!(left(), "cd");
+        assert_eq!(left(), "dlog.txt");
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

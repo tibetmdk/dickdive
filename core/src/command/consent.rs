@@ -38,16 +38,19 @@ impl Consent {
     pub async fn wait(&self) -> Answer {
         let (sender, answer) = oneshot::channel();
         *self.0.lock().unwrap() = Some(sender);
-        match timeout(PERSON_ANSWERS, answer).await {
-            Ok(Ok(answer)) => answer,
-            _ => Answer::No,
-        }
+        let Ok(Ok(answer)) = timeout(PERSON_ANSWERS, answer).await else {
+            tracing::info!("nobody answered, which means no");
+            return Answer::No;
+        };
+        tracing::info!(?answer, "the question is settled");
+        answer
     }
 
     /// Takes a typed or spoken yes or no when that is what is waited for.
     /// Returns what it was taken for.
     pub fn settle(&self, words: &str) -> Option<Answer> {
         let answer = meaning(words).filter(|_| self.is_awaited())?;
+        tracing::debug!(words, "taken for an answer");
         self.give(answer.clone()).then_some(answer)
     }
 }

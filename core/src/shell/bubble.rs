@@ -31,6 +31,17 @@ pub(super) struct Shown {
     pub bubble: Bubble,
 }
 
+impl Shown {
+    /// The journal keeps what the assistant says, but not `asked`: that may be
+    /// something that is dictated.
+    pub fn turn_to(&mut self, bubble: Bubble) {
+        if self.bubble != bubble {
+            tracing::debug!(?bubble, "the bubble says");
+        }
+        self.bubble = bubble;
+    }
+}
+
 impl Default for Bubble {
     fn default() -> Self {
         Self::Working(String::new())

@@ -6,6 +6,7 @@ use tokio::sync::mpsc;
 
 use super::proxy::OverlayProxy;
 
+#[derive(Debug)]
 pub enum Input {
     /// The bubble was opened.
     Opened,
