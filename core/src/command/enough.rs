@@ -18,6 +18,31 @@ const PLAIN: [&str; 27] = [
     "koy", "getir", "olsun", "ekle",
 ];
 
+/// The same, asked politely: "açar mısın".
+const POLITE: [&str; 21] = [
+    "misin",
+    "misiniz",
+    "musun",
+    "musunuz",
+    "yapar",
+    "acar",
+    "kapatir",
+    "basar",
+    "tiklar",
+    "gider",
+    "girer",
+    "secer",
+    "yazar",
+    "arar",
+    "aratir",
+    "isaretler",
+    "koyar",
+    "getirir",
+    "ekler",
+    "acabilir",
+    "kapatabilir",
+];
+
 /// Who asks for a single thing to be set or opened needs no more words than this.
 const SHORT: usize = 5;
 
@@ -78,7 +103,7 @@ fn is_forbidding(word: &str) -> bool {
 fn named_in<'a>(thing: &[&'a str]) -> Vec<&'a str> {
     let named = thing
         .iter()
-        .filter(|word| !PLAIN.contains(word) && !is_kind(word));
+        .filter(|word| !PLAIN.contains(word) && !POLITE.contains(word) && !is_kind(word));
     named.copied().collect()
 }
 
@@ -176,6 +201,7 @@ mod tests {
         );
         for (request, step) in [
             ("YouTube'u aç", site.clone()),
+            ("YouTube'u açar mısın?", site.clone()),
             ("youtube'dan lofi aç", site),
             ("Bilgisayarın sesini 30 yap", volume),
             ("hesap makinesini aç", app),
@@ -253,6 +279,15 @@ mod tests {
         assert_eq!(left_out(draft, &done(from_ref(&open))), None);
         let question = "En yüksek fatura hangisi, kaç lira?";
         assert_eq!(left_out(question, &done(from_ref(&open))), None);
+    }
+
+    #[test]
+    fn politeness_does_not_make_the_first_step_the_last() {
+        let play = click("Play düğmesi", "");
+        let request = "Gözlük olan videoyu açar mısın?";
+        assert!(!is_enough(request, &done(from_ref(&play))));
+        let kupa = click("Siyah kupa", "");
+        assert!(!is_enough("Siyah kupayı siler misin?", &done(&[kupa])));
     }
 
     #[test]

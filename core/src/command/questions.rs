@@ -11,6 +11,14 @@ const ASKING: [&str; 18] = [
 /// These may as well be answered by something that can be seen.
 const SHOWING: [&str; 6] = ["goster", "nerede", "nereye", "bak", "kontrol", "hesapla"];
 
+/// "Açar mısın?" is an order, however politely it is put.
+const POLITE: [&str; 4] = ["misin", "misiniz", "musun", "musunuz"];
+/// But after these it is a question, or something to be told.
+const NO_ORDER: [&str; 12] = [
+    "soyler", "okur", "anlatir", "aciklar", "ozetler", "cevirir", "bakar", "bilir", "hatirlar",
+    "gorur", "var", "hazir",
+];
+
 /// Whether there is more to a request than something to do.
 pub fn asks_something(request: &str) -> bool {
     has_any(request, &SHOWING) || wants_words(request)
@@ -18,7 +26,19 @@ pub fn asks_something(request: &str) -> bool {
 
 /// Whether only words can answer it.
 pub fn wants_words(request: &str) -> bool {
-    (request.contains('?') || has_any(request, &ASKING)) && !has_any(request, &SHOWING)
+    let is_question = request.contains('?') && !is_polite_order(request);
+    (is_question || has_any(request, &ASKING)) && !has_any(request, &SHOWING)
+}
+
+/// Whether it asks for something to be done: "gönderir misin", "açabilir misin".
+/// "Görüyor musun" does not.
+fn is_polite_order(request: &str) -> bool {
+    let request = fold(request);
+    let words = words_of(&request);
+    let is_order =
+        |verb: &str| verb.ends_with('r') && !verb.ends_with("yor") && !NO_ORDER.contains(&verb);
+    let mut pairs = words.windows(2).filter(|pair| POLITE.contains(&pair[1]));
+    pairs.next_back().is_some_and(|pair| is_order(pair[0]))
 }
 
 /// Whether what the model has said aloud will do for an answer. It often breaks
@@ -50,6 +70,11 @@ mod tests {
             "En pahalı ürün hangisi?",
             "47 çarpı 6 kaç söyle",
             "ışık açık mı",
+            "Bu yazıyı özetler misin?",
+            "Sol ekranımda ne var, görüyor musun?",
+            "Şarkının adını bilir misin?",
+            "Hazır mısın?",
+            "Videoyu açar mısın, kaç dakika?",
         ] {
             assert!(wants_words(request) && asks_something(request), "{request}");
         }
@@ -63,6 +88,10 @@ mod tests {
             "Siyah kupayı beğen",
             "sesi 30 yap",
             "Bankanın postasını sil",
+            "Gözlük olan videoyu açar mısın?",
+            "Şu anda bana önerdiği cümleyi gönderir misin?",
+            "Sesi biraz kısabilir misiniz?",
+            "Beni sesli kanaldan çıkarır mısın?",
         ] {
             assert!(!asks_something(request), "{request}");
         }
