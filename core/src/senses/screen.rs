@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -15,9 +16,10 @@ use tokio::time::{Instant, timeout};
 use zbus::{OwnedObjectPath, Variant};
 
 use super::Settling;
+use super::still::{Frame, Stills};
 use crate::browser::Rect;
 use crate::paths;
-use crate::shell::WorkScreen;
+use crate::shell::{Hand, WorkScreen};
 
 /// Wide enough to read small print, and no wider: larger pictures only take longer.
 const WIDTH: u32 = 1366;
@@ -48,11 +50,11 @@ pub struct View {
 pub struct Screen {
     view: View,
     /// Nothing while it is only remembered what was seen last.
-    running: Option<(Session, Child)>,
+    running: Option<(Session, Child, Stills)>,
 }
 
 impl Screen {
-    pub async fn watch(screen: &WorkScreen) -> Result<Self> {
+    pub async fn watch(screen: &WorkScreen, hand: &Hand) -> Result<Self> {
         let Rect { width, height, .. } = screen.area;
         let cover = cover(screen)?;
         let connection = zbus::Connection::session().await?;
@@ -65,14 +67,20 @@ impl Screen {
         let output = encoder.stdout.take().context("ekran okunamıyor")?;
         let (sender, mut pictures) = watch::channel(Picture::default());
         let past = Past::default();
-        tokio::spawn(read_pictures(output, sender, past.clone()));
+        let has_begun = Arc::new(AtomicBool::new(false));
+        let frame = Frame {
+            area: screen.area,
+            size: (WIDTH, picture_height),
+        };
+        let stills = Stills::take(hand.clone(), frame, sender.clone(), has_begun.clone());
+        tokio::spawn(read_pictures(output, sender, past.clone(), has_begun));
         timeout(FIRST_PICTURE, pictures.changed())
             .await
             .context("ekran görüntüsü gelmedi")?
             .context("ekran görüntüsü kesildi")?;
         Ok(Self {
             view: View { pictures, past },
-            running: Some((session, encoder)),
+            running: Some((session, encoder, stills)),
         })
     }
 
@@ -196,13 +204,19 @@ fn encode(node: u32, height: u32, cover: &str) -> Result<Child> {
         .context("gst-launch-1.0 çalıştırılamadı")
 }
 
-async fn read_pictures(mut output: ChildStdout, pictures: watch::Sender<Picture>, past: Past) {
+async fn read_pictures(
+    mut output: ChildStdout,
+    pictures: watch::Sender<Picture>,
+    past: Past,
+    has_begun: Arc<AtomicBool>,
+) {
     let mut bytes = Vec::new();
     let mut searched = 0;
     while output.read_buf(&mut bytes).await.is_ok_and(|read| read > 0) {
         while let Some(at) = find(&bytes[searched..], END_OF_JPEG) {
             let rest = bytes.split_off(searched + at + END_OF_JPEG.len());
             let picture = std::mem::replace(&mut bytes, rest);
+            has_begun.store(true, Ordering::SeqCst);
             // The same bytes mean that nothing has changed.
             if **pictures.borrow() != picture {
                 let picture = Arc::new(picture);

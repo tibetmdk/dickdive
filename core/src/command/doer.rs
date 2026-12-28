@@ -40,6 +40,14 @@ pub enum Done {
 }
 
 impl Done {
+    /// Something about it is not as it should be, so it has to be looked at.
+    pub fn but(self, note: &str) -> Self {
+        match self {
+            Self::Said(text) | Self::Worked(text) => Self::Said(format!("{text}{note}")),
+            closeup => closeup,
+        }
+    }
+
     /// How it is told, unless it is not done yet.
     pub fn text(&self) -> Option<&str> {
         match self {
@@ -231,6 +239,7 @@ impl Doer {
                 tokio::time::sleep(APP_FILLS).await;
                 return Ok(format!("{opened} açıldı"));
             }
+            Deed::MoveApp { name, to } => return self.move_app(&name, to).await,
             Deed::OtherScreen => {
                 return self.look_elsewhere().await;
             }

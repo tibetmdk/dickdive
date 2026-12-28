@@ -119,6 +119,7 @@ pub fn question(deed: &Deed, place: &Surroundings) -> Option<String> {
         | Deed::Fill { .. }
         | Deed::Frame { .. }
         | Deed::Wait { .. }
+        | Deed::MoveApp { .. }
         | Deed::Finish { .. } => None,
     }
 }

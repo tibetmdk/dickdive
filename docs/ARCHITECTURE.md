@@ -149,6 +149,12 @@ Adlar ve satırlar:
 - Öteki ekrana iki yolla geçilir: kişi ondan söz ederse `other_screen` ile, ya da
   açtırdığı uygulama veya tıklanan bağlantı oradaysa kendiliğinden. Geçince modele
   ekranın adı söylenir.
+- Öteki ekranın yayını bazen hiç kare göndermez; nedeni bulunamadı, kayıtta hep orada
+  hiçbir şey kıpırdamazken olmuş. Yarım saniyede kare gelmezse ekranın resmi tek tek
+  çekilir (`still.rs`). O da olmazsa modele hâlâ eski ekranı gördüğü söylenir; eskiden
+  söylenmiyor, tuşlar yanlış pencereye gidiyordu.
+- Pencere `move_app` ile taşınır (`moving.rs`). Model kısayolu tahmin edince istenen
+  pencere yerine önündekini taşımıştı.
 - Bir şey yazılmadan ve tuşa basılmadan önce klavye izlenen ekrana alınır. Yoksa ana
   ekrana bakıp Discord'a yazardı.
 

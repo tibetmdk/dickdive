@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::deed::{Button, Deed, Point};
+use super::deed::{Button, Deed, Point, Side};
 use super::drawing::{read_frame, read_sketch};
 use super::wire::Call;
 use crate::browser::MediaCommand;
@@ -73,6 +73,12 @@ struct Fill {
 struct Field {
     what: String,
     text: String,
+}
+
+#[derive(Deserialize)]
+struct MoveApp {
+    name: String,
+    to: Side,
 }
 
 #[derive(Deserialize)]
@@ -189,6 +195,10 @@ impl Deed {
             "open_app" => Self::OpenApp {
                 name: word(args, "name")?,
             },
+            "move_app" => {
+                let MoveApp { name, to } = parse(args)?;
+                Self::MoveApp { name, to }
+            }
             "other_screen" => Self::OtherScreen,
             "open_address" => Self::OpenAddress {
                 address: word(args, "url")?,
@@ -260,6 +270,14 @@ mod tests {
     #[test]
     fn refuses_places_off_the_screen() {
         assert!(read("click", json!({ "x": 1500, "y": 5, "what": "Ara" })).is_err());
+    }
+
+    #[test]
+    fn reads_where_a_window_goes() {
+        let deed = read("move_app", json!({ "name": "Brave", "to": "left" })).unwrap();
+        let (name, to) = ("Brave".into(), Side::Left);
+        assert_eq!(deed, Deed::MoveApp { name, to });
+        assert!(read("move_app", json!({ "name": "Brave", "to": "yukarı" })).is_err());
     }
 
     #[test]

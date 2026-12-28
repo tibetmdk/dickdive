@@ -62,7 +62,7 @@ pub fn is_enough(request: &str, done: &[Call]) -> bool {
     }
     match last.name.as_str() {
         // Their names are not those that people use, but there is little to mix up.
-        "set_system" | "set_media" | "open_app" => words.len() <= SHORT * things.len(),
+        "set_system" | "set_media" | "open_app" | "move_app" => words.len() <= SHORT * things.len(),
         _ => {
             let touched = fold(&touched_by(last));
             let touched = words_of(&touched);
@@ -193,6 +193,7 @@ mod tests {
     fn simple_requests_are_over_at_once() {
         let volume = ("set_system", json!({ "setting": "volume", "value": "30" }));
         let app = ("open_app", json!({ "name": "org.gnome.Calculator" }));
+        let window = ("move_app", json!({ "name": "Brave", "to": "main" }));
         let search =
             json!({ "x": 1, "y": 1, "what": "Arama kutusu", "text": "lamba", "enter": "arar" });
         let site = (
@@ -205,6 +206,7 @@ mod tests {
             ("youtube'dan lofi aç", site),
             ("Bilgisayarın sesini 30 yap", volume),
             ("hesap makinesini aç", app),
+            ("Brave'i ana ekranıma taşır mısın?", window),
             ("Siyah kupayı beğen", click("Siyah kupa beğen kalbi", "")),
             ("Arama kutusuna lamba yazıp ara", ("type_text", search)),
         ] {

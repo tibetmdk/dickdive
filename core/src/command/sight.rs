@@ -30,23 +30,36 @@ impl Sight {
         self.screen.rest();
     }
 
-    pub async fn wake(&mut self, screen: &WorkScreen) {
-        match Screen::watch(screen).await {
+    pub async fn wake(&mut self, screen: &WorkScreen, hand: &Hand) {
+        match Screen::watch(screen, hand).await {
             Ok(screen) => self.screen = screen,
             Err(error) => tracing::warn!("cannot look at the screen: {error:#}"),
         }
     }
 
     /// Looks at another screen when the work has moved there, or when the model
-    /// wanted to see it. Where the person clicks meanwhile does not matter.
-    pub async fn follow(&mut self, doer: &mut Doer) {
+    /// wanted to see it. Where the person clicks meanwhile does not matter. Returns
+    /// what to tell the model when that screen cannot be shown.
+    pub async fn follow(&mut self, doer: &mut Doer) -> Option<String> {
         let now = doer.screens.lock().unwrap().seen().clone();
         if now.name == doer.screen.name {
-            return;
+            return None;
         }
-        match Screen::watch(&now).await {
-            Ok(screen) => (self.screen, doer.screen) = (screen, now),
-            Err(error) => tracing::warn!("cannot look at the other screen: {error:#}"),
+        match Screen::watch(&now, &doer.hand).await {
+            Ok(screen) => {
+                (self.screen, doer.screen) = (screen, now);
+                None
+            }
+            Err(error) => {
+                tracing::warn!("cannot look at the other screen: {error:#}");
+                let seen = doer.screen.clone();
+                let told = format!(
+                    ". AMA {} ekranı gösterilemiyor: görüntü hâlâ {} ekranından geliyor, tuşlar da oraya gider. Orada görmeden bir şey yapma",
+                    now.title, seen.title
+                );
+                doer.screens.lock().unwrap().stay_with(seen);
+                Some(told)
+            }
         }
     }
 

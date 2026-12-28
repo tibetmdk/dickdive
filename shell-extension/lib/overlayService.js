@@ -5,6 +5,7 @@ import {focusScreen, frontWindow, openApp, runningApps, screens, workScreen} fro
 import {takeCloseup} from './closeup.js';
 import {insertText} from './dictation.js';
 import {pressKeys} from './keyboard.js';
+import {moveApp} from './moving.js';
 import {lookAt} from './targets.js';
 import {findWindow} from './windows.js';
 
@@ -83,6 +84,11 @@ const INTERFACE = `
     <method name="OpenApp">
       <arg type="s" direction="in" name="name"/>
       <arg type="s" direction="out" name="opened"/>
+    </method>
+    <method name="MoveApp">
+      <arg type="s" direction="in" name="name"/>
+      <arg type="s" direction="in" name="connector"/>
+      <arg type="s" direction="out" name="moved"/>
     </method>
     <method name="RunningApps">
       <arg type="as" direction="out" name="names"/>
@@ -250,6 +256,10 @@ export class OverlayService {
 
     OpenAppAsync([name], invocation) {
         this._serve(invocation, () => openApp(name), 's');
+    }
+
+    MoveAppAsync([name, connector], invocation) {
+        this._serve(invocation, () => moveApp(name, connector), 's');
     }
 
     RunningApps() {

@@ -31,6 +31,7 @@ mod live;
 mod lookup;
 mod matching;
 mod missed;
+mod moving;
 mod news;
 mod notes;
 mod overreach;

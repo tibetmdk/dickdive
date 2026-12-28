@@ -127,8 +127,10 @@ impl Watch {
                     },
                     Err(reason) => self.relink(reason).await?,
                 },
-                (call, outcome) = self.queue.finished() => {
-                    self.sight.follow(&mut self.doer).await;
+                (call, mut outcome) = self.queue.finished() => {
+                    if let Some(note) = self.sight.follow(&mut self.doer).await {
+                        outcome = outcome.map(|done| done.but(&note));
+                    }
                     if let Some(answer) = self.report(&call, &outcome).await {
                         return Ok(Some(answer));
                     }

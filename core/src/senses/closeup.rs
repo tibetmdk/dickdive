@@ -29,12 +29,21 @@ fn pixels(png: &[u8]) -> Result<Vec<u8>> {
 
 /// Turns a small PNG into a large JPEG.
 pub async fn enlarge(png: &[u8]) -> Result<Vec<u8>> {
+    convert(png, &format!("width={WIDTH},pixel-aspect-ratio=1/1"), 88).await
+}
+
+/// Turns the PNG of a whole screen into a JPEG like those of its stream.
+pub async fn shrink(png: &[u8], (width, height): (u32, u32)) -> Result<Vec<u8>> {
+    convert(png, &format!("width={width},height={height}"), 80).await
+}
+
+async fn convert(png: &[u8], size: &str, quality: u32) -> Result<Vec<u8>> {
     let pipeline = format!(
         "fdsrc fd=0 ! pngdec ! videoconvertscale add-borders=false \
-         ! video/x-raw,format=I420,width={WIDTH},pixel-aspect-ratio=1/1 \
-         ! jpegenc quality=88 ! fdsink fd=1"
+         ! video/x-raw,format=I420,{size} \
+         ! jpegenc quality={quality} ! fdsink fd=1"
     );
-    let mut enlarger = Command::new("gst-launch-1.0")
+    let mut converter = Command::new("gst-launch-1.0")
         .arg("-q")
         .args(pipeline.split_whitespace())
         .stdin(Stdio::piped())
@@ -43,10 +52,10 @@ pub async fn enlarge(png: &[u8]) -> Result<Vec<u8>> {
         .kill_on_drop(true)
         .spawn()
         .context("gst-launch-1.0 çalıştırılamadı")?;
-    let mut input = enlarger.stdin.take().context("görüntü büyütülemedi")?;
+    let mut input = converter.stdin.take().context("görüntü çevrilemedi")?;
     input.write_all(png).await?;
     drop(input);
-    let output = timeout(PATIENCE, enlarger.wait_with_output()).await??;
-    ensure!(!output.stdout.is_empty(), "görüntü büyütülemedi");
+    let output = timeout(PATIENCE, converter.wait_with_output()).await??;
+    ensure!(!output.stdout.is_empty(), "görüntü çevrilemedi");
     Ok(output.stdout)
 }

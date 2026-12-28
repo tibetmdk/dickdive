@@ -50,7 +50,7 @@ impl Watch {
             *self.doer.screens.lock().unwrap() = Screens::new(main.clone());
             self.doer.screen = main;
         }
-        self.sight.wake(&self.doer.screen).await;
+        self.sight.wake(&self.doer.screen, &self.doer.hand).await;
         self.show_screen().await;
         tracing::info!(elapsed = ?started.elapsed(), "awake");
     }

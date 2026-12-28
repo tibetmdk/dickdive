@@ -164,7 +164,7 @@ impl Commander {
         let hand = self.overlay.hand();
         let screens = hand.screens().await?;
         let main = screens.first().context("ekran bulunamadı")?.clone();
-        let (link, screen) = tokio::try_join!(self.live.link(&hand), Screen::watch(&main))?;
+        let (link, screen) = tokio::try_join!(self.live.link(&hand), Screen::watch(&main, &hand))?;
         tracing::info!(elapsed = ?started.elapsed(), "watching the screen");
         let doer = Doer {
             finder: Finder::new(hand.clone(), self.browser.clone()),

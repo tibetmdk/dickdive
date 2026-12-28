@@ -93,6 +93,11 @@ impl Hand {
         self.0.open_app(name).await.map_err(plain)
     }
 
+    /// Takes an open application to the screen of that name.
+    pub async fn move_app(&self, name: &str, screen: &str) -> Result<String> {
+        self.0.move_app(name, screen).await.map_err(plain)
+    }
+
     pub async fn look_at(&self, (x, y): (f64, f64)) -> Result<View> {
         let view = self.0.look_at(x, y).await.map_err(plain)?;
         Ok(serde_json::from_str(&view)?)

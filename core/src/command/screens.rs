@@ -54,6 +54,11 @@ impl Screens {
         self.glance = None;
     }
 
+    /// The other screen could not be shown, so this one is still what is seen.
+    pub fn stay_with(&mut self, seen: WorkScreen) {
+        self.move_to(seen);
+    }
+
     fn move_to(&mut self, work: WorkScreen) {
         *self = Self {
             main: std::mem::take(&mut self.main),
@@ -127,7 +132,10 @@ impl Doer {
             _ => self.hand.work_screen().await,
         };
         let (now, before) = (now.ok()?, before?);
-        let has_opened = matches!(deed, Deed::OpenApp { .. } | Deed::OpenAddress { .. });
+        let has_opened = matches!(
+            deed,
+            Deed::OpenApp { .. } | Deed::MoveApp { .. } | Deed::OpenAddress { .. }
+        );
         if !has_opened && now.name == before.name {
             return None;
         }

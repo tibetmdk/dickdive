@@ -8,6 +8,6 @@ mod tools;
 mod wire;
 mod writing;
 
-pub use deed::{Button, Deed, Part, Point};
+pub use deed::{Button, Deed, Part, Point, Side};
 pub use link::{Link, MODEL};
 pub use wire::{Call, Event};

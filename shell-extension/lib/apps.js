@@ -13,13 +13,7 @@ const CHECK_MS = 50;
  * is really there, and returns the name of the application.
  */
 export async function openApp(name) {
-    const system = Shell.AppSystem.get_default();
-    // Some know an application by what the system calls it.
-    const app = [`${name}.desktop`, ...Shell.AppSystem.search(name).flat()]
-        .map(id => system.lookup_app(id))
-        .find(found => found?.get_app_info().should_show());
-    if (!app)
-        throw new Error(`“${name}” adında bir uygulama yok, İngilizce adıyla dene. Açık olanlar: ${runningApps().join(', ')}`);
+    const app = findApp(name);
     Main.overview.hide();
     if (!app.get_windows().length)
         app.activate();
@@ -28,12 +22,23 @@ export async function openApp(name) {
     return app.get_name();
 }
 
+export function findApp(name) {
+    const system = Shell.AppSystem.get_default();
+    // Some know an application by what the system calls it.
+    const app = [`${name}.desktop`, ...Shell.AppSystem.search(name).flat()]
+        .map(id => system.lookup_app(id))
+        .find(found => found?.get_app_info().should_show());
+    if (!app)
+        throw new Error(`“${name}” adında bir uygulama yok, İngilizce adıyla dene. Açık olanlar: ${runningApps().join(', ')}`);
+    return app;
+}
+
 function bringToFront(app) {
     return activate(() => app.get_windows()[0], () => isInFront(app), OPENING_MS);
 }
 
 /** Tries until a window is in front, or it takes too long. */
-function activate(findWindow, isInFront, patience) {
+export function activate(findWindow, isInFront, patience) {
     const deadline = GLib.get_monotonic_time() + patience * 1000;
     return new Promise(resolve => {
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, CHECK_MS, () => {
@@ -53,7 +58,7 @@ function activate(findWindow, isInFront, patience) {
 }
 
 /** Also true for a dialog of the application, whoever draws it. */
-function isInFront(app) {
+export function isInFront(app) {
     const tracker = Shell.WindowTracker.get_default();
     for (let window = global.display.focus_window; window; window = window.get_transient_for()) {
         if (tracker.get_window_app(window) === app)
@@ -107,7 +112,7 @@ export async function focusScreen(connector) {
     return window ? activate(() => window, () => !isElsewhere(), FOCUSING_MS) : false;
 }
 
-function describeScreen(index) {
+export function describeScreen(index) {
     const {x, y, width, height} = Main.layoutManager.monitors[index];
     const monitor = global.backend.get_monitor_manager().get_logical_monitors()
         .find(it => it.get_number() === index)?.get_monitors()[0];

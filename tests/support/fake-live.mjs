@@ -113,6 +113,8 @@ export const writeInto = ({ x, y }, what, text, more) =>
   call("type_text", { text, x: Math.round(x * 1000), y: Math.round(y * 1000), what, ...more });
 export const press = (keys, effect) => call("press_keys", { keys, effect });
 export const openApp = (name) => call("open_app", { name });
+/** `to` is main, left, right or other. */
+export const moveApp = (name, to) => call("move_app", { name, to });
 export const findOnPage = (words) => call("find_on_page", { words });
 export const scroll = ({ x, y }, direction, steps) => call("scroll", { x: Math.round(x * 1000), y: Math.round(y * 1000), direction, steps });
 const inThousandths = (sides) => Object.fromEntries(Object.entries(sides).map(([side, at]) => [side, Math.round(at * 1000)]));

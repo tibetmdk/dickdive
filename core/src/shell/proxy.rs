@@ -46,6 +46,9 @@ pub trait Overlay {
     /// Opens an application or brings it to the front. Returns its full name.
     fn open_app(&self, name: &str) -> zbus::Result<String>;
 
+    /// Takes the window of an application to a screen. Returns its full name.
+    fn move_app(&self, name: &str, connector: &str) -> zbus::Result<String>;
+
     /// Names of the applications with a window.
     fn running_apps(&self) -> zbus::Result<Vec<String>>;
 

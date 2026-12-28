@@ -8,6 +8,7 @@ mod motion;
 mod screen;
 mod settling;
 mod squares;
+mod still;
 
 pub use closeup::{enlarge, is_same};
 pub use cover::{frame, paint_over, paste};

@@ -14,6 +14,17 @@ pub enum Button {
     Right,
 }
 
+/// Which of the screens on the desk is meant.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Side {
+    Main,
+    Left,
+    Right,
+    /// The next one from where the window is.
+    Other,
+}
+
 /// A place or a size, as fractions of the screen.
 pub type Point = (f64, f64);
 
@@ -85,6 +96,11 @@ pub enum Deed {
     },
     OpenApp {
         name: String,
+    },
+    /// Takes the window of an application to another screen.
+    MoveApp {
+        name: String,
+        to: Side,
     },
     /// Looks at another screen from now on.
     OtherScreen,

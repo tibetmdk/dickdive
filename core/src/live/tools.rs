@@ -145,6 +145,16 @@ pub fn declarations() -> Value {
             &["name", "last"]
         ),
         tool(
+            "move_app",
+            "Açık bir uygulamanın penceresini başka bir ekrana taşır. O ekranı görmen gerekmez.",
+            json!({
+                "name": text("Uygulamanın adı"),
+                "to": { "type": "STRING", "enum": ["main", "left", "right", "other"], "description": "main ana ekran, left soldaki, right sağdaki, other şu an olmadığı ekran" },
+                "last": last,
+            }),
+            &["name", "to", "last"]
+        ),
+        tool(
             "other_screen",
             "Birden çok ekran varsa öteki ekrana geçer, sonraki görüntüler oradan gelir. Yalnızca kişi öteki ekrandan ya da monitörden söz ederse, ya da ana ekrana dönmek için kullan.",
             json!({}),
