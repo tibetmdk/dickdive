@@ -146,15 +146,20 @@ Adlar ve satırlar:
 - Her istek GNOME'un birincil ekranında başlar (`screens.rs`). Eskiden klavye hangi
   penceredeyse onun ekranı izlenirdi: Discord'a bir kez tıklamak yetiyor, model
   öndeki ekranı değil onu anlatıyordu.
-- Öteki ekrana iki yolla geçilir: kişi ondan söz ederse `other_screen` ile, ya da
-  açtırdığı uygulama veya tıklanan bağlantı oradaysa kendiliğinden. Geçince modele
-  ekranın adı söylenir.
+- Program ekranların soldan sağa dizilişini bilir ve modele baştan söyler (`desk.rs`).
+- İstekte "sol ekran" ya da "öteki monitör" geçiyorsa o ekranı program gösterir
+  (`looking.rs`). Modele bırakılınca sol ekranı sorana ana ekranı anlatmıştı. O ekranı
+  görmeden verdiği cevap ve attığı adım geçersiz sayılır.
+- "İki ekranım" denince canlı görüntü yerinde kalır, ötekinin resmi bir kez eklenir.
+- Açtırılan uygulama ya da tıklanan bağlantı öteki ekrandaysa görüntü oraya geçer.
+  Pencere küçültülünce geçmez: klavye öteki ekrana kayıyor, iş de peşinden gidiyordu.
 - Öteki ekranın yayını bazen hiç kare göndermez; nedeni bulunamadı, kayıtta hep orada
   hiçbir şey kıpırdamazken olmuş. Yarım saniyede kare gelmezse ekranın resmi tek tek
   çekilir (`still.rs`). O da olmazsa modele hâlâ eski ekranı gördüğü söylenir; eskiden
   söylenmiyor, tuşlar yanlış pencereye gidiyordu.
 - Pencere `move_app` ile taşınır (`moving.rs`). Model kısayolu tahmin edince istenen
-  pencere yerine önündekini taşımıştı.
+  pencere yerine önündekini taşımıştı. Uygulamanın birden çok penceresi varsa o
+  ekranda olmayanı taşınır.
 - Bir şey yazılmadan ve tuşa basılmadan önce klavye izlenen ekrana alınır. Yoksa ana
   ekrana bakıp Discord'a yazardı.
 
@@ -169,6 +174,9 @@ Adlar ve satırlar:
 - Jev anahtarı yoksa uyuklamaz, dinleme biter: başkasına söyleneni ayıracak kimse yoktur.
 - Tarayıcının sesi, kişinin asistanla konuştuğu anlaşılınca kısılır. Baştan kısılsaydı
   müzik saatlerce susardı.
+- Ses kulaklıktan geliyorsa hiç kısılmaz, çünkü mikrofona karışmaz (`hush.rs`). Çıkışın
+  türü PipeWire'dan okunur; bilinmiyorsa hoparlör sayılır. Yazılan istekte de
+  kısılmaz.
 - `Esc` yalnızca iş yapılırken alınır, dinlerken uygulamalarındır.
 - Dock yalnızca penceresi olan uygulamaları bilir, dickdive'ın ise penceresi yoktur.
   `presence.js` onu çalışanlara ekler, simgesine nokta ve **Çık** verir. Boş bir pencere

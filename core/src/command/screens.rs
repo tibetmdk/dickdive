@@ -3,15 +3,17 @@
 
 use anyhow::{Context, Result, ensure};
 
+use super::desk::{call, on_side};
 use super::doer::Doer;
 use super::matching::fold;
 use crate::browser::Rect;
-use crate::live::Deed;
+use crate::live::{Deed, Side};
 use crate::shell::{BROWSER_CLASS, WorkScreen};
 
 /// How people speak of another screen than the one in front of them.
-const ELSEWHERE: [&str; 11] = [
+const ELSEWHERE: [&str; 12] = [
     "monitor",
+    "iki ekran",
     "ekranlar",
     "oteki",
     "obur",
@@ -25,6 +27,14 @@ const ELSEWHERE: [&str; 11] = [
 ];
 
 const NOT_WANTED: &str = "kişi öteki ekrandan söz etmedi, bu ekranda kal. Aradığın bir uygulamaysa open_app ile öne getir, başka bir şeyse burada olmadığını finish ile söyle";
+/// They put the window away, and with it the work does not go anywhere.
+const PUTS_AWAY: [&[&str]; 4] = [
+    &["super", "h"],
+    &["alt", "f4"],
+    &["ctrl", "w"],
+    &["ctrl", "q"],
+];
+
 const NO_WINDOW: &str = "görünen ekranda açık bir pencere yok, önce open_app ile uygulamayı aç";
 
 #[derive(Debug, Clone)]
@@ -49,6 +59,11 @@ impl Screens {
         self.glance.as_ref().unwrap_or(&self.work)
     }
 
+    /// Only looks at it, until the request is over.
+    pub fn glance_at(&mut self, screen: WorkScreen) {
+        self.glance = Some(screen);
+    }
+
     /// The next request is about the screen with the work again.
     pub fn look_back(&mut self) {
         self.glance = None;
@@ -68,33 +83,6 @@ impl Screens {
     }
 }
 
-/// Tells the model what it sees, and what it does not. The main screen is first.
-pub fn introduce(screens: &[WorkScreen]) -> Option<String> {
-    let (main, others) = screens.split_first().filter(|(_, it)| !it.is_empty())?;
-    let others: Vec<String> = others
-        .iter()
-        .map(|it| format!("{} ({})", it.title, side(it.area, main.area)))
-        .collect();
-    Some(format!(
-        "Görüntüde kişinin ana ekranı var: {}. Şu an görünmeyen: {}. İstekler ana ekranla ilgilidir; öteki ekrana yalnızca kişi ondan söz ederse other_screen ile bak. Bir uygulama görüntüde yoksa open_app ile öne getir, öteki ekrandaysa görüntü oraya geçer. Hangi ekranı gördüğün sorulursa adını söyle.",
-        main.title,
-        others.join(", ")
-    ))
-}
-
-/// Where a screen is, seen from another one.
-fn side(area: Rect, from: Rect) -> &'static str {
-    if area.x >= from.x + from.width {
-        "sağda"
-    } else if area.x + area.width <= from.x {
-        "solda"
-    } else if area.y < from.y {
-        "üstte"
-    } else {
-        "altta"
-    }
-}
-
 fn speaks_of_another(request: &str) -> bool {
     let request = format!(" {}", fold(request));
     ELSEWHERE
@@ -107,7 +95,7 @@ impl Doer {
     pub(super) fn object_to_leaving(&self, deed: &Deed, request: &str) -> Option<String> {
         let is_on_main = self.screen.name == self.screens.lock().unwrap().main;
         let is_unasked =
-            matches!(deed, Deed::OtherScreen) && is_on_main && !speaks_of_another(request);
+            matches!(deed, Deed::OtherScreen { .. }) && is_on_main && !speaks_of_another(request);
         is_unasked.then(|| NOT_WANTED.to_owned())
     }
 
@@ -126,6 +114,11 @@ impl Doer {
     /// Goes along when a deed has taken the work to another screen, and says so.
     /// `before` is where the window in front was.
     pub(super) async fn go_along(&self, deed: &Deed, before: Option<WorkScreen>) -> Option<String> {
+        if let Deed::Press { keys, .. } = deed
+            && PUTS_AWAY.iter().any(|it| keys == it)
+        {
+            return None;
+        }
         let now = match deed {
             // A page may open in a window that is not in front.
             Deed::OpenAddress { .. } => self.browser_screen().await,
@@ -160,16 +153,23 @@ impl Doer {
         screen.context("Brave'in ekranı bulunamadı")
     }
 
-    /// Turns to the next screen. The sight follows once this is done.
-    pub(super) async fn look_elsewhere(&self) -> Result<String> {
+    /// Turns to another screen. The sight follows once this is done.
+    pub(super) async fn look_elsewhere(&self, to: Side) -> Result<String> {
         let screens = self.hand.screens().await?;
         ensure!(screens.len() > 1, "yalnızca bu ekran var");
-        let now = screens.iter().position(|it| it.name == self.screen.name);
-        let next = now.map_or(0, |now| (now + 1) % screens.len());
-        let screen = screens[next].clone();
-        let told = format!("öteki ekran gösteriliyor: {}", screen.title);
-        self.screens.lock().unwrap().glance = Some(screen);
-        Ok(told)
+        let mut seen = self.screens.lock().unwrap();
+        // The person spoke of it, so it is shown already.
+        let is_there = to == Side::Other && seen.glance.is_some();
+        let screen = match is_there {
+            true => &self.screen,
+            false => on_side(to, &screens, &self.screen.name).context("ekran bulunamadı")?,
+        };
+        let name = call(screen, &screens);
+        if screen.name == self.screen.name {
+            return Ok(format!("zaten bu ekran görünüyor: {name}"));
+        }
+        seen.glance_at(screen.clone());
+        Ok(format!("öteki ekran gösteriliyor: {name}"))
     }
 }
 
@@ -191,18 +191,6 @@ mod tests {
             area,
             orb: area,
         }
-    }
-
-    #[test]
-    fn says_which_screen_is_seen_and_where_the_others_are() {
-        let desk = [
-            screen("MSI", 1920.0, 0.0),
-            screen("ASUS", 3840.0, 0.0),
-            screen("LG", 0.0, 0.0),
-        ];
-        let told = introduce(&desk).unwrap();
-        assert!(told.contains("ana ekranı var: MSI. Şu an görünmeyen: ASUS (sağda), LG (solda)."));
-        assert!(introduce(&desk[..1]).is_none());
     }
 
     #[test]

@@ -21,7 +21,7 @@ pub enum Side {
     Main,
     Left,
     Right,
-    /// The next one from where the window is.
+    /// The next one.
     Other,
 }
 
@@ -103,7 +103,9 @@ pub enum Deed {
         to: Side,
     },
     /// Looks at another screen from now on.
-    OtherScreen,
+    OtherScreen {
+        to: Side,
+    },
     OpenAddress {
         address: String,
     },

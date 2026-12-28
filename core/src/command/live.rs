@@ -14,7 +14,6 @@ use super::reply::Reply;
 use super::run::Commander;
 use super::screens::Screens;
 use super::talk::Wish;
-use super::waiting::tell;
 use super::watch::Watch;
 use crate::aim::Finder;
 use crate::judge::Judge;
@@ -136,7 +135,7 @@ impl Commander {
         let microphone = Microphone::open()?;
         let said = String::new();
         self.overlay.show_asked("", Bubble::Listening { said });
-        tell(&self.browser, "media.hush");
+        self.hush.set(true);
         let result = tokio::select! {
             result = async {
                 let mut watch = self.open_watch().await?;
@@ -144,7 +143,7 @@ impl Commander {
             } => result,
             () = self.stop_requested() => Ok(Ok(None)),
         };
-        tell(&self.browser, "media.unhush");
+        self.hush.set(false);
         tracing::debug!(?result, "the conversation is over");
         match result? {
             // Whoever fell silent may still be reading.
@@ -173,6 +172,7 @@ impl Commander {
             pointer: Arc::default(),
             closeup: Arc::default(),
             browser: self.browser.clone(),
+            hush: self.hush.clone(),
             overlay: self.overlay.clone(),
             hand,
             consent: self.live.consent.clone(),

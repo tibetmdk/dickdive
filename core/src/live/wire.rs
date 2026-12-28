@@ -32,6 +32,8 @@ pub enum Event {
     Heard(String),
     /// Words of the model.
     Said(String),
+    /// Something new was said to the model before it was done.
+    Interrupted,
     TurnOver,
 }
 
@@ -104,8 +106,17 @@ pub fn request(text: &str, jpeg: &[u8]) -> Value {
 }
 
 pub fn mention(text: &str) -> Value {
+    known(json!([{ "text": text }]))
+}
+
+pub fn mention_picture(text: &str, jpeg: &[u8]) -> Value {
+    known(json!([{ "text": text }, enclosed(jpeg)]))
+}
+
+/// Something to know, which the model does not react to.
+fn known(parts: Value) -> Value {
     json!({ "clientContent": {
-        "turns": [{ "role": "user", "parts": [{ "text": text }] }],
+        "turns": [{ "role": "user", "parts": parts }],
         "turnComplete": false,
     } })
 }
@@ -155,6 +166,8 @@ struct Content {
     input_transcription: Option<Transcription>,
     output_transcription: Option<Transcription>,
     #[serde(default)]
+    interrupted: bool,
+    #[serde(default)]
     turn_complete: bool,
 }
 
@@ -182,6 +195,7 @@ pub fn read(message: &[u8]) -> serde_json::Result<Vec<Event>> {
     events.extend(message.setup_complete.map(|_| Event::Ready));
     if let Some(content) = &message.server_content {
         let words = |words: &Option<Transcription>| words.as_ref().map(|words| words.text.clone());
+        events.extend(content.interrupted.then_some(Event::Interrupted));
         events.extend(words(&content.input_transcription).map(Event::Heard));
         events.extend(words(&content.output_transcription).map(Event::Said));
     }

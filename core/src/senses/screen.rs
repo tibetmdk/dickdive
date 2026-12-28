@@ -55,22 +55,20 @@ pub struct Screen {
 
 impl Screen {
     pub async fn watch(screen: &WorkScreen, hand: &Hand) -> Result<Self> {
-        let Rect { width, height, .. } = screen.area;
+        let size = size_of(screen);
         let cover = cover(screen)?;
         let connection = zbus::Connection::session().await?;
         let (session, node) = Session::start(&connection, &screen.name)
             .await
             .context("ekran görüntüsü alınamıyor")?;
-        // Encoders want even sizes.
-        let picture_height = (f64::from(WIDTH) * height / width / 2.0).round() as u32 * 2;
-        let mut encoder = encode(node, picture_height, &cover)?;
+        let mut encoder = encode(node, size.1, &cover)?;
         let output = encoder.stdout.take().context("ekran okunamıyor")?;
         let (sender, mut pictures) = watch::channel(Picture::default());
         let past = Past::default();
         let has_begun = Arc::new(AtomicBool::new(false));
         let frame = Frame {
             area: screen.area,
-            size: (WIDTH, picture_height),
+            size,
         };
         let stills = Stills::take(hand.clone(), frame, sender.clone(), has_begun.clone());
         tokio::spawn(read_pictures(output, sender, past.clone(), has_begun));
@@ -107,6 +105,14 @@ impl View {
         let earlier = recent.map(|(_, picture)| picture.clone()).step_by(2);
         Settling::new(self.pictures.clone(), earlier.collect())
     }
+}
+
+/// How large the pictures of a screen are.
+pub fn size_of(screen: &WorkScreen) -> (u32, u32) {
+    let Rect { width, height, .. } = screen.area;
+    // Encoders want even sizes.
+    let picture_height = (f64::from(WIDTH) * height / width / 2.0).round() as u32 * 2;
+    (WIDTH, picture_height)
 }
 
 /// A sharing session of the desktop.

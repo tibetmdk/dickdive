@@ -82,6 +82,11 @@ struct MoveApp {
 }
 
 #[derive(Deserialize)]
+struct OtherScreen {
+    to: Option<Side>,
+}
+
+#[derive(Deserialize)]
 struct Press {
     keys: String,
     effect: String,
@@ -199,7 +204,12 @@ impl Deed {
                 let MoveApp { name, to } = parse(args)?;
                 Self::MoveApp { name, to }
             }
-            "other_screen" => Self::OtherScreen,
+            "other_screen" => {
+                let OtherScreen { to } = parse(args)?;
+                Self::OtherScreen {
+                    to: to.unwrap_or(Side::Other),
+                }
+            }
             "open_address" => Self::OpenAddress {
                 address: word(args, "url")?,
             },

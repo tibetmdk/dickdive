@@ -127,9 +127,12 @@ impl Watch {
             return false;
         };
         self.talk.repeats = Some(meant.repeats >= REPEATS);
-        // What was typed was not heard at all.
-        if self.microphone.is_none() || self.ear.is_first || meant.for_us >= FOR_US {
-            self.hush(true);
+        // What was typed was not heard at all, and nothing disturbs it.
+        if self.microphone.is_none() {
+            return false;
+        }
+        if self.ear.is_first || meant.for_us >= FOR_US {
+            self.doer.hush.set(true);
             return false;
         }
         tracing::info!("said to somebody else");

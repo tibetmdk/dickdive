@@ -15,6 +15,19 @@ const lastOutcome = () => live.seen.outcomes.at(-1);
 const isAside = ({ last_words }) => (/Kanka/.test(last_words) ? 0.02 : 0.95);
 
 const tests = {
+  "a typed request silences nothing": async ({ ask }) => {
+    const worker = await assistant.worker();
+    // This Brave makes no sound, so it has to be told that one is heard.
+    await worker.evaluate(`globalThis.realQuery = chrome.tabs.query.bind(chrome.tabs);
+      chrome.tabs.query = ({ audible, ...rest }) => realQuery(rest); 0`);
+    judge.delay = 0;
+    live.replies["bekle"] = [{ name: "wait", args: { seconds: 1 } }, finish("Bekledim.")];
+    await ask("bekle");
+    await sleep(300);
+    const muted = await worker.evaluate("realQuery({}).then((tabs) => tabs.filter((tab) => tab.mutedInfo.muted).length)");
+    await worker.evaluate("chrome.tabs.query = realQuery; 0");
+    assert.equal(muted, 0);
+  },
   "what is said to somebody else is not acted upon": async ({ page }) => {
     const login = click(await placeOf(page, "#login"), "Giriş yap");
     judge.says = { for_us: isAside };

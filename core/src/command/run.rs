@@ -8,6 +8,7 @@ use tokio::sync::Notify;
 
 use super::approval::Pending;
 use super::habits::Habits;
+use super::hush::Hush;
 use super::learn::Followed;
 use super::live::Live;
 use super::matching;
@@ -40,6 +41,7 @@ pub struct Commander {
     /// The habit followed last, until something else happens.
     pub(super) followed: Arc<Mutex<Option<Followed>>>,
     pub(super) live: Live,
+    pub(super) hush: Hush,
     pub(super) voice: Voice,
     /// Ends the sentence being spoken.
     pub(super) speaking: Arc<Mutex<Option<Finish>>>,
@@ -55,6 +57,7 @@ impl Commander {
         habits: Habits,
     ) -> Self {
         Self {
+            hush: Hush::new(browser.clone()),
             browser,
             overlay,
             model: model.map_err(Arc::new),

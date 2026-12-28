@@ -9,7 +9,7 @@ import { startSocketServer } from "./web-socket.mjs";
  * model hear further words, and `act` makes it do something out of turn.
  */
 export async function startFakeLive(replies) {
-  const seen = { requests: [], outcomes: [], pictures: 0, picture: null, sounds: 0, notes: [], blind: [], key: null, setup: null, connections: 0 };
+  const seen = { requests: [], outcomes: [], pictures: 0, picture: null, sounds: 0, notes: [], glimpses: [], blind: [], key: null, setup: null, connections: 0 };
   // How long the model thinks before each step, and how long it takes to connect.
   const handle = { delay: 0, opening: 0 };
   let say;
@@ -54,7 +54,12 @@ export async function startFakeLive(replies) {
       if (clientContent) {
         const { parts } = clientContent.turns[0];
         // Something to know, not something to do.
-        if (!clientContent.turnComplete) return seen.notes.push(parts[0].text);
+        if (!clientContent.turnComplete) {
+          if (parts[1]?.inlineData) seen.glimpses.push(parts[1].inlineData.data);
+          return seen.notes.push(parts[0].text);
+        }
+        // Whatever it was about to say comes to an end.
+        send({ serverContent: { interrupted: true } });
         const request = parts.find((part) => part.text).text;
         const picture = parts.find((part) => part.inlineData)?.inlineData.data;
         if (picture) {
@@ -123,5 +128,6 @@ export const showFrame = (sides, what, note) => call("show_frame", { ...inThousa
 /** `parts` maps names to SVG paths on a square of 1000. */
 export const sketch = (sides, what, parts) =>
   call("sketch", { ...inThousandths(sides), what, parts: Object.entries(parts).map(([name, path]) => ({ name, path })) });
-export const otherScreen = () => call("other_screen", {});
+/** `to` is main, left, right or other. */
+export const otherScreen = (to) => call("other_screen", { to });
 export const finish = (answer) => call("finish", { answer });

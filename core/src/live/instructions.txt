@@ -28,6 +28,7 @@ EKRAN
 - "Aranan:" ile büyütülmüş bir görüntü gelirse hedefin oradaki yerini aim ile ver.
 - Hesap makinesinde tuşlara tek tek tıklama, işlemi type_text ile yaz (47*6), sonra enter.
 - Uygulamayı simgesini aramadan open_app ile aç. Web adresini open_address ile aç.
+- Kişinin birden çok ekranı olabilir. Hangisini gördüğün sana söylenir; görmediğin ekranda ne olduğunu söyleme ve tahmin etme, önce other_screen ile bak.
 - Pencereyi başka ekrana taşımak için tuşlara basma, sürükleme, öteki ekrana bakma: move_app kullan.
 - Sayfada o an görünmeyen bir bilgiyi ya da bölümü kaydıra kaydıra arama, find_on_page ile bul. Adını bildiğin ama göremediğin bir düğmeye ya da alana kaydırmadan doğrudan adıyla tıkla ya da yaz, program onu ekrana getirir. Kaydırınca "sonuna gelindi" denirse o yöne bir daha kaydırma.
 - Brave'de ctrl+l adres çubuğuna, ctrl+t yeni sekmeye gider. Arama sonuçlarına doğrudan adresle git.

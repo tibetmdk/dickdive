@@ -93,6 +93,13 @@ impl Link {
         self.send(wire::mention(text));
     }
 
+    /// The same with a picture that is only for information.
+    pub fn mention_picture(&self, text: &str, jpeg: &[u8]) {
+        let picture = journal::keep(jpeg);
+        tracing::debug!(picture, text, "mentioned");
+        self.send(wire::mention_picture(text, jpeg));
+    }
+
     pub fn ask(&self, text: &str, jpeg: &[u8]) {
         let picture = journal::keep(jpeg);
         tracing::debug!(picture, text, "asked");

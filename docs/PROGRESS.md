@@ -44,7 +44,9 @@
 - [ ] Discord, VS Code, Steam gibi uygulamalar
 - [ ] Çizim ve yeni çerçeve; kayıtta `framing` satırında `known` boşsa yer modelin tahminidir
 - [ ] Açılan sayfayı bekleme; kayıtta `the page is there` ve `scrolled the page to it` satırları
-- [ ] Pencereyi öteki ekrana taşıma
+- [x] Pencereyi öteki ekrana taşıma
+- [ ] "Sol ekranımda ne var" ve "iki ekranımı da görüyor musun"; kayıtta `looking where the person means`
+- [ ] Kulaklıkla dinlerken videonun susmaması; kayıtta `the sound goes to`
 - [ ] Sol ekranın görüntüsü; kayıtta `taking pictures instead` yayının yine sustuğunu gösterir
 - [ ] Ücretsiz hakkın gün içinde ne kadar yettiği
 

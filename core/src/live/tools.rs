@@ -157,8 +157,10 @@ pub fn declarations() -> Value {
         tool(
             "other_screen",
             "Birden çok ekran varsa öteki ekrana geçer, sonraki görüntüler oradan gelir. Yalnızca kişi öteki ekrandan ya da monitörden söz ederse, ya da ana ekrana dönmek için kullan.",
-            json!({}),
-            &[]
+            json!({
+                "to": { "type": "STRING", "enum": ["main", "left", "right", "other"], "description": "main ana ekran, left soldaki, right sağdaki, other şu an görmediğin" },
+            }),
+            &["to"]
         ),
         tool(
             "open_address",

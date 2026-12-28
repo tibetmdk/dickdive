@@ -10,6 +10,7 @@ use super::course::Course;
 use super::doer::{Doer, Done};
 use super::ear::{ASIDE, Ear};
 use super::halt::{HALTED, Halt};
+use super::looking::Looking;
 use super::notes::Notes;
 use super::queue::{Outcome, Queue, told};
 use super::sight::Sight;
@@ -48,6 +49,7 @@ pub struct Watch {
     pub(super) halt: Halt,
     pub(super) ear: Ear,
     pub(super) course: Course,
+    pub(super) looking: Looking,
     pub(super) reminders: u32,
     /// It hears, but does not look.
     pub(super) is_dozing: bool,
@@ -55,8 +57,6 @@ pub struct Watch {
     pub(super) has_heard: bool,
     /// Loud bits of sound in a row.
     pub(super) loud: u32,
-    /// What plays in the browser is silenced.
-    pub(super) is_hushed: bool,
     /// Held while something is done during a conversation, so that Escape belongs
     /// to the applications the rest of the time.
     busy: Option<Busy>,
@@ -77,6 +77,7 @@ impl Watch {
             doer,
             microphone: None,
             queue: Queue::default(),
+            looking: Looking::default(),
             is_close: false,
             is_answered: false,
             has_called: false,
@@ -87,7 +88,6 @@ impl Watch {
             is_dozing: false,
             has_heard: false,
             loud: 0,
-            is_hushed: false,
             busy: None,
             active_at: Instant::now(),
             asked_at: Instant::now(),
@@ -100,12 +100,13 @@ impl Watch {
             Wish::Typed(request) => {
                 self.talk.hear(request);
                 self.ear.ask(request, None, String::new());
-                self.ask(request).await;
+                if !self.look_where_meant().await {
+                    self.ask(request).await;
+                }
             }
             Wish::Spoken(microphone) => {
                 self.show_screen().await;
                 self.microphone = Some(microphone);
-                self.is_hushed = true;
             }
         }
         self.follow().await
@@ -211,6 +212,10 @@ impl Watch {
         }
         // The model takes the person's yes or no for a new request.
         let is_for_us = self.is_answered || self.doer.consent.is_awaited();
+        let is_ignored = is_for_us || is_aside || self.halt.is_on;
+        if !is_ignored && self.looks_first(&event).await {
+            return Ok(None);
+        }
         match event {
             Event::Call(call) if is_for_us => {
                 let reason = "kişi programın sorusunu cevaplıyordu, bunu yapma".to_owned();
@@ -247,7 +252,7 @@ impl Watch {
             Event::Heard(words) => {
                 self.has_heard = true;
                 if !self.ear.judge.is_there() {
-                    self.hush(true);
+                    self.doer.hush.set(true);
                 }
                 if !is_for_us {
                     self.halt.hear(&words, self.is_working());
@@ -275,7 +280,7 @@ impl Watch {
             }
             Event::TurnOver if self.queue.is_busy() => {}
             Event::TurnOver => return Ok(self.settle_turn().await),
-            Event::Ready => {}
+            Event::Interrupted | Event::Ready => {}
         }
         Ok(None)
     }

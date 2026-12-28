@@ -1,9 +1,9 @@
 //! A conversation lasts until the person ends it. When nothing goes on it dozes:
 //! it still hears, but does not look at the screen, and the model starts afresh.
 
+use super::desk::introduce;
 use super::live::connect;
-use super::screens::{Screens, introduce};
-use super::waiting::tell;
+use super::screens::Screens;
 use super::watch::Watch;
 use crate::senses::loudness;
 
@@ -25,11 +25,12 @@ impl Watch {
             self.answer(UNANSWERED.to_owned());
         } else {
             self.talk.forget();
+            self.looking.start_over();
         }
         tracing::info!("dozing");
         self.is_dozing = true;
         self.ear.grow_wary();
-        self.hush(false);
+        self.doer.hush.set(false);
         self.sight.rest();
         if std::mem::take(&mut self.has_heard) {
             self.refresh().await;
@@ -67,18 +68,6 @@ impl Watch {
         };
         if self.loud >= LASTS {
             self.wake().await;
-        }
-    }
-
-    /// Silences what plays in the browser while the person speaks, or no more.
-    pub(super) fn hush(&mut self, is_hushed: bool) {
-        if std::mem::replace(&mut self.is_hushed, is_hushed) != is_hushed {
-            let method = if is_hushed {
-                "media.hush"
-            } else {
-                "media.unhush"
-            };
-            tell(&self.doer.browser, method);
         }
     }
 

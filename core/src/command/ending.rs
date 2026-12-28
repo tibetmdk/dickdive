@@ -100,6 +100,7 @@ impl Watch {
         self.doer.approved.lock().unwrap().start_over();
         self.doer.opened.lock().unwrap().start_over();
         self.doer.screens.lock().unwrap().look_back();
+        self.looking.start_over();
         self.is_checked = false;
         self.is_garbled = false;
         self.reminders = 0;
@@ -108,7 +109,7 @@ impl Watch {
             return Some(answer);
         }
         // The person may want to hear what they asked for.
-        self.hush(false);
+        self.doer.hush.set(false);
         match answer.is_empty() {
             true => self.overlay().show_asked("", Bubble::Ready),
             false => self.overlay().show(Bubble::Listening { said: answer }),

@@ -13,6 +13,7 @@ use super::asking::Approved;
 use super::caution::Surroundings;
 use super::consent::Consent;
 use super::describe::{describe, passages, state_of};
+use super::hush::Hush;
 use super::screens::Screens;
 use crate::aim::{Finder, Found};
 use crate::browser::{BrowserLink, FoundWords, Named, Rect};
@@ -68,6 +69,7 @@ pub struct Doer {
     /// The last enlarged picture, and the part of the screen in it.
     pub closeup: Arc<Mutex<Option<(Rect, Picture)>>>,
     pub browser: BrowserLink,
+    pub hush: Hush,
     pub overlay: Overlay,
     pub hand: Hand,
     pub consent: Consent,
@@ -240,9 +242,7 @@ impl Doer {
                 return Ok(format!("{opened} açıldı"));
             }
             Deed::MoveApp { name, to } => return self.move_app(&name, to).await,
-            Deed::OtherScreen => {
-                return self.look_elsewhere().await;
-            }
+            Deed::OtherScreen { to } => return self.look_elsewhere(to).await,
             Deed::OpenAddress { address } => {
                 self.browser.open(&address).await?;
                 // Brave may be behind another window.

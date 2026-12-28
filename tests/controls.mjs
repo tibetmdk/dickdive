@@ -3,19 +3,38 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
 import { startAssistant } from "./support/assistant.mjs";
 import { click, findOnPage, finish, setMedia, setSlider, setSystem, startFakeLive } from "./support/fake-live.mjs";
 import { runTests, until } from "./support/runner.mjs";
-import { evaluate, press, screenshot } from "./support/shell.mjs";
+import { evaluate, press, screenshot, startListening, stopEverything } from "./support/shell.mjs";
 
 const [WIDTH, HEIGHT] = [1280, 720];
 const onScreen = (x, y) => ({ x: x / WIDTH, y: y / HEIGHT });
 const lastOutcome = () => live.seen.outcomes.at(-2);
 const title = (page) => page.evaluate("document.title");
 const volume = async () => (await promisify(execFile)("wpctl", ["get-volume", "@DEFAULT_AUDIO_SINK@"])).stdout.trim();
+
+// Stands before the real one, and puts headphones on the person.
+const shims = join(process.env.XDG_RUNTIME_DIR, "shims");
+const headphones = join(shims, "headphones");
+mkdirSync(shims);
+writeFileSync(join(shims, "pw-dump"), `#!/bin/sh
+[ -e "${headphones}" ] && exec cat "${headphones}"
+PATH=\${PATH#*:} exec pw-dump "$@"
+`, { mode: 0o755 });
+process.env.PATH = `${shims}${delimiter}${process.env.PATH}`;
+process.env.DICKDIVE_LIVE_MICROPHONE = new URL("support/fake-microphone.mjs", import.meta.url).pathname;
+process.env.PCM16 = "1";
+const HEADPHONES = JSON.stringify([
+  { id: 1, metadata: [{ key: "default.audio.sink", value: { name: "airpods" } }] },
+  { id: 2, info: { props: { "media.class": "Audio/Sink", "node.name": "airpods", "device.id": 3, "card.profile.device": 1 } } },
+  { id: 3, info: { props: {}, params: { Route: [{ direction: "Output", device: 1, info: [1, "port.type", "headphones"] }] } } },
+]);
 
 /** Starts a dialog and waits for its window. Returns the window's place and what it says in the end. */
 async function openDialog(...args) {
@@ -92,6 +111,33 @@ const tests = {
     live.replies["olmayan"] = [setMedia("pause", { tab: "Olmayan" }), finish("Yok.")];
     await ask("olmayan");
     assert.match(lastOutcome().error, /adında bir sekme yok/);
+    await worker.evaluate(`chrome.tabs.query({ title: "Müzik" }).then(([{ id }]) => chrome.tabs.remove(id)).then(() => 0)`);
+  },
+  "what plays goes on while the person speaks, when they wear headphones": async () => {
+    const worker = await assistant.worker();
+    const isMuted = () => worker.evaluate(`chrome.tabs.query({ title: "Müzik" }).then(([tab]) => tab.mutedInfo.muted)`);
+    await worker.evaluate(`chrome.tabs.create({ url: "${assistant.address}music.html", active: false }).then(() => 0)`);
+    await until(() => worker.evaluate(`chrome.tabs.query({ title: "Müzik" }).then((tabs) => tabs.length)`), "the music");
+    // This Brave makes no sound at all, so it has to be told that one is heard.
+    await worker.evaluate(`globalThis.realQuery = chrome.tabs.query.bind(chrome.tabs);
+      chrome.tabs.query = ({ audible, ...rest }) => realQuery(audible ? { title: "Müzik", ...rest } : rest); 0`);
+    // The microphone would hear a loudspeaker.
+    await startListening();
+    await until(isMuted, "the music to be silenced");
+    await stopEverything();
+    await until(async () => !(await isMuted()), "the music to go on");
+    writeFileSync(headphones, HEADPHONES);
+    try {
+      const { sounds } = live.seen;
+      await startListening();
+      await until(() => live.seen.sounds > sounds + 20, "the microphone", 80);
+      assert.equal(await isMuted(), false);
+      await stopEverything();
+      assert.equal(await isMuted(), false);
+    } finally {
+      rmSync(headphones);
+      await worker.evaluate("chrome.tabs.query = realQuery; 0");
+    }
     await worker.evaluate(`chrome.tabs.query({ title: "Müzik" }).then(([{ id }]) => chrome.tabs.remove(id)).then(() => 0)`);
   },
   "the volume slider of the desktop is told from the arrow beside it": async ({ ask }) => {

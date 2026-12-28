@@ -5,7 +5,6 @@ use anyhow::{Result, bail};
 use super::relink::is_quota;
 use super::reply::Reply;
 use super::run::{Commander, OUT_OF_QUOTA};
-use super::waiting::tell;
 use crate::settings;
 use crate::shell::Bubble;
 use crate::voice::{Heard, Listening};
@@ -77,9 +76,9 @@ impl Commander {
         let mut listening = self.voice.listen().await?;
         *self.speaking.lock().unwrap() = Some(listening.finisher()?);
         let _busy = self.overlay.busy();
-        tell(&self.browser, "media.hush");
+        self.hush.set(true);
         let heard = self.follow_speech(&mut listening, question).await;
-        tell(&self.browser, "media.unhush");
+        self.hush.set(false);
         self.speaking.lock().unwrap().take();
         heard
     }
