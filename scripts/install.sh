@@ -36,7 +36,8 @@ built=bin
 if [ ! -x bin/dickdive ]; then
     built=target/release
     command -v cmake >/dev/null || packages+=(cmake)
-    command -v clang >/dev/null || packages+=(clang)
+    # Only its library is needed, which often is there without the program.
+    command -v clang >/dev/null || [[ $(ldconfig -p) == *libclang[.-][s0-9]* ]] || packages+=(clang)
     command -v g++ >/dev/null || packages+=(g++)
 fi
 [ ${#packages[@]} = 0 ] || fail \
