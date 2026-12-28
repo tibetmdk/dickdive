@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" />
+  <title>Videolar</title>
+  <style>
+    body { margin: 0; font: 16px sans-serif; }
+    main { display: grid; gap: 20px; padding: 30px; justify-items: start; }
+    button, a { width: 320px; height: 120px; }
+    #player { width: 640px; height: 360px; background: #a42; color: #fff; }
+    #player.new { background: #142; }
+  </style>
+  <main>
+    <button id="glasses">Gözlük videosu</button>
+    <a id="away" href="fixture.html">Başka sayfa</a>
+  </main>
+  <script>
+    // Like large video sites: the address changes at once, the video before is
+    // shown for a while without anything moving, and then comes the new one.
+    const LOADING_MS = 900;
+    const main = document.querySelector("main");
+    document.querySelector("#glasses").addEventListener("click", () => {
+      history.pushState({}, "", "?v=gozluk");
+      main.innerHTML = '<div id="player">Yemek turu</div>';
+      setTimeout(() => {
+        document.title = "Gözlük videosu - Videolar";
+        main.innerHTML = '<div id="player" class="new">Oynuyor</div>';
+        const player = document.querySelector("#player");
+        player.addEventListener("click", () => (player.textContent = "Durdu"));
+      }, LOADING_MS);
+    });
+  </script>
+</html>

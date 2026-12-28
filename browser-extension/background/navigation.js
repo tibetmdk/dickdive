@@ -6,6 +6,8 @@ const SHARED_ENDINGS = new Set(["com.tr", "gov.tr", "edu.tr", "org.tr", "co.uk",
 const NAVIGATION_START_MS = 80;
 const RETRY_MS = 60;
 const SETTLE_LIMIT_MS = 8000;
+// Not every page has a title of its own.
+const TITLE_LIMIT_MS = 1500;
 // Pages the extension may not enter, such as error pages, never answer.
 const MAX_FAILURES = 5;
 
@@ -65,4 +67,31 @@ export async function settle() {
     }
     await sleep(RETRY_MS);
   }
+}
+
+/** The page in front, or the one that is on its way there. */
+export async function whereabouts() {
+  const tab = await activeTab();
+  return { address: tab.pendingUrl || tab.url, title: tab.title };
+}
+
+/**
+ * Waits until the page is there, if it is another one than before. Sites that
+ * change their address without loading again go on showing the old page for a
+ * while, and are quiet meanwhile. Their title tells when that is over.
+ */
+export async function arrive(left) {
+  const { address } = await whereabouts();
+  if (address === left.address) return { moved: false };
+  if (withoutPart(address) !== withoutPart(left.address)) {
+    const deadline = Date.now() + TITLE_LIMIT_MS;
+    while (Date.now() < deadline && (await whereabouts()).title === left.title) await sleep(RETRY_MS);
+  }
+  await settle();
+  return { moved: true };
+}
+
+/** The address without the part of the page that it points to. */
+function withoutPart(address) {
+  return address.split("#")[0];
 }

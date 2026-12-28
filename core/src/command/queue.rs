@@ -197,6 +197,9 @@ impl Queue {
         {
             return Some(MOVED_ON.to_owned());
         }
+        if !may_repeat && let Some(reason) = doer.opened.lock().unwrap().object(deed) {
+            return Some(reason.to_owned());
+        }
         let refusal = self.circles.refuse(deed, request, may_repeat);
         refusal.map(str::to_owned)
     }

@@ -13,8 +13,9 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
 use super::protocol::{
-    Around, Brought, Chosen, Filled, Focus, FoundWords, Inspected, Media, MediaCommand, Named,
-    News, Page, Place, Rect, Request, Response, Revealed, Screenshot, Snapshot, Stale, Unsent,
+    Around, Arrived, Brought, Chosen, Filled, Focus, FoundWords, Inspected, Media, MediaCommand,
+    Named, News, Page, Place, Rect, Request, Response, Revealed, Screenshot, Snapshot, Stale,
+    Unsent, Whereabouts,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -163,6 +164,17 @@ impl BrowserLink {
     /// Waits until the page has stopped changing after an action.
     pub async fn settle(&self) -> Result<()> {
         self.tell("page.settle", json!({})).await
+    }
+
+    pub async fn whereabouts(&self) -> Result<Whereabouts> {
+        self.request("page.whereabouts", json!({})).await
+    }
+
+    /// Waits until the page is there, if there is another one than the one that
+    /// was `left`. Returns whether there is.
+    pub async fn arrive(&self, left: &Whereabouts) -> Result<bool> {
+        let Arrived { moved } = self.request("page.arrive", json!(left)).await?;
+        Ok(moved)
     }
 
     /// Accepts connections from the browser host. The newest one wins.

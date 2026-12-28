@@ -79,6 +79,19 @@ pub struct Page {
     pub title: String,
 }
 
+/// The page in front, or the one that is on its way there.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Whereabouts {
+    pub address: String,
+    pub title: String,
+}
+
+/// Whether there is another page in front than before.
+#[derive(Debug, Deserialize)]
+pub struct Arrived {
+    pub moved: bool,
+}
+
 /// A place on the visible page, as fractions of its width and height.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Place {
@@ -213,6 +226,9 @@ pub struct Filled {
 #[derive(Debug, Deserialize)]
 pub struct Brought {
     pub area: Option<Rect>,
+    /// Whether the page was moved for it, even if it still cannot be seen.
+    #[serde(default)]
+    pub scrolled: bool,
     #[serde(default)]
     pub list: bool,
     pub layout: Layout,

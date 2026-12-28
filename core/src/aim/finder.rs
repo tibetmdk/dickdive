@@ -123,6 +123,10 @@ impl Finder {
                 return None;
             }
             let brought = self.browser.bring(what).await.ok()?;
+            if brought.scrolled {
+                let is_seen = brought.area.is_some();
+                tracing::info!(what, is_seen, "scrolled the page to it");
+            }
             let area = to_screen(brought.layout, window.area, brought.area?);
             sleep(SCROLLS).await;
             Some(Found {
@@ -132,7 +136,11 @@ impl Finder {
                 list: brought.list,
             })
         };
-        timeout(ANSWERS, asked).await.ok().flatten()
+        let brought = timeout(ANSWERS, asked).await;
+        if brought.is_err() {
+            tracing::info!(what, "looked for further down, without an answer in time");
+        }
+        brought.ok().flatten()
     }
 
     /// The same button in another row, when a place is in the wrong one.

@@ -98,6 +98,7 @@ impl Watch {
         self.queue.start_over();
         self.course.start_over();
         self.doer.approved.lock().unwrap().start_over();
+        self.doer.opened.lock().unwrap().start_over();
         self.doer.screens.lock().unwrap().look_back();
         self.is_checked = false;
         self.is_garbled = false;

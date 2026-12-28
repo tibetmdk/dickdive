@@ -63,6 +63,10 @@ steps() {
     isolated tests/support/shell-session.sh node tests/steps.mjs
 }
 
+arriving() {
+    isolated tests/support/shell-session.sh node tests/arriving.mjs
+}
+
 talk() {
     isolated tests/support/shell-session.sh node tests/talk.mjs
 }
@@ -104,7 +108,7 @@ together() {
 }
 
 together lint core
-[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch screens steps talk aiming drawing judge staying setup controls
+[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch screens steps arriving talk aiming drawing judge staying setup controls
 
 [ "$status" = 0 ] && echo "All checks passed" || echo "Checks failed"
 exit "$status"

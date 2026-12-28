@@ -8,6 +8,7 @@ use anyhow::{Result, bail};
 use tokio::time::{Instant, timeout};
 
 use super::aiming::{Aimed, Target, Waiting};
+use super::arriving::Opened;
 use super::asking::Approved;
 use super::caution::Surroundings;
 use super::consent::Consent;
@@ -72,6 +73,7 @@ pub struct Doer {
     pub is_explained: Arc<AtomicBool>,
     /// What the person has said yes to during the current request.
     pub approved: Arc<Mutex<Approved>>,
+    pub opened: Arc<Mutex<Opened>>,
     /// Which screen is to be looked at from the next step on.
     pub screens: Arc<Mutex<Screens>>,
 }
@@ -94,13 +96,17 @@ impl Doer {
             Aimed::Unsure(done) => return Ok(done),
         };
         // What was there before is no news.
-        let (place, _, is_harmful) =
-            tokio::join!(self.look_around(&deed, &target), self.news(), async {
+        let (place, _, is_harmful, origin) = tokio::join!(
+            self.look_around(&deed, &target),
+            self.news(),
+            async {
                 match harm {
                     Some(harm) => harm.await.unwrap_or_default(),
                     None => self.is_harmful(&deed).await,
                 }
-            });
+            },
+            self.whereabouts(&deed)
+        );
         self.may_write(&deed, &place)?;
         let asked_at = Instant::now();
         let approved = self.ask_person(&deed, &place, request, is_harmful).await?;
@@ -125,6 +131,8 @@ impl Doer {
         };
         let effect = self.effect_of(&deed, landed);
         let settled = settling.wait(before.clone(), effect, ignored).await;
+        self.arrive(&deed, origin.filter(|_| place.in_browser()))
+            .await;
         let screen = started.elapsed() - work;
         // Tells what a slow step was waiting for.
         tracing::info!(?person, ?work, ?screen, "did it");

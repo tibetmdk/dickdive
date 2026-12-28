@@ -1,5 +1,5 @@
 import { controlMedia, hush, playFirst, unhush } from "./media.js";
-import { goBack, openAddress, settle } from "./navigation.js";
+import { arrive, goBack, openAddress, settle, whereabouts } from "./navigation.js";
 import { callPage } from "./page.js";
 import { takeScreenshot } from "./screenshot.js";
 import { closeTab, goForward, newTab, reload, switchTab } from "./tabs.js";
@@ -10,6 +10,8 @@ const handlers = {
   "page.edge": (params) => callPage("scrollToEdge", params),
   "page.back": goBack,
   "page.settle": settle,
+  "page.whereabouts": whereabouts,
+  "page.arrive": arrive,
   "page.screenshot": takeScreenshot,
   "page.find": (params) => callPage("find", params),
   "page.news": (params) => callPage("news", params),

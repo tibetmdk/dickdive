@@ -183,6 +183,7 @@ impl Commander {
             previous: Arc::default(),
             is_explained: Arc::default(),
             approved: Arc::default(),
+            opened: Arc::default(),
         };
         let mut watch = Watch::new(link, screen, doer, self.live.notes.clone());
         watch.acquaint().await;

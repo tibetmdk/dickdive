@@ -132,6 +132,9 @@ Adlar ve satırlar:
 - Sayfada görünmeyen bir şey kaydırarak değil `find_on_page` ile aranır. Program sayfayı
   sözün olduğu yere getirir, yanında yazanı ve ekrandaki yerini söyler.
   Bulamazsa sayfadaki düğmelerin adlarını verir: "Cevapla" sayfada "Yanıtla" olabilir.
+- Tıklama başka bir sayfaya götürdüyse yüklenmesi beklenir (`arriving.rs`). Yarım
+  yüklenmiş YouTube'da model eski videoyu görüp yeniden tıklamış, açılan video durmuştu.
+  Aynı şeye hemen ikinci tıklama bu yüzden bir kez sorgulanır.
 - Her tıklamadan sonra sayfada yeni beliren yazı adım listesine eklenir (`news.rs`).
   Model tutarı görüntüden okuyup iki adım sonra unutuyordu.
 - Kaydırma sona geldiyse ya da yukarı aşağı gidip geliniyorsa söylenir (`scrolls.rs`).
