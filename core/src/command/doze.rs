@@ -88,17 +88,11 @@ impl Watch {
     /// Tells a new model what it cannot know.
     pub(super) async fn acquaint(&mut self) {
         let hand = self.doer.hand.clone();
-        // Names are easily misheard. These are likely to be meant.
-        match hand.running_apps().await {
-            Ok(apps) if !apps.is_empty() => self.link.mention(&format!(
-                "Açık uygulamalar: {}. Kişinin söylediği ad bunlardan birine benziyorsa onu kastediyordur.",
-                apps.join(", ")
-            )),
-            _ => {}
-        }
         if let Some(desk) = introduce(&hand.screens().await.unwrap_or_default()) {
             self.link.mention(&desk);
         }
+        self.windows.clear();
+        self.tell_windows().await;
         if let Some(earlier) = self.talk.earlier_requests() {
             self.link.mention(&earlier);
         }

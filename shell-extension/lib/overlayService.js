@@ -1,8 +1,9 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {focusScreen, frontWindow, openApp, runningApps, screens, workScreen} from './apps.js';
+import {focusScreen, frontWindow, openApp, openWindows, runningApps, screens, workScreen} from './apps.js';
 import {takeCloseup} from './closeup.js';
+import {closeApp} from './closing.js';
 import {insertText} from './dictation.js';
 import {pressKeys} from './keyboard.js';
 import {moveApp} from './moving.js';
@@ -89,6 +90,15 @@ const INTERFACE = `
       <arg type="s" direction="in" name="name"/>
       <arg type="s" direction="in" name="connector"/>
       <arg type="s" direction="out" name="moved"/>
+    </method>
+    <method name="CloseApp">
+      <arg type="s" direction="in" name="name"/>
+      <arg type="s" direction="in" name="connector"/>
+      <arg type="b" direction="in" name="all"/>
+      <arg type="s" direction="out" name="closed"/>
+    </method>
+    <method name="Windows">
+      <arg type="a(ssss)" direction="out" name="windows"/>
     </method>
     <method name="RunningApps">
       <arg type="as" direction="out" name="names"/>
@@ -260,6 +270,14 @@ export class OverlayService {
 
     MoveAppAsync([name, connector], invocation) {
         this._serve(invocation, () => moveApp(name, connector), 's');
+    }
+
+    CloseAppAsync([name, connector, all], invocation) {
+        this._serve(invocation, () => closeApp(name, connector, all), 's');
+    }
+
+    Windows() {
+        return openWindows();
     }
 
     RunningApps() {

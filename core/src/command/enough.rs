@@ -62,7 +62,9 @@ pub fn is_enough(request: &str, done: &[Call]) -> bool {
     }
     match last.name.as_str() {
         // Their names are not those that people use, but there is little to mix up.
-        "set_system" | "set_media" | "open_app" | "move_app" => words.len() <= SHORT * things.len(),
+        "set_system" | "set_media" | "open_app" | "move_app" | "close_app" => {
+            words.len() <= SHORT * things.len()
+        }
         _ => {
             let touched = fold(&touched_by(last));
             let touched = words_of(&touched);
@@ -164,6 +166,16 @@ fn said_of(call: &Call) -> String {
     }
     let mut texts = Vec::new();
     collect(&call.args, &mut texts);
+    if call.name == "move_app" {
+        // Nobody asks for "right" in Turkish.
+        let to = match call.args["to"].as_str() {
+            Some("left") => "sol",
+            Some("right") => "sağ",
+            Some("main") => "ana",
+            _ => "öteki",
+        };
+        texts.push(format!("{to} ekran taşı"));
+    }
     texts.join(" ")
 }
 
@@ -243,6 +255,16 @@ mod tests {
             request,
             &done(&[cookies, click("Siparişlerim", "Sepet açılır")])
         ));
+    }
+
+    #[test]
+    fn a_window_that_was_moved_is_not_moved_again() {
+        // The model gave way and opened another application to move that.
+        let request = "Bu kod düzenleyici uygulamayı sol ekranımda duranı. Sağ ekrana taşır mısın?";
+        let moved = ("move_app", json!({ "name": "Shellroom", "to": "right" }));
+        assert_eq!(left_out(request, &done(&[moved])), None);
+        let opened = ("open_app", json!({ "name": "Shellroom" }));
+        assert!(left_out(request, &done(&[opened])).is_some());
     }
 
     #[test]

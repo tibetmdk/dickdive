@@ -98,9 +98,11 @@ pub fn setup(model: &str, names: &[String]) -> Value {
 
 /// A request with the picture it is about. Sent one after the other, the model
 /// may answer the words before it has looked at the picture.
-pub fn request(text: &str, jpeg: &[u8]) -> Value {
+pub fn request(text: &str, note: Option<&str>, jpeg: &[u8]) -> Value {
+    let mut parts = vec![enclosed(jpeg), json!({ "text": text })];
+    parts.extend(note.map(|note| json!({ "text": note })));
     json!({ "clientContent": {
-        "turns": [{ "role": "user", "parts": [enclosed(jpeg), { "text": text }] }],
+        "turns": [{ "role": "user", "parts": parts }],
         "turnComplete": true,
     } })
 }

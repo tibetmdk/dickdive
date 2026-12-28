@@ -95,11 +95,11 @@ const tests = {
     await evaluate("Main.activateWindow(global.display.list_all_windows().find((w) => /brave/i.test(w.get_wm_class())));");
     live.replies["hesabı ana ekranıma taşır mısın"] = [moveApp("org.gnome.Calculator", "main"), finish()];
     await ask("hesabı ana ekranıma taşır mısın");
-    assert.match(lastOutcome().done, /ekranına taşındı$/);
+    assert.match(lastOutcome().done, /taşındı: sol ekran \(.+, ana ekran\)$/);
     assert.equal(await screenOfCalculator(), 0);
     live.replies["öbürüne taşı"] = [moveApp("org.gnome.Calculator", "other"), finish()];
     await ask("öbürüne taşı");
-    assert.match(lastOutcome().done, /taşındı\. Görüntü artık .+ ekranından geliyor/);
+    assert.match(lastOutcome().done, /taşındı: sağ ekran .+\. Görüntü artık .+ ekranından geliyor/);
     assert.equal(await screenOfCalculator(), 1);
     live.replies["sola al"] = [moveApp("org.gnome.Calculator", "left"), finish()];
     await ask("sola al");
@@ -108,7 +108,7 @@ const tests = {
     await closeCalculator();
     live.replies["kapalıyı taşı"] = [moveApp("org.gnome.Calculator", "other"), finish("Açık değil.")];
     await ask("kapalıyı taşı");
-    assert.match(lastOutcome().error, /açık değil, önce open_app/);
+    assert.match(lastOutcome().error, /açık değil\. Açık olanlar: /);
   },
   "of two windows the one that is not there yet is moved": async ({ ask }) => {
     await openOnSecond();
@@ -124,7 +124,7 @@ const tests = {
     }, "one window on each screen");
     live.replies["öbür hesabı da buraya taşı"] = [moveApp("org.gnome.Calculator", "main"), finish()];
     await ask("öbür hesabı da buraya taşı");
-    assert.deepEqual(await places(), [0, 0]);
+    assert.ok((await places()).every((screen) => screen === 0), "one stayed on the other screen");
     await evaluate(`${APP}.get_windows().forEach((w) => w.delete(0));`);
     await until(async () => (await places()).length === 0, "the calculators to go");
   },

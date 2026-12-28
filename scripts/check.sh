@@ -59,6 +59,10 @@ screens() {
     SECOND_MONITOR=1024x768 isolated tests/support/shell-session.sh node tests/screens.mjs
 }
 
+windows() {
+    isolated tests/support/shell-session.sh node tests/windows.mjs
+}
+
 steps() {
     isolated tests/support/shell-session.sh node tests/steps.mjs
 }
@@ -108,7 +112,7 @@ together() {
 }
 
 together lint core
-[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch screens steps arriving talk aiming drawing judge staying setup controls
+[ "$status" = 0 ] && together browser conversation providers reflexes tasks sight freshness shell watch screens windows steps arriving talk aiming drawing judge staying setup controls
 
 [ "$status" = 0 ] && echo "All checks passed" || echo "Checks failed"
 exit "$status"

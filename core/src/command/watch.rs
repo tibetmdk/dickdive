@@ -16,6 +16,7 @@ use super::queue::{Outcome, Queue, told};
 use super::sight::Sight;
 use super::talk::{Talk, Wish};
 use super::waiting::{listen, until};
+use super::windows::in_picture;
 use crate::live::{Call, Event, Link};
 use crate::senses::{Microphone, Screen};
 use crate::shell::{Bubble, Busy, Overlay};
@@ -50,6 +51,8 @@ pub struct Watch {
     pub(super) ear: Ear,
     pub(super) course: Course,
     pub(super) looking: Looking,
+    /// The list of windows that the model was told last.
+    pub(super) windows: String,
     pub(super) reminders: u32,
     /// It hears, but does not look.
     pub(super) is_dozing: bool,
@@ -78,6 +81,7 @@ impl Watch {
             microphone: None,
             queue: Queue::default(),
             looking: Looking::default(),
+            windows: String::new(),
             is_close: false,
             is_answered: false,
             has_called: false,
@@ -141,7 +145,10 @@ impl Watch {
                     self.heed(meant).await;
                 }
                 () = self.course.judged() => {}
-                _ = pictures.tick() => self.show_screen().await,
+                _ = pictures.tick() => {
+                    self.keep_windows_told().await;
+                    self.show_screen().await;
+                }
                 sound = listen(&mut self.microphone) => self.hear(&sound?).await,
                 () = until(self.talk.reply_ends()) => self.is_answered |= self.talk.take_reply(),
                 () = until(patience), if !self.queue.is_running() => {
@@ -178,7 +185,7 @@ impl Watch {
         }
         self.queue.take_in(call, outcome);
         if let Ok(Done::Closeup { ask, jpeg, .. }) = outcome {
-            self.link.ask(ask, jpeg);
+            self.link.ask(ask, None, jpeg);
             self.is_close = true;
             self.asked_at = Instant::now();
             return None;
@@ -287,7 +294,8 @@ impl Watch {
 
     pub(super) async fn ask(&mut self, text: &str) {
         let picture = self.sight.look(&self.doer.hand, &self.doer.screen).await;
-        self.link.ask(text, &picture);
+        let note = in_picture(&self.doer.hand, &self.doer.screen).await;
+        self.link.ask(text, note.as_deref(), &picture);
         self.asked_at = Instant::now();
     }
 

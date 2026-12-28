@@ -22,6 +22,7 @@ pub fn describe(deed: &Deed) -> String {
         Deed::Press { keys, .. } => format!("Basıyorum: {}", keys.join("+")),
         Deed::OpenApp { name } => format!("{name} açılıyor"),
         Deed::MoveApp { name, .. } => format!("{name} taşınıyor"),
+        Deed::CloseApp { name, .. } => format!("{name} kapatılıyor"),
         Deed::OpenAddress { address } => format!("Açıyorum: {address}"),
         Deed::OtherScreen { .. } => "Öteki ekrana bakıyorum".to_owned(),
         Deed::Frame { note, .. } => note.clone(),

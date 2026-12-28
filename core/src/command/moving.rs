@@ -3,7 +3,7 @@
 
 use anyhow::{Context, Result, ensure};
 
-use super::desk::on_side;
+use super::desk::{call, on_side};
 use super::doer::Doer;
 use crate::live::Side;
 
@@ -18,6 +18,6 @@ impl Doer {
         };
         let moved = self.hand.move_app(name, target).await?;
         let there = self.hand.work_screen().await?;
-        Ok(format!("{moved} {} ekranına taşındı", there.title))
+        Ok(format!("{moved} taşındı: {}", call(&there, &screens)))
     }
 }

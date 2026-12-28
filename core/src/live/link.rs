@@ -100,10 +100,11 @@ impl Link {
         self.send(wire::mention_picture(text, jpeg));
     }
 
-    pub fn ask(&self, text: &str, jpeg: &[u8]) {
+    /// `note` tells what is in the picture.
+    pub fn ask(&self, text: &str, note: Option<&str>, jpeg: &[u8]) {
         let picture = journal::keep(jpeg);
-        tracing::debug!(picture, text, "asked");
-        self.send(wire::request(text, jpeg));
+        tracing::debug!(picture, note, text, "asked");
+        self.send(wire::request(text, note, jpeg));
     }
 
     pub fn show(&self, jpeg: &[u8]) {

@@ -9,6 +9,7 @@ mod caution;
 mod choosing;
 mod circles;
 mod click;
+mod closing;
 mod consent;
 mod converse;
 mod course;
@@ -58,6 +59,7 @@ mod talk;
 mod task;
 mod waiting;
 mod watch;
+mod windows;
 mod writing;
 
 pub use habits::Habits;

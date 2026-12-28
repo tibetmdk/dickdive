@@ -25,6 +25,18 @@ pub enum Side {
     Other,
 }
 
+/// Which windows of an application are meant.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Which {
+    All,
+    /// The one used last.
+    Front,
+    Main,
+    Left,
+    Right,
+}
+
 /// A place or a size, as fractions of the screen.
 pub type Point = (f64, f64);
 
@@ -101,6 +113,10 @@ pub enum Deed {
     MoveApp {
         name: String,
         to: Side,
+    },
+    CloseApp {
+        name: String,
+        which: Which,
     },
     /// Looks at another screen from now on.
     OtherScreen {

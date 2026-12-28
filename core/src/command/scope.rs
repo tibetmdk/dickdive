@@ -1,6 +1,7 @@
 //! Notices when something is about to be closed, left or saved that nobody wanted
 //! closed, left or saved.
 
+use super::closing::wants_closed;
 use super::matching::fold;
 use crate::live::Deed;
 
@@ -62,6 +63,9 @@ pub fn unasked(deed: &Deed, found: Option<&str>, request: &str) -> Option<String
             let keys = keys.join("+");
             (CLOSING_KEYS.contains(&keys.as_str()) && !wants_closing)
                 .then(|| format!("{keys} ile kapatılsın mı? ({effect})"))
+        }
+        Deed::CloseApp { name, .. } => {
+            (!wants_closed(name, &request)).then(|| format!("{name} kapatılsın mı?"))
         }
         _ => None,
     }

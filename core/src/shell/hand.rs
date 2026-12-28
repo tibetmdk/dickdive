@@ -7,7 +7,7 @@ use super::proxy::OverlayProxy;
 use crate::browser::{Rect, Target};
 
 #[derive(Clone)]
-pub struct Hand(OverlayProxy<'static>);
+pub struct Hand(pub(super) OverlayProxy<'static>);
 
 /// What the keyboard is talking to.
 #[derive(Debug, Clone, Default)]
@@ -41,6 +41,8 @@ pub struct Window {
     pub class: String,
     pub pid: u32,
     pub area: Rect,
+    /// Closed on its own, without the application.
+    pub dialog: bool,
     /// Menus of applications do not tell what is in them.
     pub opaque: bool,
 }
@@ -194,7 +196,7 @@ fn described((name, title, x, y, width, height): Described, orb: Rect) -> WorkSc
 }
 
 /// Leaves only what the shell said, without the D-Bus wording around it.
-fn plain(error: zbus::Error) -> anyhow::Error {
+pub(super) fn plain(error: zbus::Error) -> anyhow::Error {
     match error {
         zbus::Error::MethodError(_, Some(reason), _) => anyhow!(reason),
         error => anyhow!("GNOME eklentisi cevap vermedi, oturumu kapatıp aç: {error}"),

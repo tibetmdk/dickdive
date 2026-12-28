@@ -33,25 +33,42 @@ export function findApp(name) {
     return app;
 }
 
+/** The same, when it has a window. One that is open is meant rather than another. */
+export function findOpenApp(name) {
+    const wanted = name.toLowerCase();
+    const isCalled = app => app.get_id() === `${name}.desktop` || app.get_name().toLowerCase().includes(wanted);
+    const app = running().find(isCalled) ?? findApp(name);
+    if (!app.get_windows().length)
+        throw new Error(`${app.get_name()} açık değil. Açık olanlar: ${runningApps().join(', ')}. Kişi bunlardan birini kastediyor olabilir`);
+    return app;
+}
+
 function bringToFront(app) {
     return activate(() => app.get_windows()[0], () => isInFront(app), OPENING_MS);
 }
 
 /** Tries until a window is in front, or it takes too long. */
 export function activate(findWindow, isInFront, patience) {
+    return waitFor(isInFront, patience, () => {
+        const window = findWindow();
+        // Without the time of right now, a click made earlier in another
+        // window counts as newer, and this one is kept in the back.
+        if (window)
+            Main.activateWindow(window, global.display.get_current_time_roundtrip());
+    });
+}
+
+/** Looks again and again until something is so. Says whether it was in time. */
+export function waitFor(isSo, patience, help = () => {}) {
     const deadline = GLib.get_monotonic_time() + patience * 1000;
     return new Promise(resolve => {
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, CHECK_MS, () => {
-            const isThere = isInFront();
-            if (!isThere && GLib.get_monotonic_time() < deadline) {
-                const window = findWindow();
-                // Without the time of right now, a click made earlier in another
-                // window counts as newer, and this one is kept in the back.
-                if (window)
-                    Main.activateWindow(window, global.display.get_current_time_roundtrip());
+            const isDone = isSo();
+            if (!isDone && GLib.get_monotonic_time() < deadline) {
+                help();
                 return GLib.SOURCE_CONTINUE;
             }
-            resolve(isThere);
+            resolve(isDone);
             return GLib.SOURCE_REMOVE;
         });
     });
@@ -69,7 +86,25 @@ export function isInFront(app) {
 
 /** The names of the applications with a window. */
 export function runningApps() {
-    return Shell.AppSystem.get_default().get_running().filter(app => app.get_windows().length).map(app => app.get_name());
+    return running().map(app => app.get_name());
+}
+
+function running() {
+    return Shell.AppSystem.get_default().get_running().filter(app => app.get_windows().length);
+}
+
+/** Name, purpose, screen and standing of every window, the one used last first. */
+export function openWindows() {
+    const tracker = Shell.WindowTracker.get_default();
+    const covered = new Set();
+    return global.display.get_tab_list(Meta.TabList.NORMAL, global.workspace_manager.get_active_workspace()).map(window => {
+        const app = tracker.get_window_app(window);
+        const {connector} = describeScreen(window.get_monitor());
+        const standing = window.minimized ? 'minimized' : covered.has(connector) ? 'behind' : 'front';
+        if (standing === 'front')
+            covered.add(connector);
+        return [app?.get_name() ?? window.get_title() ?? '', app?.get_description() ?? '', connector, standing];
+    });
 }
 
 /** What the keyboard is talking to right now. The class is empty for nothing. */

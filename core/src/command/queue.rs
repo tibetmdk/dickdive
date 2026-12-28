@@ -7,6 +7,7 @@ use futures_util::future::BoxFuture;
 use tokio::time::Instant;
 
 use super::circles::{Circles, MOVED_ON};
+use super::closing;
 use super::doer::{Doer, Done};
 use super::enough::{is_enough, left_out};
 use super::missed::is_in_vain;
@@ -187,6 +188,9 @@ impl Queue {
         let earlier = talk.earlier_request();
         if let Some(reason) = overreach(deed, request, earlier.as_deref()) {
             return Some(reason);
+        }
+        if let Some(reason) = closing::object(deed) {
+            return Some(reason.to_owned());
         }
         if let Some(reason) = doer.object_to_leaving(deed, request) {
             return Some(reason);

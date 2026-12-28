@@ -12,7 +12,8 @@ use crate::senses::{shrink, size_of};
 use crate::shell::{Bubble, WorkScreen};
 
 /// The same goes for every screen, whichever is seen.
-const NEEDS_NO_SIGHT: [&str; 6] = [
+const NEEDS_NO_SIGHT: [&str; 7] = [
+    "close_app",
     "move_app",
     "open_app",
     "open_address",

@@ -49,6 +49,13 @@ pub trait Overlay {
     /// Takes the window of an application to a screen. Returns its full name.
     fn move_app(&self, name: &str, connector: &str) -> zbus::Result<String>;
 
+    /// Closes all windows of an application or only the one used last, maybe only
+    /// on one screen. Returns its full name.
+    fn close_app(&self, name: &str, connector: &str, all: bool) -> zbus::Result<String>;
+
+    /// Application, purpose, connector and standing of every window.
+    fn windows(&self) -> zbus::Result<Vec<(String, String, String, String)>>;
+
     /// Names of the applications with a window.
     fn running_apps(&self) -> zbus::Result<Vec<String>>;
 

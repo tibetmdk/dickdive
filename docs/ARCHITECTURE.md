@@ -160,6 +160,12 @@ Adlar ve satırlar:
 - Pencere `move_app` ile taşınır (`moving.rs`). Model kısayolu tahmin edince istenen
   pencere yerine önündekini taşımıştı. Uygulamanın birden çok penceresi varsa o
   ekranda olmayanı taşınır.
+- Modele açık pencerelerin adı, ne işe yaradığı ve ekranı söylenir, değişince yenilenir;
+  her görüntüyle öndekinin adı gider (`command/windows.rs`). Yalnızca adları verilince
+  gördüğü Shellroom'u tanımamış, "kod düzenleyici" için VS Code'u açmıştı.
+- Uygulama yalnızca adıyla kapatılır (`closing.rs`). Çarpıya tıklayan model, VS Code
+  kapanınca altından çıkan Shellroom'u da kapatmıştı. Çarpı, `alt+f4` ve `ctrl+q` bu
+  yüzden reddedilir; kişinin adını söylemediği uygulama için önce sorulur.
 - Bir şey yazılmadan ve tuşa basılmadan önce klavye izlenen ekrana alınır. Yoksa ana
   ekrana bakıp Discord'a yazardı.
 

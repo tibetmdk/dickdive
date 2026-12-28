@@ -126,6 +126,7 @@ impl Doer {
             | Deed::SetMedia { .. }
             | Deed::OpenApp { .. }
             | Deed::MoveApp { .. }
+            | Deed::CloseApp { .. }
             | Deed::Fill { .. }
             | Deed::OpenAddress { .. } => {
                 return Ok(Done::Worked(done));

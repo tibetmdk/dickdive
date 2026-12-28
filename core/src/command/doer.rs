@@ -105,6 +105,7 @@ impl Doer {
             Aimed::At(deed, target) => (deed, target),
             Aimed::Unsure(done) => return Ok(done),
         };
+        self.spare_corner(&deed, &target).await?;
         // What was there before is no news.
         let (place, _, is_harmful, origin) = tokio::join!(
             self.look_around(&deed, &target),
@@ -242,6 +243,7 @@ impl Doer {
                 return Ok(format!("{opened} açıldı"));
             }
             Deed::MoveApp { name, to } => return self.move_app(&name, to).await,
+            Deed::CloseApp { name, which } => return self.close_app(&name, which).await,
             Deed::OtherScreen { to } => return self.look_elsewhere(to).await,
             Deed::OpenAddress { address } => {
                 self.browser.open(&address).await?;

@@ -45,8 +45,9 @@
 - [ ] Çizim ve yeni çerçeve; kayıtta `framing` satırında `known` boşsa yer modelin tahminidir
 - [ ] Açılan sayfayı bekleme; kayıtta `the page is there` ve `scrolled the page to it` satırları
 - [x] Pencereyi öteki ekrana taşıma
-- [ ] "Sol ekranımda ne var" ve "iki ekranımı da görüyor musun"; kayıtta `looking where the person means`
-- [ ] Kulaklıkla dinlerken videonun susmaması; kayıtta `the sound goes to`
+- [x] "Sol ekranımda ne var" ve "iki ekranımı da görüyor musun"
+- [x] Kulaklıkla dinlerken videonun susmaması
+- [ ] Pencereleri tanıma ve adıyla kapatma; kayıtta `Şu an açık pencereler` ve `close_app`
 - [ ] Sol ekranın görüntüsü; kayıtta `taking pictures instead` yayının yine sustuğunu gösterir
 - [ ] Ücretsiz hakkın gün içinde ne kadar yettiği
 

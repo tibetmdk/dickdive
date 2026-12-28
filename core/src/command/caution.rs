@@ -114,6 +114,7 @@ pub fn question(deed: &Deed, place: &Surroundings) -> Option<String> {
         | Deed::SetSystem { .. }
         | Deed::SetMedia { .. }
         | Deed::OpenApp { .. }
+        | Deed::CloseApp { .. }
         | Deed::OtherScreen { .. }
         | Deed::FindWords { .. }
         | Deed::Fill { .. }

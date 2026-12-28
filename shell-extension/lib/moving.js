@@ -1,4 +1,4 @@
-import {activate, describeScreen, findApp, isInFront} from './apps.js';
+import {activate, describeScreen, findOpenApp, isInFront} from './apps.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const MOVING_MS = 2000;
@@ -9,10 +9,8 @@ const MOVING_MS = 2000;
  * Ends when it has arrived, and returns the name of the application.
  */
 export async function moveApp(name, connector) {
-    const app = findApp(name);
+    const app = findOpenApp(name);
     const windows = app.get_windows();
-    if (!windows.length)
-        throw new Error(`${app.get_name()} açık değil, önce open_app ile aç`);
     const {monitors} = Main.layoutManager;
     const index = connector
         ? monitors.findIndex((_monitor, at) => describeScreen(at).connector === connector)

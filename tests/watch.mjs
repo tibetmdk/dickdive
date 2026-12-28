@@ -89,7 +89,8 @@ const tests = {
     for (const part of [/request text="giriş yap"/, /the model wants name="click" args=.*Giriş yap/, /chosen="Giriş yap"/, /told name="click"/, /reply reply=Answer\("Tıkladım\."\)/]) {
       assert.match(log, part);
     }
-    const [, picture] = log.match(/asked picture="(.+?)" text="giriş yap"/);
+    const [, picture, note] = log.match(/asked picture="([^"]+)" note="([^"]+)" text="giriş yap"/);
+    assert.match(note, /önde olan pencere: Brave/);
     assert.ok(statSync(join(day, picture)).size > 1000);
     assert.equal(statSync(day).mode & 0o777, 0o700);
   },

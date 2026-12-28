@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::deed::{Button, Deed, Point, Side};
+use super::deed::{Button, Deed, Point, Side, Which};
 use super::drawing::{read_frame, read_sketch};
 use super::wire::Call;
 use crate::browser::MediaCommand;
@@ -79,6 +79,12 @@ struct Field {
 struct MoveApp {
     name: String,
     to: Side,
+}
+
+#[derive(Deserialize)]
+struct CloseApp {
+    name: String,
+    which: Option<Which>,
 }
 
 #[derive(Deserialize)]
@@ -203,6 +209,12 @@ impl Deed {
             "move_app" => {
                 let MoveApp { name, to } = parse(args)?;
                 Self::MoveApp { name, to }
+            }
+            "close_app" => {
+                let CloseApp { name, which } = parse(args)?;
+                // Less is lost with one window too few.
+                let which = which.unwrap_or(Which::Front);
+                Self::CloseApp { name, which }
             }
             "other_screen" => {
                 let OtherScreen { to } = parse(args)?;

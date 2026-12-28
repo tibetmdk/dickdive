@@ -9,7 +9,7 @@ import { startSocketServer } from "./web-socket.mjs";
  * model hear further words, and `act` makes it do something out of turn.
  */
 export async function startFakeLive(replies) {
-  const seen = { requests: [], outcomes: [], pictures: 0, picture: null, sounds: 0, notes: [], glimpses: [], blind: [], key: null, setup: null, connections: 0 };
+  const seen = { requests: [], outcomes: [], pictures: 0, picture: null, sounds: 0, notes: [], glimpses: [], blind: [], inPicture: null, key: null, setup: null, connections: 0 };
   // How long the model thinks before each step, and how long it takes to connect.
   const handle = { delay: 0, opening: 0 };
   let say;
@@ -60,7 +60,8 @@ export async function startFakeLive(replies) {
         }
         // Whatever it was about to say comes to an end.
         send({ serverContent: { interrupted: true } });
-        const request = parts.find((part) => part.text).text;
+        const [request, note] = parts.filter((part) => part.text).map((part) => part.text);
+        seen.inPicture = note;
         const picture = parts.find((part) => part.inlineData)?.inlineData.data;
         if (picture) {
           seen.pictures++;
@@ -120,6 +121,8 @@ export const press = (keys, effect) => call("press_keys", { keys, effect });
 export const openApp = (name) => call("open_app", { name });
 /** `to` is main, left, right or other. */
 export const moveApp = (name, to) => call("move_app", { name, to });
+/** `which` is all, front, main, left or right. */
+export const closeApp = (name, which) => call("close_app", { name, which });
 export const findOnPage = (words) => call("find_on_page", { words });
 export const scroll = ({ x, y }, direction, steps) => call("scroll", { x: Math.round(x * 1000), y: Math.round(y * 1000), direction, steps });
 const inThousandths = (sides) => Object.fromEntries(Object.entries(sides).map(([side, at]) => [side, Math.round(at * 1000)]));

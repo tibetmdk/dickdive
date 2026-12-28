@@ -28,12 +28,7 @@ const ELSEWHERE: [&str; 12] = [
 
 const NOT_WANTED: &str = "kişi öteki ekrandan söz etmedi, bu ekranda kal. Aradığın bir uygulamaysa open_app ile öne getir, başka bir şeyse burada olmadığını finish ile söyle";
 /// They put the window away, and with it the work does not go anywhere.
-const PUTS_AWAY: [&[&str]; 4] = [
-    &["super", "h"],
-    &["alt", "f4"],
-    &["ctrl", "w"],
-    &["ctrl", "q"],
-];
+const PUTS_AWAY: [&[&str]; 2] = [&["super", "h"], &["ctrl", "w"]];
 
 const NO_WINDOW: &str = "görünen ekranda açık bir pencere yok, önce open_app ile uygulamayı aç";
 
@@ -114,9 +109,11 @@ impl Doer {
     /// Goes along when a deed has taken the work to another screen, and says so.
     /// `before` is where the window in front was.
     pub(super) async fn go_along(&self, deed: &Deed, before: Option<WorkScreen>) -> Option<String> {
-        if let Deed::Press { keys, .. } = deed
-            && PUTS_AWAY.iter().any(|it| keys == it)
-        {
+        let puts_away = match deed {
+            Deed::Press { keys, .. } => PUTS_AWAY.iter().any(|it| keys == it),
+            deed => matches!(deed, Deed::CloseApp { .. }),
+        };
+        if puts_away {
             return None;
         }
         let now = match deed {

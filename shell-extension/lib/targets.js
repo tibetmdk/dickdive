@@ -38,6 +38,7 @@ function describeWindow(window) {
         class: window.get_wm_class()?.toLowerCase() ?? '',
         pid: window.get_pid(),
         area: {x, y, width, height},
+        dialog: window.get_window_type() !== Meta.WindowType.NORMAL,
         opaque: !LOOKED_INTO.includes(window.get_window_type()),
     };
 }

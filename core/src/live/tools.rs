@@ -155,6 +155,16 @@ pub fn declarations() -> Value {
             &["name", "to", "last"]
         ),
         tool(
+            "close_app",
+            "Açık bir uygulamayı adıyla kapatır. Uygulama kapatmanın tek yolu budur: çarpıya tıklama, alt+f4 ya da ctrl+q kullanma. Sekme ya da panel kapatmaz.",
+            json!({
+                "name": text("Uygulamanın adı, açık pencereler listesindeki gibi"),
+                "which": { "type": "STRING", "enum": ["all", "front", "main", "left", "right"], "description": "Hangi pencereleri: all uygulamanın hepsi, front yalnızca en son kullanılan, main, left ve right o ekrandakiler" },
+                "last": last,
+            }),
+            &["name", "which", "last"]
+        ),
+        tool(
             "other_screen",
             "Birden çok ekran varsa öteki ekrana geçer, sonraki görüntüler oradan gelir. Yalnızca kişi öteki ekrandan ya da monitörden söz ederse, ya da ana ekrana dönmek için kullan.",
             json!({
